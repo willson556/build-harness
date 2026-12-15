@@ -1,0 +1,21 @@
+# build host runner (host mode, docs/PACKAGING-PLAN.md): the build container's claude processes run here, on the host.
+# Installed by runner/install-runner.sh to ~/.config/systemd/user/; the socket it serves is mounted into the container.
+[Unit]
+Description=build host runner (claude for the build container)
+Documentation=file://%h/.local/share/build/build-runner
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/build/build-runner --socket %t/build-runner/sock --claude-bin %h/.local/share/build/claude
+Restart=on-failure
+RestartSec=2
+# On stop the runner SIGTERMs every claude it started (SIGKILL after 5 s), then exits; mixed = only it gets the first SIGTERM.
+KillMode=mixed
+TimeoutStopSec=20
+# Chats run in their own scopes under build-chats.slice (no cap there, as today). What stays in this unit's cgroup is the
+# runner itself plus short helper claudes (auth status, model list, chat naming), so the cap is for those, not for chats.
+MemoryHigh=2G
+MemoryMax=3G
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+.git
+.worktrees
+node_modules
+**/node_modules
+_original-share.zip
+CLAUDE.md
+docs
+deploy
+scratch
+demo
+data
+claude-home
+workspace
+.env
+app/test

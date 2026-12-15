@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-layout="strip" data-theme="obsidian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/meeting/meeting.css?v=18">
+<title>Meeting · Build</title>
+</head>
+<body>
+<header class="hd">
+	<span id="rec" class="rec" aria-hidden="true"></span>
+	<button id="peek" class="peek" type="button" title="Show the transcript">
+		<span class="ttl">Meeting</span><span id="state" class="state">Not listening</span><span id="last" class="last"></span><span id="perr" class="perr" role="alert"></span>
+	</button>
+	<button id="keep" class="keep" type="button" aria-pressed="false" hidden title="Audio is kept on this machine (not backed up). Tap to change it for this meeting."><span class="kdot" aria-hidden="true"></span><span id="keeptxt" class="ktxt">Audio</span></button>
+	<button id="mic" class="src" type="button" aria-pressed="false" title="Transcribe your microphone (Me)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V22a1 1 0 1 1-2 0v-2.06a8 8 0 0 1-7-7.94 1 1 0 1 1 2 0 6 6 0 0 0 12 0Z"/></svg><span class="lb">Mic</span><span id="micn" class="badge other" hidden></span></button>
+	<button id="tab" class="src" type="button" aria-pressed="false" title="Transcribe the call (Them): pick its tab, window or Entire screen and switch on Share audio. In Safari: reads BlackHole"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="lb">Call</span></button>
+	<button id="scr" class="src" type="button" title="Share a screen or window: Claude gets a screenshot whenever what it shows changes (share several, one at a time). With no call audio yet, its sound (Share audio) becomes the call audio"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="16" height="11" rx="2"/><path d="M7 19h6M10 15v4M20 7v6M17 10h6"/></svg><span class="lb">Screen</span><span id="scrn" class="badge" hidden></span></button>
+	<button id="snap" class="ib" type="button" hidden title="Take a screenshot of every shared screen now" aria-label="Take a screenshot now"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+	<button id="ideas" class="ib ideas" type="button" aria-expanded="false" title="Ideas: suggestions kept quietly, and Suggest one now" aria-label="Ideas"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/></svg><span id="ideasn" class="badge" hidden></span></button>
+	<button id="newchat" class="ib" type="button" hidden title="Start a chat with Claude for this meeting (it carries the transcript so far)" aria-label="New chat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M12 9v6M9 12h6"/></svg></button>
+	<button id="big" class="ib" type="button" title="Bigger / smaller" aria-label="Bigger or smaller"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="up" d="M6 15l6-6 6 6"/><path class="dn" d="M6 9l6 6 6-6"/><path class="side" d="M15 6l-6 6 6 6"/><path class="unside" d="M9 6l6 6-6 6"/></svg></button>
+	<button id="hide" class="ib" type="button" title="Hide the transcript: it keeps listening; the Meeting pill at the top of the chat brings it back" aria-label="Hide the transcript"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.7 9.7 0 0 1 12 5c5 0 9 5 9 7a9.6 9.6 0 0 1-2.4 3.4M6.1 6.1C4 7.5 3 10.6 3 12c0 2 4 7 9 7a9.3 9.3 0 0 0 4.5-1.2"/></svg></button>
+	<button id="off" class="ib" type="button" title="Close meeting mode (no summary; the transcript is kept)" aria-label="Close meeting mode"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</header>
+<nav id="mtabs" class="mtabs" role="tablist" aria-label="Transcript or minutes" hidden>
+	<button id="mt-tr" class="mtab" type="button" role="tab" aria-selected="true">Transcript</button>
+	<button id="mt-min" class="mtab" type="button" role="tab" aria-selected="false">Minutes</button>
+	<span class="mt-sp"></span>
+	<button id="mt-copy" class="mt-act" type="button" title="Copy the whole text (every line, not only the ones shown here)">Copy</button>
+	<button id="mt-file" class="mt-act" type="button" title="Open the file in the file viewer" disabled>Open file</button>
+</nav>
+<div id="mics" class="mics" hidden></div>
+<div id="screens" class="screens" hidden></div>
+<section id="cards" class="cards" aria-label="Things to look at" hidden></section>
+<section id="tray" class="tray" aria-label="Ideas" hidden>
+	<div class="trayhd"><span class="trayttl">Ideas</span><span id="traynote" class="traynote"></span><button id="suggest" class="suggest" type="button" title="Ask the watcher for its one best idea from the last few minutes">Suggest one</button><button id="trayx" class="ib" type="button" title="Close" aria-label="Close ideas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+	<div id="held" class="held"><div class="grp"><div id="heldhd1" class="grphd" hidden>Insights</div><div id="heldins" class="grpbody" hidden></div></div><div class="grp"><div id="heldhd2" class="grphd" hidden>Ideas</div><div id="heldidea" class="grpbody" hidden></div></div></div>
+</section>
+<section id="vtray" class="tray vtray" aria-label="Known voices" hidden>
+	<div class="trayhd"><span class="trayttl">Known voices</span><span class="traynote"></span><button id="vtrayx" class="ib" type="button" title="Close" aria-label="Close known voices"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+	<div id="vnote" class="vnote"></div>
+	<div id="vlist" class="vlist"></div>
+</section>
+<main id="log" aria-live="polite"><div id="hint" class="hint"><p>Turn on <b>Mic</b> and/or <b>Call</b> (share the Zoom/Meet tab with audio, or your screen with system audio).</p><p>Voices are told apart as Speaker 1, 2, …: tap a name to rename it. A dimmed <i>Unclear</i> means the voice matched nobody well enough; fix those on the Meetings page. Set <b>People</b> below if you know how many are in the meeting. Someone you named before is recognised by voice (a name with “?” is a likely match: tap to confirm or correct). Ask Claude in the chat; each message carries what was said since the last one.</p></div></main>
+<section id="minutes" class="minutes" aria-label="Minutes" hidden></section>
+<footer class="ft">
+	<span id="count" class="count"></span>
+	<label class="hc" title="How many people are in this meeting? Helps tell voices apart. Empty: let the voices decide.">People <input id="hc" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="auto" aria-label="Number of people in the meeting"></label>
+	<button id="voices" class="vbtn" type="button" aria-expanded="false" title="Known voices: people you named, recognised by voice in later meetings">Voices<span id="vdupn" class="badge" hidden></span></button>
+	<button id="end" class="endbtn" type="button" title="End the meeting: regroup speakers, then Claude writes the summary">End &amp; summarize</button>
+</footer>
+<script src="/vendor/ort.wasm.min.js"></script>
+<script src="/vendor/vad.js"></script>
+<script src="/meeting/meeting.js?v=14"></script>
+<script defer src="/vendor/marked.js"></script>
+<script defer src="/vendor/purify.js"></script>
+<script type="module" src="/meeting/tabs.js"></script>
+<script type="module" src="/meeting/audio.js"></script>
+</body>
+</html>

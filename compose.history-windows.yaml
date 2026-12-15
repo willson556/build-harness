@@ -1,0 +1,44 @@
+# Shared Claude Code history on WINDOWS (sandboxed mode, Docker Desktop): the chats Claude Code already has on this PC show up in
+# build, chats started in build show up in `claude --resume` here, and memory (projects\<key>\memory\) is shared both ways.
+#   in .env:  COMPOSE_FILE=compose.yaml;compose.history-windows.yaml        (";" between files on Windows)
+#             HOST_CLAUDE_PROJECTS=C:/Users/you/.claude/projects
+#             BUILD_WIN_PROJECTS_DIR=C:/Users/you/code
+#   then:     docker compose up -d
+# (or without COMPOSE_FILE: docker compose -f compose.yaml -f compose.history-windows.yaml up -d). Use forward slashes in .env: they
+# need no quoting (build reads C:/... and C:\... alike).
+# Before the first `up`, make the .claude folder in build's home folder yourself (mkdir home\.claude, or HOME_HOST_DIR\.claude):
+# otherwise Docker makes it, as root, to hold the volume below, and the Claude login cannot be saved there.
+# Why this is not compose.history.yaml: Claude Code files each chat under .claude\projects\<its working folder, every non-letter/digit
+# turned into ->\ (C:\Users\you\code\app -> C--Users-you-code-app) and resumes a chat only from that folder. A Linux container cannot
+# have a C:\ folder, so build maps paths instead (lib/host-history.mjs):
+#   - your projects folder is mounted at /workspace (it replaces PROJECTS_HOST_DIR) and HOST_PATH_MAP tells build that
+#     C:\Users\you\code\... is /workspace/... inside;
+#   - this PC's .claude\projects is mounted at /host-claude/projects; build links each of its folders whose chats ran under your
+#     projects folder into the container's own projects folder under the container path's name (C--Users-you-code-app is linked as
+#     -workspace-app), so claude inside resumes those chats in /workspace/app and appends to the same files;
+#   - a chat started in build in a folder this PC has no chats in yet gets a host folder named the Windows way (C--Users-you-code-newapp),
+#     so `claude --resume` run in C:\Users\you\code\newapp finds it;
+#   - build shows those chats in their /workspace folder.
+# The container's own projects folder is a Docker volume (claude-projects): it holds only those links plus chats outside your projects
+# folder (Home, scratch). It is a volume, not a folder of this PC, because a Windows folder cannot reliably hold Linux links.
+# Used build on this PC before without this overlay? Its chats in home\.claude\projects are hidden behind the volume (still on disk).
+# Copy them in once: docker compose cp home/.claude/projects/. build:/home/build/.claude/projects
+# Only your projects folder is shared: a chat this PC ran elsewhere (C:\Users\you\Desktop) is not shown. More folders: add a mount here
+# and a pair to HOST_PATH_MAP (C:/Users/you/code=/workspace,D:/src=/src).
+# Not shared, on purpose: the login (sign in once in build), settings.json, CLAUDE.md, skills and agents (copy them if you want them),
+# and %USERPROFILE%\.claude.json (MCP servers point at programs on this PC).
+# Careful: continuing the SAME chat in a terminal and in build at the same moment interleaves two writers, as two terminals do. New
+# turns written from build record the container folder (/workspace/app) as their "cwd"; Claude Code on Windows finds and resumes the
+# chat by its folder, not by that line.
+services:
+  build:
+    environment:
+      HOST_PATH_MAP: ${BUILD_WIN_PROJECTS_DIR:?set BUILD_WIN_PROJECTS_DIR (your projects folder, e.g. C:/Users/you/code)}=/workspace
+      HOST_CLAUDE_PROJECTS_MOUNT: /host-claude/projects
+    volumes:
+      - ${BUILD_WIN_PROJECTS_DIR}:/workspace
+      - ${HOST_CLAUDE_PROJECTS:?set HOST_CLAUDE_PROJECTS (e.g. C:/Users/you/.claude/projects)}:/host-claude/projects
+      - claude-projects:/home/build/.claude/projects
+
+volumes:
+  claude-projects:

@@ -1,0 +1,406 @@
+{
+	"sync": {
+		"app/lib/apns.mjs": 2,
+		"app/lib/applink.mjs": 1,
+		"app/lib/askreply.mjs": 4,
+		"app/lib/auth.mjs": 4,
+		"app/lib/bgreply.mjs": 1,
+		"app/lib/board.mjs": 4,
+		"app/lib/chat.mjs": 44,
+		"app/lib/desktop-drivers.mjs": 9,
+		"app/lib/desktop.mjs": 9,
+		"app/lib/follows.mjs": 1,
+		"app/lib/http.mjs": 4,
+		"app/lib/jobs.mjs": 6,
+		"app/lib/meeting-watch.mjs": 3,
+		"app/lib/meeting.mjs": 13,
+		"app/lib/memlog.mjs": 3,
+		"app/lib/nas.mjs": 3,
+		"app/lib/notify.mjs": 4,
+		"app/lib/projects-file.mjs": 2,
+		"app/lib/prompts.mjs": 7,
+		"app/lib/push.mjs": 4,
+		"app/lib/restart-hold.mjs": 7,
+		"app/lib/scope.mjs": 1,
+		"app/lib/script.mjs": 5,
+		"app/lib/search.mjs": 9,
+		"app/lib/secrets.mjs": 2,
+		"app/lib/share.mjs": 8,
+		"app/lib/shared-prompt.mjs": 12,
+		"app/lib/spares.mjs": 3,
+		"app/lib/store.mjs": 6,
+		"app/lib/term.mjs": 1,
+		"app/lib/tools.mjs": 1,
+		"app/lib/transcripts.mjs": 34,
+		"app/lib/viz.mjs": 1,
+		"app/lib/voice-nlu.mjs": 4,
+		"app/lib/voices.mjs": 3,
+		"app/lib/vscode.mjs": 8,
+		"app/routes/accounts.mjs": 1,
+		"app/routes/meeting.mjs": 1,
+		"app/routes/sessions.mjs": 1,
+		"app/routes/vscode.mjs": 1,
+		"app/server.mjs": 13
+	},
+	"env": {
+		"app/lib/apns.mjs": 1,
+		"app/lib/applink.mjs": 1,
+		"app/lib/autoname.mjs": 3,
+		"app/lib/board.mjs": 13,
+		"app/lib/bootenv.mjs": 2,
+		"app/lib/chat.mjs": 14,
+		"app/lib/concierge.mjs": 2,
+		"app/lib/desktop.mjs": 4,
+		"app/lib/follows.mjs": 1,
+		"app/lib/hoststats.mjs": 2,
+		"app/lib/jobs.mjs": 4,
+		"app/lib/login.mjs": 3,
+		"app/lib/meeting-watch.mjs": 4,
+		"app/lib/meeting.mjs": 5,
+		"app/lib/nas.mjs": 2,
+		"app/lib/notify.mjs": 1,
+		"app/lib/permcheck.mjs": 3,
+		"app/lib/pulse.mjs": 3,
+		"app/lib/remote.mjs": 2,
+		"app/lib/scope.mjs": 4,
+		"app/lib/script.mjs": 3,
+		"app/lib/secrets.mjs": 4,
+		"app/lib/shared-prompt.mjs": 1,
+		"app/lib/spares.mjs": 2,
+		"app/lib/term.mjs": 2,
+		"app/lib/viz.mjs": 5,
+		"app/lib/vizcap.mjs": 3,
+		"app/lib/voice-nlu.mjs": 5,
+		"app/lib/voice.mjs": 8,
+		"app/lib/voices.mjs": 3,
+		"app/lib/vscode.mjs": 1,
+		"app/routes/desktop.mjs": 1,
+		"app/routes/files.mjs": 1,
+		"app/routes/me.mjs": 1,
+		"app/server.mjs": 48
+	},
+	"size": {
+		"app/lib/board.mjs": 847,
+		"app/lib/chat.mjs": 2074,
+		"app/lib/viz.mjs": 803,
+		"app/public/app.js": 739,
+		"app/public/js/sidebar.js": 1002,
+		"app/public/js/transcript.js": 967,
+		"app/public/js/viewer.js": 1120,
+		"app/server.mjs": 726
+	},
+	"exit": {
+		"app/test/api-regress.mjs": 1,
+		"app/test/api-smoke.mjs": 1,
+		"app/test/ask-wait.mjs": 2,
+		"app/test/async-questions.mjs": 2,
+		"app/test/claude-md-split-check.mjs": 2,
+		"app/test/cleanup.mjs": 2,
+		"app/test/e2e-archived.mjs": 1,
+		"app/test/e2e-autorename-button.mjs": 2,
+		"app/test/e2e-bg-reply.mjs": 1,
+		"app/test/e2e-board-keys.mjs": 1,
+		"app/test/e2e-branches-ui.mjs": 1,
+		"app/test/e2e-branches.mjs": 1,
+		"app/test/e2e-buildctl-memory.mjs": 2,
+		"app/test/e2e-chat-mark.mjs": 2,
+		"app/test/e2e-chat-summary.mjs": 1,
+		"app/test/e2e-ctrl-esc.mjs": 1,
+		"app/test/e2e-desk-mobile.mjs": 1,
+		"app/test/e2e-desk-sound.mjs": 1,
+		"app/test/e2e-desk-trackpad.mjs": 1,
+		"app/test/e2e-desktop.mjs": 1,
+		"app/test/e2e-feed.mjs": 2,
+		"app/test/e2e-files-refine.mjs": 2,
+		"app/test/e2e-files.mjs": 1,
+		"app/test/e2e-find.mjs": 2,
+		"app/test/e2e-follows.mjs": 2,
+		"app/test/e2e-job-runs.mjs": 1,
+		"app/test/e2e-lazy-busy.mjs": 1,
+		"app/test/e2e-lazy.mjs": 1,
+		"app/test/e2e-list-typeahead.mjs": 1,
+		"app/test/e2e-live-preview.mjs": 3,
+		"app/test/e2e-living-marks.mjs": 2,
+		"app/test/e2e-lock.mjs": 1,
+		"app/test/e2e-login.mjs": 1,
+		"app/test/e2e-meeting-long-clips.mjs": 2,
+		"app/test/e2e-meeting-mic-taps.mjs": 2,
+		"app/test/e2e-meeting-screens.mjs": 2,
+		"app/test/e2e-meeting-speakers.mjs": 2,
+		"app/test/e2e-meeting-ui.mjs": 2,
+		"app/test/e2e-meeting-voices.mjs": 2,
+		"app/test/e2e-meeting-watch.mjs": 2,
+		"app/test/e2e-mic-sens.mjs": 1,
+		"app/test/e2e-midturn.mjs": 2,
+		"app/test/e2e-new-thought.mjs": 1,
+		"app/test/e2e-notify.mjs": 2,
+		"app/test/e2e-open-jump.mjs": 1,
+		"app/test/e2e-peer-colors.mjs": 1,
+		"app/test/e2e-pins.mjs": 2,
+		"app/test/e2e-popout.mjs": 1,
+		"app/test/e2e-profile-model.mjs": 1,
+		"app/test/e2e-prompts.mjs": 2,
+		"app/test/e2e-queued-live.mjs": 2,
+		"app/test/e2e-quick-actions.mjs": 1,
+		"app/test/e2e-regress.mjs": 1,
+		"app/test/e2e-rename.mjs": 2,
+		"app/test/e2e-render.mjs": 1,
+		"app/test/e2e-restart-now.mjs": 2,
+		"app/test/e2e-row-gestures.mjs": 1,
+		"app/test/e2e-scratch-hide.mjs": 2,
+		"app/test/e2e-scroll-restore.mjs": 2,
+		"app/test/e2e-search.mjs": 1,
+		"app/test/e2e-secret.mjs": 2,
+		"app/test/e2e-sidebar-accent.mjs": 2,
+		"app/test/e2e-sidebar-reorder.mjs": 1,
+		"app/test/e2e-sidebar-width.mjs": 1,
+		"app/test/e2e-sidebar.mjs": 1,
+		"app/test/e2e-slash.mjs": 2,
+		"app/test/e2e-spinner.mjs": 1,
+		"app/test/e2e-swipe-views.mjs": 1,
+		"app/test/e2e-tab-title.mjs": 2,
+		"app/test/e2e-terminal.mjs": 2,
+		"app/test/e2e-thought-focus.mjs": 1,
+		"app/test/e2e-thought-shortcut.mjs": 1,
+		"app/test/e2e-times.mjs": 2,
+		"app/test/e2e-tool-hl.mjs": 1,
+		"app/test/e2e-tool-thumbs.mjs": 1,
+		"app/test/e2e-tools.mjs": 2,
+		"app/test/e2e-viewport.mjs": 1,
+		"app/test/e2e-vizbg.mjs": 1,
+		"app/test/e2e-voice-spec.mjs": 2,
+		"app/test/e2e.mjs": 1,
+		"app/test/lib/probe-push.mjs": 1,
+		"app/test/permcheck-e2e.mjs": 1,
+		"app/test/restart-send.mjs": 2,
+		"app/test/script-api.mjs": 1,
+		"app/test/script-mcp-api.mjs": 1,
+		"app/test/voice-echo.mjs": 2,
+		"app/test/voice-think-vad.mjs": 1,
+		"app/test/wakes-e2e.mjs": 1
+	},
+	"allow": [
+		{
+			"file": "app/public/js/notices.js",
+			"text": "const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);",
+			"reason": "pure reads of navigator into a const (iOS detection); no side effect, evaluated once"
+		},
+		{
+			"file": "app/public/js/notices.js",
+			"text": "const HOMESCREEN = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;",
+			"reason": "pure read: matchMedia standalone flag into a const; no side effect"
+		},
+		{
+			"file": "app/public/js/notices.js",
+			"text": "const NATIVE = Boolean(window.webkit?.messageHandlers?.build); // the native iPhone app (a WKWebView): no Web Push; its own APNs push (below)",
+			"reason": "pure read of a WKWebView flag into a const; no side effect, evaluated once"
+		},
+		{
+			"file": "app/public/js/settings.js",
+			"text": "const NATIVE_APP = Boolean(window.webkit?.messageHandlers?.build); // the native iPhone app: no Web Push, its own APNs push (js/notices.js)",
+			"reason": "pure read of a WKWebView flag into a const; no side effect, evaluated once"
+		},
+		{
+			"file": "app/public/js/csv-worker.js",
+			"text": "self.onmessage = async (e) => {",
+			"reason": "a Worker script (js/csv-view.js starts it with new Worker, never imported by the page): setting its message handler at load is its whole job"
+		},
+		{
+			"file": "app/public/js/dbc-worker.js",
+			"text": "self.onmessage = async (e) => {",
+			"reason": "a Worker script (js/dbc-view.js starts it with new Worker, never imported by the page): setting its message handler at load is its whole job"
+		}
+	],
+	"_about": "Ratchet baseline for scripts/check-arch.mjs: counts may stay or fall, never rise; a fall in sync, env or exit must be recorded (a shorter file only gets a note). Lower it with node scripts/check-arch.mjs --update; a deliberate rise needs --rise \"reason\" (kept in \"rises\"). \"allow\" is read by scripts/check-loadtime.mjs.",
+	"rises": [
+		{
+			"rule": "bytes",
+			"file": "app/public/app.js",
+			"from": 0,
+			"to": 77460,
+			"reason": "new byte ratchet for the three named big files: starting values are their current sizes"
+		},
+		{
+			"rule": "bytes",
+			"file": "app/server.mjs",
+			"from": 0,
+			"to": 62596,
+			"reason": "new byte ratchet for the three named big files: starting values are their current sizes"
+		},
+		{
+			"rule": "bytes",
+			"file": "app/lib/chat.mjs",
+			"from": 0,
+			"to": 166845,
+			"reason": "new byte ratchet for the three named big files: starting values are their current sizes"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/js/sidebar.js",
+			"from": 1001,
+			"to": 1048,
+			"reason": "already on master ee23d65 before the ratchet merged: sidebar.js grew with the status chip (fd52c5b, 80ae1b5), transcript.js with the tool-step chat pill and reply card (695472e, ca029fd, 45b6ceb, d4c36ee); e2e-sidebar-width.mjs has a usage-error exit before anything starts"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/js/transcript.js",
+			"from": 962,
+			"to": 978,
+			"reason": "already on master ee23d65 before the ratchet merged: sidebar.js grew with the status chip (fd52c5b, 80ae1b5), transcript.js with the tool-step chat pill and reply card (695472e, ca029fd, 45b6ceb, d4c36ee); e2e-sidebar-width.mjs has a usage-error exit before anything starts"
+		},
+		{
+			"rule": "exit",
+			"file": "app/test/e2e-sidebar-width.mjs",
+			"from": 0,
+			"to": 1,
+			"reason": "already on master ee23d65 before the ratchet merged: sidebar.js grew with the status chip (fd52c5b, 80ae1b5), transcript.js with the tool-step chat pill and reply card (695472e, ca029fd, 45b6ceb, d4c36ee); e2e-sidebar-width.mjs has a usage-error exit before anything starts"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/app.js",
+			"from": 757,
+			"to": 758,
+			"reason": "app.js: two lines of wiring (import + initKeyHints call) for the new js/keyhints.js page module"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/app.js",
+			"from": 758,
+			"to": 761,
+			"reason": "memory explorer (#/projects): app.js +3 wiring lines (import, initMemory, route line), server.mjs +2 (import, route group row); the feature lives in public/js/memory.js, routes/memory.mjs, lib/memory.mjs"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 715,
+			"to": 717,
+			"reason": "memory explorer (#/projects): app.js +3 wiring lines (import, initMemory, route line), server.mjs +2 (import, route group row); the feature lives in public/js/memory.js, routes/memory.mjs, lib/memory.mjs"
+		},
+		{
+			"rule": "size",
+			"file": "app/lib/chat.mjs",
+			"from": 2102,
+			"to": 2103,
+			"reason": "lib/chat.mjs +1 line: the import of LIST_CACHE_MS from lib/config.mjs (the list cache time becomes a setting so the perf check need not wait out 4 s)"
+		},
+		{
+			"rule": "size",
+			"file": "app/lib/board.mjs",
+			"from": 840,
+			"to": 842,
+			"reason": "packaging: board.mjs imports the host runner (claude on the host in Docker host mode) and the per-install settings helpers (lib/site.mjs); 2 import lines"
+		},
+		{
+			"rule": "sync",
+			"file": "app/lib/projects-file.mjs",
+			"from": 0,
+			"to": 2,
+			"reason": "moved, not new: Board.catalog()'s mtime-cached sync read of the projects file (statSync + readFileSync) moved unchanged from lib/board.mjs (6 -> 4) into lib/projects-file.mjs (0 -> 2), the file's one owner now that the memory explorer writes it"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 716,
+			"to": 717,
+			"reason": "meeting minutes model setting (Ben 2026-12-01): server.mjs +1 (the minutesModel pref check beside the other prefs), settings.js +4 (its radio list and hint); reviewer judged the raise justified"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/js/settings.js",
+			"from": 625,
+			"to": 629,
+			"reason": "meeting minutes model setting (Ben 2026-12-01): server.mjs +1 (the minutesModel pref check beside the other prefs), settings.js +4 (its radio list and hint); reviewer judged the raise justified"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 717,
+			"to": 719,
+			"reason": "keep meeting audio (Ben 2026-12-01): server.mjs +2 (the meeting-audio import and the keepAudio pref check beside the other prefs), settings.js +1 (its import); reviewed"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/js/settings.js",
+			"from": 626,
+			"to": 627,
+			"reason": "keep meeting audio (Ben 2026-12-01): server.mjs +2 (the meeting-audio import and the keepAudio pref check beside the other prefs), settings.js +1 (its import); reviewed"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 719,
+			"to": 722,
+			"reason": "meetings without a chat: server.mjs +3 wiring lines (import, MeetingHosts + boot/periodic sweep, passing hosts to two route groups in place); the feature lives in lib/meeting-host.mjs, routes/meetings.mjs, public/js/meeting-live.js"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 722,
+			"to": 725,
+			"reason": "meeting insights wiring (restored after a647a16 dropped it): server.mjs +3 (import, wireInsights call and comment; the Watcher line moved); reviewed"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/app.js",
+			"from": 753,
+			"to": 759,
+			"reason": "pinned projects: wiring only (app.js setPinnedProjects/state/key, server.mjs the pref's validation line and import, sidebar.js paintSessions groups, row menu, key handler); the group code is in public/js/pinned-projects.js and lib/pinned-projects.mjs"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 725,
+			"to": 728,
+			"reason": "pinned projects: wiring only (app.js setPinnedProjects/state/key, server.mjs the pref's validation line and import, sidebar.js paintSessions groups, row menu, key handler); the group code is in public/js/pinned-projects.js and lib/pinned-projects.mjs"
+		},
+		{
+			"rule": "size",
+			"file": "app/public/js/sidebar.js",
+			"from": 994,
+			"to": 1005,
+			"reason": "pinned projects: wiring only (app.js setPinnedProjects/state/key, server.mjs the pref's validation line and import, sidebar.js paintSessions groups, row menu, key handler); the group code is in public/js/pinned-projects.js and lib/pinned-projects.mjs"
+		},
+		{
+			"rule": "exit",
+			"file": "app/test/e2e-pinned-projects.mjs",
+			"from": 0,
+			"to": 1,
+			"reason": "pinned projects: wiring only (app.js setPinnedProjects/state/key, server.mjs the pref's validation line and import, sidebar.js paintSessions groups, row menu, key handler); the group code is in public/js/pinned-projects.js and lib/pinned-projects.mjs"
+		},
+		{
+			"rule": "sync",
+			"file": "app/lib/share.mjs",
+			"from": 6,
+			"to": 8,
+			"reason": "the two boot-time readdirSync of the share viewer's file list moved from server.mjs into lib/share.mjs (shareFiles), net zero"
+		},
+		{
+			"rule": "size",
+			"file": "app/server.mjs",
+			"from": 726,
+			"to": 728,
+			"reason": "default folder per profile (Ben 2026-12-03): server.mjs +2 (the DefaultFolders instance beside the board, the newFolder pref line beside the other prefs; logic in lib/default-folder.mjs), board.mjs +5 (import, base(), resolving the folder at dispatch, naming it on the card twice); helpers moved to lib/default-folder.mjs"
+		},
+		{
+			"rule": "size",
+			"file": "app/lib/board.mjs",
+			"from": 841,
+			"to": 846,
+			"reason": "default folder per profile (Ben 2026-12-03): server.mjs +2 (the DefaultFolders instance beside the board, the newFolder pref line beside the other prefs; logic in lib/default-folder.mjs), board.mjs +5 (import, base(), resolving the folder at dispatch, naming it on the card twice); helpers moved to lib/default-folder.mjs"
+		},
+		{
+			"rule": "sync",
+			"file": "app/lib/desktop-drivers.mjs",
+			"from": 0,
+			"to": 9,
+			"reason": "lib/desktop-drivers.mjs: moved out of lib/desktop.mjs with the per-kind code (desktop.mjs 25 -> 9; 7 existsSync calls became fs.access on the way, 25 -> 18 in all); the 9 left are startup/start-a-desktop and display-list reads as before"
+		},
+		{
+			"rule": "size",
+			"file": "app/lib/board.mjs",
+			"from": 846,
+			"to": 847,
+			"reason": "board.mjs +1 line: the import of lib/board-route.mjs (the unified router's search stage; its logic lives in that new module)"
+		}
+	]
+}

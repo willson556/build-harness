@@ -1,0 +1,109 @@
+/* Voice mode: one big button. Colours are the main app's. */
+:root {
+	--bg: #faf9f5; --surface: #ffffff; --sunken: #f0eee6; --fg: #1f1e1d; --muted: #65645e; --line: #e8e6dc;
+	--accent: #b5532f; --accent-soft: #f6e7df; --accent-fg: #ffffff; --bubble: #f0eee6; --rec: #c8372d;
+}
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #262624; --surface: #30302e; --sunken: #1f1e1d; --fg: #f3f1ea; --muted: #a6a39a; --line: #3e3e3b; --accent: #d97757; --accent-soft: #3d2d26; --accent-fg: #1f1e1d; --bubble: #141413; --rec: #e5574c; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overscroll-behavior: none; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+header { display: flex; align-items: center; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; border-bottom: 1px solid var(--line); }
+header .title { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 650; }
+.hright { margin-left: auto; display: flex; }
+.hbtn { color: var(--muted); font-size: 15px; padding: 8px; text-decoration: none; border-radius: 10px; }
+.hbtn:active { background: var(--sunken); }
+
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
+.hint { margin: auto; text-align: center; color: var(--muted); font-size: 15px; }
+.me { align-self: flex-end; max-width: 86%; background: var(--bubble); border-radius: 18px 18px 4px 18px; padding: 8px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.claude { align-self: flex-start; max-width: 94%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.claude.live::after { content: "▍"; color: var(--accent); animation: pulse 1s steps(2) infinite; }
+.note { align-self: center; color: var(--muted); font-size: 14px; text-align: center; }
+.note.bad { color: var(--rec); }
+
+footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 16px calc(env(safe-area-inset-bottom) + 16px); }
+.status { color: var(--muted); font-size: 15px; min-height: 22px; font-variant-numeric: tabular-nums; }
+.talk { width: 132px; height: 132px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, background .15s; box-shadow: 0 6px 22px rgba(0,0,0,.18); }
+.talk .stop, .talk .micoff { display: none; }
+.talk:active { transform: scale(.96); }
+.talk { --level: 0; }
+body[data-state="loading"] .talk { opacity: .7; animation: pulse 1.2s ease-in-out infinite; }
+/* in a conversation the button is the indicator: a ring that follows your voice, a stop square to end */
+body:where(:not([data-state="off"]):not([data-state="loading"])) .talk { background: var(--surface); color: var(--fg); border: 1.5px solid var(--line); box-shadow: 0 0 0 calc(4px + var(--level) * 22px) color-mix(in srgb, var(--accent) 28%, transparent); }
+body:where(:not([data-state="off"]):not([data-state="loading"])) .talk .mic { display: none; }
+body:where(:not([data-state="off"]):not([data-state="loading"])) .talk .stop { display: block; }
+body[data-state="hearing"] .talk { border-color: var(--rec); box-shadow: 0 0 0 calc(6px + var(--level) * 24px) color-mix(in srgb, var(--rec) 40%, transparent); }
+body[data-state="thinking"] .talk { animation: pulse 1.2s ease-in-out infinite; box-shadow: none; }
+body[data-state="speaking"] .talk { border-color: var(--accent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 22%, transparent); animation: breathe 1.6s ease-in-out infinite; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+@keyframes breathe { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 12%, transparent); } }
+.open { color: var(--muted); font-size: 14px; }
+/* voice-only mode is being retired (2026-11-19): a quiet notice under the header, never in the embedded bar */
+.retire { margin: 8px 12px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.retire a { color: inherit; }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rec) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
+@keyframes pulse { 50% { opacity: .45; } }
+
+.sheet { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+.sheet[hidden] { display: none; }
+.sheet-in { width: 100%; max-width: 640px; margin: 0 auto; max-height: 88dvh; overflow-y: auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 8px 16px calc(env(safe-area-inset-bottom) + 20px); font-size: 15.5px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -8px; background: var(--bg); padding: 6px 0; }
+.sheet h3 { font-size: 16px; margin: 20px 0 4px; }
+.sheet ol { padding-left: 24px; margin: 8px 0; } .sheet li { margin: 4px 0; }
+.muted { color: var(--muted); margin: 6px 0; font-size: 14.5px; }
+.warn { color: var(--rec); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; }
+select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; max-width: 60%; }
+.copy { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.copy span { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.copy code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.copy button, .plain { color: var(--accent); font-weight: 600; font-size: 14.5px; padding: 8px 4px; }
+.stopbtn { border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 14px; font-weight: 650; background: var(--surface); }
+[hidden] { display: none !important; }
+
+/* ---------- embedded in a chat (conversation mode): one slim row, Obsidian colours, no page chrome ---------- */
+html.embed { --bg: #1a1917; --surface: #242220; --sunken: #141311; --fg: #ebe8e3; --muted: #9c968c; --line: #302d2a; --accent: #8286ff; --accent-soft: #26274a; --accent-fg: #0c0c1e; --rec: #f06a6a; color-scheme: dark; }
+html.embed, html.embed body { background: transparent; height: 56px; overflow: hidden; font-size: 14px; }
+html.embed header, html.embed main, html.embed #open, html.embed .sheet, html.embed .retire { display: none !important; }
+html.embed footer { flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px; height: 56px; }
+html.embed .talk { width: 40px; height: 40px; flex: none; order: -1; }
+html.embed .talk svg { width: 20px; height: 20px; }
+html.embed body:where(:not([data-state="off"]):not([data-state="loading"])) .talk { box-shadow: 0 0 0 calc(2px + var(--level) * 7px) color-mix(in srgb, var(--accent) 30%, transparent); }
+html.embed body[data-state="hearing"] .talk { box-shadow: 0 0 0 calc(3px + var(--level) * 8px) color-mix(in srgb, var(--rec) 42%, transparent); }
+html.embed .status { flex: 1; min-width: 0; min-height: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.embed .stopbtn { flex: none; font-size: 13px; padding: 6px 12px; margin: 0; }
+/* the wave beside the mic (voice.js wave()/waveTick() set each bar's transform; colours by state) */
+.wave { display: none; }
+html.embed .wave { display: flex; align-items: center; justify-content: center; gap: 4px; width: 37px; height: 28px; flex: none; order: -1; margin-left: -4px; }
+html.embed .wave[data-state="off"], html.embed .wave[data-state="loading"] { display: none; }
+html.embed .wave i { display: block; width: 4px; height: 26px; border-radius: 2px; background: var(--accent); opacity: .85; transform: scaleY(.2); transform-origin: center; transition: background .25s, opacity .25s, border-radius .25s, height .25s; will-change: transform; }
+html.embed .wave[data-state="listening"] i:nth-child(odd) { background: color-mix(in srgb, var(--accent) 70%, #2bd3c0); }
+html.embed .wave[data-state="hearing"] i { background: var(--rec); opacity: 1; }
+html.embed .wave[data-state="hearing"] i:nth-child(even) { background: color-mix(in srgb, var(--rec) 70%, #ffb35c); }
+html.embed .wave[data-state="thinking"] i { height: 5px; border-radius: 50%; width: 5px; transform-origin: center; opacity: .9; }
+html.embed .wave[data-state="speaking"] i { background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, #c08cff)); opacity: 1; }
+html.embed .wave[data-state="tap"] i { opacity: .35; }
+/* embedded mute (Ben, 2026-11-18): while on, the button is a live mic (a tap mutes); muted it is a struck-out mic in the
+   recording colour whatever Claude is doing, the wave dims and the status line starts with "Muted" (voice.js render()) */
+html.embed body:where(:not([data-state="off"]):not([data-state="loading"])) .talk .mic { display: block; }
+html.embed body:where(:not([data-state="off"]):not([data-state="loading"])) .talk .stop { display: none; }
+html.embed body[data-muted] .talk .mic { display: none !important; }
+html.embed body[data-muted] .talk .micoff { display: block; }
+html.embed body[data-muted] .talk { background: color-mix(in srgb, var(--rec) 22%, var(--surface)); color: var(--rec); border-color: color-mix(in srgb, var(--rec) 65%, transparent); box-shadow: none; animation: none; }
+html.embed body[data-muted] .wave i { opacity: .35; }
+html.embed body[data-muted] .wave[data-state="listening"] i { background: var(--muted); }
+html.embed body[data-muted] .status { color: color-mix(in srgb, var(--rec) 55%, var(--muted)); }
+/* other devices listening to this conversation (lib/mics.mjs): "+ iPhone app" beside the status */
+.mics { font-size: 12.5px; color: var(--muted); padding: 2px 8px; border-radius: 8px; background: color-mix(in srgb, var(--fg, #888) 7%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.embed .mics { flex: 0 1 auto; max-width: 42%; min-width: 0; }
+@media (max-width: 380px) { html.embed .mics { max-width: 34%; } }
+/* the AirPods press (2026-12-08, headset.js): the status line and the button flash once so the change is seen at a glance */
+html.embed body[data-flash] .status { animation: hs-flash 1.2s ease-out; font-weight: 600; }
+html.embed body[data-flash] .talk { animation: hs-ring .9s ease-out; }
+@keyframes hs-flash { 0%, 30% { color: var(--fg); } 100% { } }
+@keyframes hs-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { html.embed body[data-flash] .talk { animation: none; } }

@@ -1,0 +1,216 @@
+/* Meeting mode panel (embedded in the chat: a side pane on a wide screen, a one-line strip above the composer otherwise, which
+   grows to a taller panel). The colours and font are the app's own, copied from the parent page by meeting.js. */
+:root { --rec: #e5574c; --ui: "Barlow", system-ui, sans-serif; } /* the palette and fonts are in /tokens.css (Obsidian) */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* .ib/.screens/.badge set display, which would otherwise beat the attribute */
+html, body { margin: 0; height: 100%; background: var(--surface); color: var(--fg); font: 14px/1.45 var(--ui); -webkit-text-size-adjust: 100%; }
+[data-layout="side"] body { background: var(--bg); }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.hd { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 12px; height: 46px; flex: none; }
+[data-layout="side"] .hd { height: 52px; border-bottom: 1px solid var(--line); padding-left: 16px; }
+[data-layout="tall"] .hd { border-bottom: 1px solid var(--line); }
+.rec { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--line); margin-right: 6px; transition: background .2s, box-shadow .2s; }
+.rec.on { background: var(--rec); }
+.rec.talk { box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec) 35%, transparent); }
+.peek { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; height: 100%; overflow: hidden; }
+.ttl { font-weight: 600; flex: none; white-space: nowrap; line-height: 1.2; }
+[data-layout="side"] .ttl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } /* stacked over the state there, so it may clip */
+.state { line-height: 1.2; }
+.state { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.last { display: none; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.last b { font-weight: 600; margin-right: 4px; }
+/* the strip: the newest line stands in for the title once anything has been said */
+[data-layout="strip"] .peek.has .ttl, [data-layout="strip"] .peek.has .state { display: none; }
+[data-layout="strip"] .peek.has .last { display: block; }
+[data-layout="strip"] main, [data-layout="strip"] .ft, [data-layout="strip"] .screens, [data-layout="strip"] .mics { display: none !important; }
+/* watcher cards: above the transcript; in the strip they sit under the header line and the parent grows the frame for them */
+.cards { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 2px; max-height: 50%; overflow-y: auto; }
+.cards[hidden] { display: none; }
+[data-layout="strip"] .cards { padding: 0 6px 6px; max-height: none; flex: 1; min-height: 0; }
+[data-layout="strip"] .card:nth-child(n+3) { display: none; }
+.card { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "kind act" "text act"; align-items: center; column-gap: 8px; position: relative; --barc: var(--accent); padding: 6px 6px 6px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.card::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--barc); pointer-events: none; } /* the kind's bar: straight, not a left border bent round the 8 px corners (design guide §9; scripts/check-bars.mjs) */
+[data-layout="side"] .card { background: color-mix(in srgb, var(--accent) 11%, var(--bg)); }
+.card.asked { --barc: var(--rec); }
+.card.action { --barc: #e0a46a; }
+.card .kind { grid-area: kind; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); line-height: 1.3; }
+.card.asked .kind { color: var(--rec); }
+.card .ctext { grid-area: text; text-align: left; font-size: 13.5px; line-height: 1.3; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; cursor: default; }
+[data-layout="strip"] .card .ctext { -webkit-line-clamp: 1; }
+[data-layout="side"] .card .ctext, [data-layout="tall"] .card .ctext { cursor: pointer; }
+.card .cact { grid-area: act; display: flex; align-items: center; gap: 2px; }
+.card .cask { height: 28px; padding: 0 12px; border-radius: 7px; background: var(--accent); color: var(--accent-fg, #0c0c1e); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.card .ib { width: 28px; height: 28px; }
+/* the Ideas tray (held suggestions + Suggest one); never in the strip (opening it grows the panel first) */
+.ideas { position: relative; }
+.ideas.on { color: var(--accent); }
+.ideas .badge { background: color-mix(in srgb, var(--muted) 70%, var(--surface)); color: var(--bg); left: 17px; }
+.tray { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 6px; max-height: 45%; border-bottom: 1px solid var(--line); }
+[data-layout="strip"] .tray { display: none !important; }
+.trayhd { display: flex; align-items: center; gap: 6px; }
+.trayttl { font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.traynote { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest { height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.suggest:disabled { opacity: .6; }
+.held { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.card.kept { background: color-mix(in srgb, var(--fg) 4%, transparent); border-left-color: var(--line); }
+.card.kept .cask { background: none; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); }
+.ln.flash { animation: lnflash 1.6s ease; border-radius: 4px; }
+@keyframes lnflash { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
+/* an error stands in for everything else in the strip while it shows (the transcript, where errors go, is hidden there) */
+.perr { display: none; color: var(--rec); font-size: 12.5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-layout="strip"] .peek.err .perr { display: block; }
+[data-layout="strip"] .peek.err .ttl, [data-layout="strip"] .peek.err .state, [data-layout="strip"] .peek.err .last { display: none; }
+[data-layout="side"] .peek { cursor: default; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+[data-layout="side"] .state { max-width: 100%; font-size: 12px; }
+
+.src { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
+.src:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.src.on { color: var(--fg); background: color-mix(in srgb, var(--rec) 18%, transparent); }
+.src.on svg { color: var(--rec); }
+.src.busy { opacity: .55; }
+#scr, #mic { position: relative; }
+.badge { position: absolute; top: 1px; left: 15px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--rec); color: #fff; font-size: 10px; font-weight: 600; line-height: 15px; text-align: center; }
+/* shared screens: one chip each (label, screenshots taken, a shot now, stop) */
+.screens { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.schip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 12px; border-radius: 8px; font-size: 12.5px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.schip .sd { width: 7px; height: 7px; border-radius: 50%; background: var(--rec); }
+.schip small { color: var(--muted); }
+.schip button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+.schip button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.ln.screen .shot { display: block; max-width: min(100%, 360px); max-height: 200px; margin: 4px 0 2px; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; }
+.ln.screen b { color: #6fc3df; }
+@media (max-width: 380px) { [data-layout="strip"] #scr, [data-layout="strip"] #snap { display: none; } }
+.ib { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+.ib:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.ib path.up, .ib path.dn, .ib path.side, .ib path.unside { display: none; }
+[data-layout="strip"] .ib path.up, [data-layout="tall"] .ib path.dn, [data-layout="side"] .ib path.unside { display: inline; }
+[data-layout="strip"][data-wide] .ib path.up { display: none; }
+[data-layout="strip"][data-wide] .ib path.side { display: inline; }
+[data-layout="strip"] .src .lb { display: none; }
+[data-layout="strip"] .src { padding: 0 8px; }
+/* a narrow panel (the 300-440 px side pane, a phone): icons only, so the title never runs under the buttons (their tooltips name them) */
+@media (max-width: 480px) { .src .lb { display: none; } .src { padding: 0 8px; } }
+@media (max-width: 340px) { .hd { gap: 1px; padding-right: 2px; } .src { padding: 0 6px; } .ib { width: 28px; } [data-layout="tall"] .state, [data-layout="strip"] .state { display: none; } } /* the side pane at its narrowest, with screens shared */
+
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 8px; overscroll-behavior: contain; }
+.hint { color: var(--muted); font-size: 13px; }
+.hint p { margin: 4px 0 8px; }
+.ln { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ln time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.ln b { font-weight: 600; margin-right: 4px; color: var(--accent); }
+.ln.tab b { color: var(--them, #e0a46a); }
+.ln.note b, .ln.captions b { color: var(--muted); }
+[data-layout="side"] .ln { margin-bottom: 8px; }
+[data-layout="side"] .ln time { display: block; margin: 0 0 1px; }
+.err { color: var(--rec); font-size: 12.5px; margin: 4px 0; }
+.ln b.who { cursor: pointer; border-radius: 4px; }
+.ln b.who:hover, .ln b.who:focus-visible { text-decoration: underline; outline: none; }
+.ln b.unsure { color: var(--muted) !important; font-weight: 500; font-style: italic; opacity: .8; }
+.ln .ovl { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-right: 4px; vertical-align: 1px; }
+.hc { flex: none; display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.hc input { width: 52px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; }
+.hc input:focus-visible { outline: none; border-color: var(--accent); }
+
+.ft { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--line); }
+.count { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.endbtn { flex: none; height: 32px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: var(--accent-fg, #0c0c1e); font-weight: 600; font-size: 13px; }
+.endbtn:disabled { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .rec { transition: none; } .ln.flash { animation: none; } }
+/* microphones on, on any device (lib/mics.mjs): one chip per device, this window first; the Mic button's badge counts the others */
+.mics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 12px; border-bottom: 1px solid var(--line); flex: none; font-size: 12.5px; }
+.mics .mlb { color: var(--muted); }
+.mchip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.mchip .sd { width: 7px; height: 7px; border-radius: 50%; background: var(--rec); }
+.mchip.self { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mchip small { color: var(--muted); }
+.badge.other { background: var(--accent); color: var(--accent-fg, #fff); }
+/* names from known voices (lib/voices.mjs): a close match underlined, a likely one ("Ana?") also dimmed */
+.who.guess { text-decoration: underline dotted; text-underline-offset: 3px; }
+.who.guess.likely { opacity: .8; font-style: italic; }
+/* Known voices tray (footer's Voices): who is kept, and Forget */
+.vbtn { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.vbtn[aria-expanded="true"] { color: var(--fg, inherit); border-color: var(--accent); }
+.vnote { font-size: 12px; color: var(--muted); }
+.vlist { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.vrow { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.vname { font-weight: 600; font-size: 13px; }
+.vmeta { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vforget { flex: none; height: 26px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.vforget:hover { color: #e06c6c; border-color: #e06c6c; }
+/* "maybe the same person" pairs at the top of Known voices */
+.vbtn { position: relative; }
+.vdup { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; margin-bottom: 4px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.vduptxt { font-size: 13px; }
+.vdupacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.vbtn .badge { left: auto; right: -6px; top: -6px; background: var(--accent); color: var(--accent-fg, #0c0c1e); }
+/* a start tapped off while it was still loading: it will not switch on */
+.src.busy.cancelling { opacity: .45; }
+
+/* Transcript | Minutes tabs (tabs.js; js/meeting-view.js draws the minutes) */
+.mtabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); min-height: 34px; }
+[data-layout="strip"] .mtabs, [data-layout="strip"] .minutes { display: none !important; }
+.mtab { height: 34px; padding: 0 12px; color: var(--muted); font-weight: 600; font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.mtab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.mt-sp { flex: 1; }
+.mt-act { height: 26px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); }
+.mt-act:hover:not(:disabled) { color: var(--fg); }
+.mt-act:disabled { opacity: .45; cursor: default; }
+[data-tab="minutes"] main { display: none; }
+.minutes { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 12px; overscroll-behavior: contain; }
+.mmin-st { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.mmin-hint { font-size: 12px; color: var(--muted); margin-top: 12px; }
+.mmin-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+.mmin { font-size: 14px; overflow-wrap: anywhere; }
+.mmin h1, .mmin h2, .mmin h3 { font-size: 15px; margin: 12px 0 4px; line-height: 1.25; }
+.mmin h1 { font-size: 17px; margin-top: 4px; }
+.mmin p { margin: 4px 0 8px; }
+.mmin ul, .mmin ol { margin: 4px 0 8px; padding-left: 20px; }
+.mmin li { margin: 2px 0; }
+.mmin li:has(> input[type="checkbox"]) { list-style: none; margin-left: -20px; }
+.mmin li > input[type="checkbox"] { margin-right: 6px; }
+.mmin code { font-size: 12.5px; background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 4px; padding: 0 4px; }
+.mmin pre { overflow-x: auto; background: color-mix(in srgb, var(--fg) 6%, transparent); padding: 8px; border-radius: 6px; }
+.mmin table { border-collapse: collapse; font-size: 13px; } .mmin th, .mmin td { border: 1px solid var(--line); padding: 4px 8px; }
+.mmin blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.mmin a { color: var(--accent); }
+.mmin .mt, .mmin-raw { font: inherit; }
+.mt { color: var(--accent); font-variant-numeric: tabular-nums; border-radius: 4px; padding: 0 1px; }
+.mt:hover { text-decoration: underline; }
+
+/* kept audio indicator (meeting/audio.js): a dot and two words in the header, in every layout */
+.keep { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.keep[hidden] { display: none; }
+.keep:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.keep .kdot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.keep.on { color: var(--fg); }
+.keep.on .kdot { background: var(--rec, #e5484d); border-color: var(--rec, #e5484d); }
+/* A narrow panel (the side pane, a phone) has no room for the words beside the title: the dot stays in the header (red = kept),
+   and the words move to the footer's count line ("6 lines · 2 speakers · audio kept"). html[data-audio] is set by audio.js. */
+@media (max-width: 560px) {
+	.keep .ktxt { display: none; } .keep { padding: 0 6px; }
+	/* The strip has no footer and, on a phone, about 60 px for the newest line. Kept (the usual state) is the red dot alone, the
+	   common sign for recording; the states that need words get a short one beside the dot ("Not kept", "WAV", "Failed", from audio.js). */
+	[data-layout="strip"] .keep:not(.on)::after, [data-layout="strip"] .keep.warn::after { content: attr(data-short); }
+	.count { white-space: normal; overflow: visible; line-height: 1.25; } /* the audio words must never be the part an ellipsis hides */
+	html[data-audio="kept"] .count::after { content: " · audio kept"; }
+	html[data-audio="off"] .count::after { content: " · audio not kept"; }
+	html[data-audio="wav"] .count::after { content: " · audio kept as WAV"; color: var(--warn, #e0a46a); }
+	html[data-audio="failed"] .count::after { content: " · audio: saving failed"; color: var(--warn, #e0a46a); }
+}
+.keep.on.warn { color: var(--warn, #e0a46a); }
+.keep.on.warn .kdot { background: var(--warn, #e0a46a); border-color: var(--warn, #e0a46a); }
+
+html[data-host] #big, html[data-host] #hide { display: none; }
+/* insights in the Ideas tray (lib/meeting-insights.mjs): two groups, an answer under the question, a chip for its source */
+.grp { display: flex; flex-direction: column; gap: 6px; }
+.grpbody { display: flex; flex-direction: column; gap: 6px; }
+.grphd { font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.card.insight { grid-template-areas: "kind act" "text act" "ans act" "src act"; row-gap: 4px; border-left-color: var(--muted); }
+.card.insight .ctext { font-weight: 600; }
+.card.insight .cans { grid-area: ans; font-size: 13px; line-height: 1.35; color: var(--fg, inherit); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.card.insight .csrc { grid-area: src; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--accent); }
+@media (max-width: 400px) { .hc { font-size: 0; gap: 0; } .hc input { font-size: 13px; width: 46px; } }

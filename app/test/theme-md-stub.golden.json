@@ -1,0 +1,328 @@
+{
+ "desktop: reply HTML": "<p>Heading <strong>bold</strong> and <code>code</code> with <a href=\"/api/file?path=app%2Fthing.mjs&amp;session=11111111-2222-4333-8444-aaaaaaaaaaaa&amp;raw=1\" target=\"_blank\" rel=\"noopener noreferrer\" data-fp=\"app/thing.mjs\">thing</a>, <code class=\"fileref\" data-fp=\"src/b.js\" tabindex=\"0\" role=\"link\">src/b.js</code>, <a href=\"https://example.com/x\" target=\"_blank\" rel=\"noopener noreferrer\">ext</a>, <a href=\"/#/board\" data-route=\"#/board\">board</a>, <a href=\"/\" data-route=\"\">home</a> and <a href=\"/elsewhere\" target=\"_blank\" rel=\"noopener noreferrer\">other</a>.</p><details class=\"inl inldoc inlcode\"><summary><span class=\"fi\">MJS</span><span class=\"fn\">thing.mjs</span><span class=\"sub\">preview</span></summary><div class=\"inlbody\">Loading…</div></details>\n<div class=\"codewrap\"><pre data-lang=\"js\"><code data-lang=\"js\" class=\"hl\"><span class=\"hljs-keyword\">const</span> a = <span class=\"hljs-number\">1</span> &lt; <span class=\"hljs-number\">2</span> &amp;&amp; <span class=\"hljs-string\">\"x\"</span>;</code></pre><button class=\"copy\" type=\"button\">Copy</button></div>\n<div class=\"tblbox\"><div class=\"tbltools\"><button class=\"tblz\" type=\"button\" title=\"Text size of this table: back to 100% (⌘0)\" hidden=\"\"></button><button class=\"tblreset\" type=\"button\" title=\"Reset view: the order, column widths and columns as written\" aria-label=\"Reset table view\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"></path><path d=\"M4.5 4.5v4h4\"></path></svg></button><button class=\"tblcols\" type=\"button\" title=\"Show or hide columns\" aria-label=\"Columns\" aria-haspopup=\"true\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"1.5\"></rect><path d=\"M9.2 4.5v15M14.8 4.5v15\"></path></svg></button><button class=\"tblwide\" type=\"button\" title=\"Wider: let wide tables use the whole width (all tables, kept for this browser)\" aria-label=\"Wider tables\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12h18M7 7.5 2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5\"></path></svg></button></div><div class=\"tablewrap\"><table>\n<thead>\n<tr>\n<th tabindex=\"0\">a<span class=\"tblrz\" aria-hidden=\"true\"></span></th>\n<th tabindex=\"-1\">b<span class=\"tblrz\" aria-hidden=\"true\"></span></th>\n</tr>\n</thead>\n<tbody><tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody></table></div></div>\n<p>Inline <span data-tex=\"x^2 + 1\" class=\"mathi\"><span class=\"katex\"><span class=\"katex-mathml\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></mrow><annotation encoding=\"application/x-tex\">x^2 + 1</annotation></semantics></math></span><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 0.8974em; vertical-align: -0.0833em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">x</span><span class=\"msupsub\"><span class=\"vlist-t\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 0.8141em;\"><span class=\"\" style=\"top: -3.063em; margin-right: 0.05em;\"><span class=\"pstrut\" style=\"height: 2.7em;\"></span><span class=\"katex-sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">2</span></span></span></span></span></span></span></span><span class=\"mspace\" style=\"margin-right: 0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right: 0.2222em;\"></span></span><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 0.6444em;\"></span><span class=\"mord\">1</span></span></span></span></span> and money $5 and $10 here.</p>\n<p><span data-tex=\"\\frac{a}{b}\" data-disp=\"1\" class=\"mathd\"><span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-mathml\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><semantics><mrow><mfrac><mi>a</mi><mi>b</mi></mfrac></mrow><annotation encoding=\"application/x-tex\">\\frac{a}{b}</annotation></semantics></math></span><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 1.7936em; vertical-align: -0.686em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 1.1076em;\"><span class=\"\" style=\"top: -2.314em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">b</span></span></span><span class=\"\" style=\"top: -3.23em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width: 0.04em;\"></span></span><span class=\"\" style=\"top: -3.677em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">a</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 0.686em;\"><span class=\"\"></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span></span></span></span></span></span></p>\n<p><img src=\"/api/file?path=shots%2Fa.png&amp;session=11111111-2222-4333-8444-aaaaaaaaaaaa&amp;raw=1&amp;w=760\" alt=\"pic\"> and <a href=\"https://example.com/r.png\" target=\"_blank\" rel=\"noopener noreferrer\">remote</a></p>\n<b>raw</b><button class=\"speak\" type=\"button\" title=\"Read aloud\" aria-label=\"Read this message aloud\" aria-pressed=\"false\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 6h2.5L8 3v10L4.5 10H2z\" fill=\"currentColor\" stroke=\"none\"></path><path d=\"M10.5 5.5a3.5 3.5 0 0 1 0 5M12.3 3.7a6 6 0 0 1 0 8.6\"></path></svg></button><button class=\"mpin\" type=\"button\" title=\"Pin to this chat\" aria-label=\"Pin to this chat\" aria-pressed=\"false\"><svg viewBox=\"0 0 16 16\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.2 1.6 14.4 5.8l-1.3.5-2.3 2.3.3 3.2-1.4 1.4-2.7-2.7L3 14.5l-.5-.5 4-4L3.8 7.3l1.4-1.4 3.2.3 2.3-2.3z\"></path></svg></button><button class=\"mmore\" type=\"button\" title=\"Share this reply or copy a link to it\" aria-label=\"Share this reply: links and sharing\" aria-haspopup=\"dialog\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3.5v11M8 7.5l4-4 4 4\"></path><path d=\"M8.5 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5h-2\"></path></svg></button>",
+ "desktop: app links": [
+  [
+   "/#/board",
+   "#/board",
+   false
+  ],
+  [
+   "/",
+   "",
+   false
+  ]
+ ],
+ "desktop: images": [
+  [
+   "IMG",
+   "/api/file?path=shots%2Fa.png&raw=1&w=760"
+  ],
+  [
+   "A",
+   "https://example.com/r.png"
+  ]
+ ],
+ "desktop: tokens with the chat open": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "",
+  "--accent-base-fg": "",
+  "--accent-base-soft": "",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": null,
+   "font": null,
+   "accentAt": null,
+   "acctColors": null
+  }
+ },
+ "desktop: sidebar profile tag style": [
+  ""
+ ],
+ "desktop: app link click goes to": "#/board",
+ "desktop: tokens on the board (browser accent only)": {
+  "--accent": "",
+  "--accent-fg": "",
+  "--accent-soft": "",
+  "--accent-base": "",
+  "--accent-base-fg": "",
+  "--accent-base-soft": "",
+  "--chat-accent": "",
+  "--chat-accent-fg": "",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": null,
+   "font": null,
+   "accentAt": null,
+   "acctColors": null
+  }
+ },
+ "desktop: boot tokens (saved, then the shared accent)": {
+  "--accent": "#5b9dff",
+  "--accent-fg": "#ffffff",
+  "--accent-soft": "color-mix(in srgb, #5b9dff 24%, var(--bg))",
+  "--accent-base": "#5b9dff",
+  "--accent-base-fg": "#ffffff",
+  "--accent-base-soft": "color-mix(in srgb, #5b9dff 24%, var(--bg))",
+  "--chat-accent": "",
+  "--chat-accent-fg": "",
+  "--ui-font": "\"Outfit\"",
+  "userfont": true,
+  "link": "/userfonts/outfit/font.css",
+  "ls": {
+   "accent": "#5b9dff",
+   "font": "{\"family\":\"Outfit\",\"css\":\"/userfonts/outfit/font.css\"}",
+   "accentAt": "999",
+   "acctColors": "{\"personal\":\"#2fc6b3\"}"
+  }
+ },
+ "desktop: boot sidebar profile tag style": [
+  "--ac:#2fc6b3"
+ ],
+ "desktop: boot header profile tag": [
+  [
+   "personal",
+   "--ac:#2fc6b3"
+  ]
+ ],
+ "desktop: boot sends": [],
+ "desktop: tokens after picking Coral": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": null,
+   "accentAt": "777",
+   "acctColors": null
+  }
+ },
+ "desktop: profile colour tags after a pick": [
+  "",
+  "",
+  "--ac:#f2b84b",
+  "margin-right:6px",
+  "margin-right:6px"
+ ],
+ "desktop: tokens after the font": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "\"Outfit\"",
+  "userfont": true,
+  "link": "/userfonts/outfit/font.css",
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": "{\"family\":\"Outfit\",\"css\":\"/userfonts/outfit/font.css\"}",
+   "accentAt": "777",
+   "acctColors": "{\"work\":\"#f2b84b\"}"
+  }
+ },
+ "desktop: tokens after resetting the font": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": null,
+   "accentAt": "777",
+   "acctColors": "{\"work\":\"#f2b84b\"}"
+  }
+ },
+ "desktop: settings sends": [
+  "PUT /api/prefs {\"accent\":\"#ff8a5c\",\"tab\":\"TAB\"}",
+  "PUT /api/prefs {\"acctColor\":{\"account\":\"work\",\"color\":\"#f2b84b\"},\"tab\":\"TAB\"}",
+  "POST /api/font {\"link\":\"Outfit\"}"
+ ],
+ "phone: reply HTML": "<p>Heading <strong>bold</strong> and <code>code</code> with <a href=\"/api/file?path=app%2Fthing.mjs&amp;session=11111111-2222-4333-8444-aaaaaaaaaaaa&amp;raw=1\" target=\"_blank\" rel=\"noopener noreferrer\" data-fp=\"app/thing.mjs\">thing</a>, <code class=\"fileref\" data-fp=\"src/b.js\" tabindex=\"0\" role=\"link\">src/b.js</code>, <a href=\"https://example.com/x\" target=\"_blank\" rel=\"noopener noreferrer\">ext</a>, <a href=\"/#/board\" data-route=\"#/board\">board</a>, <a href=\"/\" data-route=\"\">home</a> and <a href=\"/elsewhere\" target=\"_blank\" rel=\"noopener noreferrer\">other</a>.</p><details class=\"inl inldoc inlcode\"><summary><span class=\"fi\">MJS</span><span class=\"fn\">thing.mjs</span><span class=\"sub\">preview</span></summary><div class=\"inlbody\">Loading…</div></details>\n<div class=\"codewrap\"><pre data-lang=\"js\"><code data-lang=\"js\" class=\"hl\"><span class=\"hljs-keyword\">const</span> a = <span class=\"hljs-number\">1</span> &lt; <span class=\"hljs-number\">2</span> &amp;&amp; <span class=\"hljs-string\">\"x\"</span>;</code></pre><button class=\"copy\" type=\"button\">Copy</button></div>\n<div class=\"tblbox\"><div class=\"tbltools\"><button class=\"tblz\" type=\"button\" title=\"Text size of this table: back to 100% (⌘0)\" hidden=\"\"></button><button class=\"tblreset\" type=\"button\" title=\"Reset view: the order, column widths and columns as written\" aria-label=\"Reset table view\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"></path><path d=\"M4.5 4.5v4h4\"></path></svg></button><button class=\"tblcols\" type=\"button\" title=\"Show or hide columns\" aria-label=\"Columns\" aria-haspopup=\"true\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"1.5\"></rect><path d=\"M9.2 4.5v15M14.8 4.5v15\"></path></svg></button><button class=\"tblwide\" type=\"button\" title=\"Wider: let wide tables use the whole width (all tables, kept for this browser)\" aria-label=\"Wider tables\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12h18M7 7.5 2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5\"></path></svg></button></div><div class=\"tablewrap\"><table>\n<thead>\n<tr>\n<th tabindex=\"0\">a<span class=\"tblrz\" aria-hidden=\"true\"></span></th>\n<th tabindex=\"-1\">b<span class=\"tblrz\" aria-hidden=\"true\"></span></th>\n</tr>\n</thead>\n<tbody><tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody></table></div></div>\n<p>Inline <span data-tex=\"x^2 + 1\" class=\"mathi\"><span class=\"katex\"><span class=\"katex-mathml\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></mrow><annotation encoding=\"application/x-tex\">x^2 + 1</annotation></semantics></math></span><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 0.8974em; vertical-align: -0.0833em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">x</span><span class=\"msupsub\"><span class=\"vlist-t\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 0.8141em;\"><span class=\"\" style=\"top: -3.063em; margin-right: 0.05em;\"><span class=\"pstrut\" style=\"height: 2.7em;\"></span><span class=\"katex-sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">2</span></span></span></span></span></span></span></span><span class=\"mspace\" style=\"margin-right: 0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right: 0.2222em;\"></span></span><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 0.6444em;\"></span><span class=\"mord\">1</span></span></span></span></span> and money $5 and $10 here.</p>\n<p><span data-tex=\"\\frac{a}{b}\" data-disp=\"1\" class=\"mathd\"><span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-mathml\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><semantics><mrow><mfrac><mi>a</mi><mi>b</mi></mfrac></mrow><annotation encoding=\"application/x-tex\">\\frac{a}{b}</annotation></semantics></math></span><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"katex-base\"><span class=\"katex-strut\" style=\"height: 1.7936em; vertical-align: -0.686em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 1.1076em;\"><span class=\"\" style=\"top: -2.314em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">b</span></span></span><span class=\"\" style=\"top: -3.23em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width: 0.04em;\"></span></span><span class=\"\" style=\"top: -3.677em;\"><span class=\"pstrut\" style=\"height: 3em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\">a</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height: 0.686em;\"><span class=\"\"></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span></span></span></span></span></span></p>\n<p><img src=\"/api/file?path=shots%2Fa.png&amp;session=11111111-2222-4333-8444-aaaaaaaaaaaa&amp;raw=1&amp;w=780\" alt=\"pic\"> and <a href=\"https://example.com/r.png\" target=\"_blank\" rel=\"noopener noreferrer\">remote</a></p>\n<b>raw</b><button class=\"speak\" type=\"button\" title=\"Read aloud\" aria-label=\"Read this message aloud\" aria-pressed=\"false\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 6h2.5L8 3v10L4.5 10H2z\" fill=\"currentColor\" stroke=\"none\"></path><path d=\"M10.5 5.5a3.5 3.5 0 0 1 0 5M12.3 3.7a6 6 0 0 1 0 8.6\"></path></svg></button><button class=\"mpin\" type=\"button\" title=\"Pin to this chat\" aria-label=\"Pin to this chat\" aria-pressed=\"false\"><svg viewBox=\"0 0 16 16\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.2 1.6 14.4 5.8l-1.3.5-2.3 2.3.3 3.2-1.4 1.4-2.7-2.7L3 14.5l-.5-.5 4-4L3.8 7.3l1.4-1.4 3.2.3 2.3-2.3z\"></path></svg></button><button class=\"mmore\" type=\"button\" title=\"Share this reply or copy a link to it\" aria-label=\"Share this reply: links and sharing\" aria-haspopup=\"dialog\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3.5v11M8 7.5l4-4 4 4\"></path><path d=\"M8.5 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5h-2\"></path></svg></button>",
+ "phone: app links": [
+  [
+   "/#/board",
+   "#/board",
+   false
+  ],
+  [
+   "/",
+   "",
+   false
+  ]
+ ],
+ "phone: images": [
+  [
+   "IMG",
+   "/api/file?path=shots%2Fa.png&raw=1&w=780"
+  ],
+  [
+   "A",
+   "https://example.com/r.png"
+  ]
+ ],
+ "phone: tokens with the chat open": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "",
+  "--accent-base-fg": "",
+  "--accent-base-soft": "",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": null,
+   "font": null,
+   "accentAt": null,
+   "acctColors": null
+  }
+ },
+ "phone: sidebar profile tag style": [
+  ""
+ ],
+ "phone: app link click goes to": "#/board",
+ "phone: tokens on the board (browser accent only)": {
+  "--accent": "",
+  "--accent-fg": "",
+  "--accent-soft": "",
+  "--accent-base": "",
+  "--accent-base-fg": "",
+  "--accent-base-soft": "",
+  "--chat-accent": "",
+  "--chat-accent-fg": "",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": null,
+   "font": null,
+   "accentAt": null,
+   "acctColors": null
+  }
+ },
+ "phone: boot tokens (saved, then the shared accent)": {
+  "--accent": "#5b9dff",
+  "--accent-fg": "#ffffff",
+  "--accent-soft": "color-mix(in srgb, #5b9dff 24%, var(--bg))",
+  "--accent-base": "#5b9dff",
+  "--accent-base-fg": "#ffffff",
+  "--accent-base-soft": "color-mix(in srgb, #5b9dff 24%, var(--bg))",
+  "--chat-accent": "",
+  "--chat-accent-fg": "",
+  "--ui-font": "\"Outfit\"",
+  "userfont": true,
+  "link": "/userfonts/outfit/font.css",
+  "ls": {
+   "accent": "#5b9dff",
+   "font": "{\"family\":\"Outfit\",\"css\":\"/userfonts/outfit/font.css\"}",
+   "accentAt": "999",
+   "acctColors": "{\"personal\":\"#2fc6b3\"}"
+  }
+ },
+ "phone: boot sidebar profile tag style": [
+  "--ac:#2fc6b3"
+ ],
+ "phone: boot header profile tag": [
+  [
+   "personal",
+   "--ac:#2fc6b3"
+  ]
+ ],
+ "phone: boot sends": [],
+ "phone: tokens after picking Coral": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": null,
+   "accentAt": "777",
+   "acctColors": null
+  }
+ },
+ "phone: profile colour tags after a pick": [
+  "",
+  "",
+  "--ac:#f2b84b",
+  "margin-right:6px",
+  "margin-right:6px"
+ ],
+ "phone: tokens after the font": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "\"Outfit\"",
+  "userfont": true,
+  "link": "/userfonts/outfit/font.css",
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": "{\"family\":\"Outfit\",\"css\":\"/userfonts/outfit/font.css\"}",
+   "accentAt": "777",
+   "acctColors": "{\"work\":\"#f2b84b\"}"
+  }
+ },
+ "phone: tokens after resetting the font": {
+  "--accent": "#6ad2e7",
+  "--accent-fg": "#14131a",
+  "--accent-soft": "color-mix(in srgb, #6ad2e7 24%, var(--bg))",
+  "--accent-base": "#ff8a5c",
+  "--accent-base-fg": "#14131a",
+  "--accent-base-soft": "color-mix(in srgb, #ff8a5c 24%, var(--bg))",
+  "--chat-accent": "#6ad2e7",
+  "--chat-accent-fg": "#14131a",
+  "--ui-font": "",
+  "userfont": false,
+  "link": null,
+  "ls": {
+   "accent": "#ff8a5c",
+   "font": null,
+   "accentAt": "777",
+   "acctColors": "{\"work\":\"#f2b84b\"}"
+  }
+ },
+ "phone: settings sends": [
+  "PUT /api/prefs {\"accent\":\"#ff8a5c\",\"tab\":\"TAB\"}",
+  "PUT /api/prefs {\"acctColor\":{\"account\":\"work\",\"color\":\"#f2b84b\"},\"tab\":\"TAB\"}",
+  "POST /api/font {\"link\":\"Outfit\"}"
+ ]
+}

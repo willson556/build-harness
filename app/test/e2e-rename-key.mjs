@@ -1,0 +1,20 @@
+// node app/test/e2e-rename-key.mjs <throwaway base>: F2 opens this chat's settings with the name field focused and selected.
+import { chromium } from 'playwright';
+const B = process.argv[2], EXE = process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-linux64/chrome-headless-shell';
+const cwd = (await (await fetch(`${B}/api/projects`)).json()).projects.find((p) => p.name === 'Scratch')?.path;
+const { id } = await (await fetch(`${B}/api/sessions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd }) })).json();
+const b = await chromium.launch({ executablePath: EXE }); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+let fails = 0; const ok = (n, c, d = '') => { if (!c) fails++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${d ? ' · ' + d : ''}`); };
+await page.goto(`${B}/#/s/${id}`); await page.waitForTimeout(2500);
+await page.locator('#input').focus(); await page.keyboard.press('F2'); await page.waitForTimeout(500);
+const st = () => page.evaluate(() => { const a = document.activeElement; return { open: !document.querySelector('#sheet').hidden, label: a?.getAttribute('aria-label'), sel: a?.selectionEnd - a?.selectionStart, len: a?.value?.length }; });
+let s = await st(); ok('F2 from the message box opens settings, name focused', s.open && s.label === 'Chat name', JSON.stringify(s));
+ok('name text is selected', s.sel === s.len, JSON.stringify(s));
+await page.keyboard.type('Renamed by F2'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
+ok('Enter saves the new name', (await page.locator('#title').textContent()) === 'Renamed by F2', await page.locator('#title').textContent());
+await page.keyboard.press('Control+m'); await page.waitForTimeout(400); await page.keyboard.press('F2'); await page.waitForTimeout(300);
+ok('F2 inside the open sheet refocuses the name', (await st()).label === 'Chat name');
+await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+await page.locator('#titlebox').click(); await page.waitForTimeout(500);
+ok('tapping the header still focuses the model list, not the name', (await st()).label !== 'Chat name', JSON.stringify(await st()));
+await b.close(); process.exitCode = fails ? 1 : 0;

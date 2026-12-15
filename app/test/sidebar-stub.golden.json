@@ -1,0 +1,979 @@
+{
+ "paint": {
+  "kids": [
+   {
+    "k": "other",
+    "cls": "slabel",
+    "text": "Pinned"
+   },
+   {
+    "k": "row",
+    "id": "s1",
+    "wrap": "srow-wrap pin",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Pinned one",
+    "ident": "l8bhvh",
+    "l2": "l2 ld|preview of s1",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s2",
+    "wrap": "srow-wrap pin",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Pinned two",
+    "ident": "pl7ev5",
+    "l2": "l2 ld|preview of s2",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:2h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s3",
+    "wrap": "srow-wrap pin",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Pinned three",
+    "ident": "3qmt3h",
+    "l2": "l2 ld|preview of s3",
+    "l3": [
+     "tagpair:work/beta",
+     "tslot:3h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "other",
+    "cls": "slabel scratchlbl",
+    "text": "RecentHidden · Archived 2"
+   },
+   {
+    "k": "row",
+    "id": "s4",
+    "wrap": "srow-wrap",
+    "row": "srow lm-on lm-frame lm-pat",
+    "dot": "dot running",
+    "aria": "working",
+    "name": "Working chat",
+    "ident": "18pl6je",
+    "l2": "l2|doing the thing",
+    "l3": [
+     "tagpair:personal/alpha",
+     "bit:working",
+     "bit:2 in background",
+     "tslot:4h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s5",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot requires_action",
+    "aria": "waiting for you",
+    "name": "Waiting chat",
+    "ident": "10e9lox",
+    "l2": "l2|Claude: pick one",
+    "l3": [
+     "tagpair:personal/alpha",
+     "bit attn:waiting for you",
+     "tslot:5h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s6",
+    "wrap": "srow-wrap",
+    "row": "srow unread",
+    "dot": "dot asleep unread",
+    "aria": "unread",
+    "name": "Unread chat",
+    "ident": "13jo4b0",
+    "l2": "l2|new words",
+    "l3": [
+     "tagpair:personal/alpha",
+     "bit attn:1 not sent",
+     "tslot:6h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s7",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Work chat",
+    "ident": "1w7d3vp",
+    "l2": "l2 ld|preview of s7",
+    "l3": [
+     "tagpair:work/beta",
+     "tslot:7h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s8",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Work chat two",
+    "ident": "63jc4l",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:work/delta",
+     "tslot:8h"
+    ],
+    "marks": [
+     "payermark"
+    ],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s9",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Meeting chat",
+    "ident": "1b37a08",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:9h"
+    ],
+    "marks": [
+     "meetmark"
+    ],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s12",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "📱 Phone app chat",
+    "ident": "1ismmag",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/gamma",
+     "tslot:12h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s13",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 13",
+    "ident": "cf55fb",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/gamma",
+     "tslot:13h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s14",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 14",
+    "ident": "kkbqx2",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:14h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s15",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 15",
+    "ident": "eb3yjc",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:15h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s16",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 16",
+    "ident": "127kw3y",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:16h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s17",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 17",
+    "ident": "tlawuv",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:17h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s18",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 18",
+    "ident": "1l1mvy4",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:18h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s19",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 19",
+    "ident": "1vocdfm",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:19h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s20",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 20",
+    "ident": "yyjd3t",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:20h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s21",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 21",
+    "ident": "1np50oa",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:21h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s22",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 22",
+    "ident": "gan9bc",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:22h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s23",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 23",
+    "ident": "b3mssn",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:23h"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s24",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 24",
+    "ident": "1517798",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s25",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 25",
+    "ident": "1xqeow0",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s26",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 26",
+    "ident": "1o2fo5e",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s27",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 27",
+    "ident": "1deiqh2",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s28",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 28",
+    "ident": "11dm9wj",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s29",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 29",
+    "ident": "txwc14",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   },
+   {
+    "k": "row",
+    "id": "s30",
+    "wrap": "srow-wrap",
+    "row": "srow",
+    "dot": "dot asleep",
+    "aria": "asleep",
+    "name": "Chat 30",
+    "ident": "19d0eb0",
+    "l2": "l2 pending| ",
+    "l3": [
+     "tagpair:personal/alpha",
+     "tslot:1d"
+    ],
+    "marks": [],
+    "under": "Swipe again to archive"
+   }
+  ],
+  "acct": {
+   "hidden": false,
+   "chips": [
+    "chip-f on:All:0",
+    "chip-f acctchip acct-personal:personal:-1",
+    "chip-f acctchip acct-work:work:-1",
+    "chip-f stchip:21:-1"
+   ]
+  },
+  "proj": {
+   "hidden": true,
+   "chips": [
+    "chip-f on:All:0",
+    "chip-f pchip:alpha:-1",
+    "chip-f pchip:beta:-1",
+    "chip-f pchip:delta:-1",
+    "chip-f pchip:Scratch:-1",
+    "chip-f pchip:gamma:-1"
+   ]
+  },
+  "drawer": "",
+  "menu": "icon needs news",
+  "active": "",
+  "hash": "#/"
+ },
+ "previewRequests": [
+  "s1",
+  "s2",
+  "s3",
+  "s7"
+ ],
+ "scratchShown": [
+  "Pinned",
+  "s1",
+  "s2",
+  "s3",
+  "RecentHidden · Archived 2",
+  "s4",
+  "s5",
+  "s6",
+  "s7",
+  "s8",
+  "s9",
+  "s10",
+  "s11",
+  "s12",
+  "s13",
+  "s14",
+  "s15",
+  "s16",
+  "s17",
+  "s18",
+  "s19",
+  "s20",
+  "s21",
+  "s22",
+  "s23",
+  "s24",
+  "s25",
+  "s26",
+  "s27",
+  "s28",
+  "s29",
+  "s30"
+ ],
+ "scratchHidden": 30,
+ "livingMark": {
+  "svg": true,
+  "rects": 15,
+  "paths": 5,
+  "rowCls": "srow lm-on lm-frame lm-pat",
+  "word": "working",
+  "dbg": {
+   "fx": {
+    "pattern": true,
+    "frame": true,
+    "orbit": true,
+    "health": true
+   },
+   "marks": [
+    "s4"
+   ],
+   "shown": true,
+   "health": {
+    "s": "ok"
+   }
+  }
+ },
+ "livingMarkDrawn": {
+  "cells": [
+   "none:true",
+   "hsl(:false",
+   "hsl(:false",
+   "hsl(:true",
+   "hsl(:true",
+   "hsl(:true"
+  ],
+  "sats": true
+ },
+ "reorder": {
+  "before": [
+   "s1",
+   "s2",
+   "s3",
+   "s4",
+   "s5",
+   "s6",
+   "s7",
+   "s8"
+  ],
+  "after": [
+   "s1",
+   "s2",
+   "s3",
+   "s20",
+   "s4",
+   "s5",
+   "s6",
+   "s7"
+  ],
+  "flip": true,
+  "kept": 27,
+  "total": 28,
+  "rebuilt": [
+   "s20"
+  ]
+ },
+ "rowRebuilt": [
+  "s21"
+ ],
+ "chipWork": {
+  "b": [
+   "s3",
+   "s7",
+   "s8"
+  ],
+  "s": {
+   "hidden": true,
+   "chips": [
+    "chip-f on:All:0",
+    "chip-f pchip:beta:-1",
+    "chip-f pchip:delta:-1"
+   ]
+  }
+ },
+ "chipBeta": [
+  "s3",
+  "s7"
+ ],
+ "chipKeys": {
+  "b": 3,
+  "active": "projbtn",
+  "on": [
+   "work",
+   "All"
+  ]
+ },
+ "chipDown": "s7",
+ "searchFocus": {
+  "active": "sq",
+  "drawer": "sqfocus"
+ },
+ "searchTyped": {
+  "s": [
+   "s12*",
+   "s7"
+  ],
+  "req": [
+   "{\"q\":\"k\",\"all\":false}",
+   "{\"q\":\"key\",\"all\":false}"
+  ],
+  "snap": [
+   "l2 hitline|found the key in chat",
+   "l2 ld|preview of s7",
+   "Files and meetings"
+  ]
+ },
+ "searchDown": [
+  "s12",
+  "s7*"
+ ],
+ "searchDownWrap": [
+  "s12*",
+  "s7"
+ ],
+ "searchUp": [
+  "s12",
+  "s7*"
+ ],
+ "searchAll": {
+  "s": [
+   "s12*",
+   "s7",
+   "s40"
+  ],
+  "ph": "Search all, including archived",
+  "k": "Ctrl+R",
+  "arch": true
+ },
+ "searchEsc": {
+  "q": "",
+  "n": 28,
+  "drawer": "sqfocus"
+ },
+ "searchEnter": {
+  "hash": "#/s/s7",
+  "q": "",
+  "n": 28
+ },
+ "searchClear": "",
+ "searchFallback": [
+  "s10*",
+  "s11"
+ ],
+ "listFocus": "s5",
+ "listDown": "s7",
+ "listEnd": "s30",
+ "listUpTop": "chip-f on",
+ "listEnter": {
+  "hash": "#/s/s2",
+  "active": "input"
+ },
+ "listType": {
+  "q": "x",
+  "active": "sq"
+ },
+ "listRight": "input",
+ "altDown": "#/s/s3",
+ "altUp": "#/s/s2",
+ "alt3": "#/s/s3",
+ "sideHidden": [
+  true,
+  "1"
+ ],
+ "ctrlP": {
+  "req": [
+   "PATCH /api/sessions/s3 {\"pinned\":false}"
+  ],
+  "toast": "Unpinned \"Pinned three\""
+ },
+ "ctrlXX": {
+  "req": [
+   "PATCH /api/sessions/s3 {\"archived\":true}"
+  ],
+  "hash": "#/s/s20"
+ },
+ "menuUnpinned": [
+  "Pin",
+  "Pin project alpha",
+  "Move to section…",
+  "Rename",
+  "Auto-rename",
+  "Open in a new window",
+  "Archive"
+ ],
+ "menuPin": {
+  "req": [
+   "PATCH /api/sessions/s9 {\"pinned\":true}"
+  ],
+  "patches": [
+   "s3 {\"pinned\":false}",
+   "s3 {\"pinned\":true}",
+   "s3 {\"archived\":true}",
+   "s9 {\"pinned\":true}"
+  ]
+ },
+ "menuPinned": [
+  "Unpin",
+  "Pin project alpha",
+  "Move to section…",
+  "Move up",
+  "Move down",
+  "Rename",
+  "Auto-rename",
+  "Open in a new window",
+  "Archive"
+ ],
+ "menuMoveDown": {
+  "req": [
+   "PUT /api/pins {\"ids\":[\"s1\",\"s9\",\"s2\"]}"
+  ],
+  "b": [
+   "s1",
+   "s9",
+   "s2",
+   "s20",
+   "s4"
+  ]
+ },
+ "menuUnread": [
+  "Pin",
+  "Pin project alpha",
+  "Move to section…",
+  "Rename",
+  "Auto-rename",
+  "Mark as read",
+  "Open in a new window",
+  "Archive"
+ ],
+ "menuRead": [
+  "POST /api/sessions/s6/seen"
+ ],
+ "menuArchive": {
+  "req": [
+   "PATCH /api/sessions/s14 {\"archived\":true}"
+  ],
+  "gone": false,
+  "toast": true
+ },
+ "mouseSwipeArm": {
+  "req": [],
+  "armed": true,
+  "hash": "#/"
+ },
+ "mouseSwipeArchive": [
+  "PATCH /api/sessions/s16 {\"archived\":true}"
+ ],
+ "wheelSwipe": {
+  "first": {
+   "counted": true,
+   "armed": false
+  },
+  "second": {
+   "counted": true,
+   "armed": true
+  },
+  "req": [
+   "PATCH /api/sessions/s15 {\"archived\":true}"
+  ]
+ },
+ "menuArchived": [
+  "Open",
+  "Unarchive"
+ ],
+ "pinDrag": {
+  "pins": [
+   "s1",
+   "s2",
+   "s9"
+  ],
+  "lifted": [
+   true,
+   true
+  ],
+  "now": [
+   "s2",
+   "s9",
+   "s1"
+  ],
+  "req": [
+   "PUT /api/pins {\"ids\":[\"s2\",\"s9\",\"s1\"]}"
+  ],
+  "hash": "#/"
+ },
+ "markBoxOpen": {
+  "head0": true,
+  "hues": 13,
+  "on": [
+   "Auto"
+  ],
+  "big": true,
+  "pick": "#6aa4e7"
+ },
+ "markHue": {
+  "req": [
+   "PATCH /api/sessions/s5 {\"mark\":{\"hue\":4}}"
+  ],
+  "headChanged": true,
+  "accent": "#e7726a",
+  "on": [
+   "Hue 4"
+  ]
+ },
+ "markSeed": {
+  "req": [
+   "PATCH /api/sessions/s5 {\"mark\":{\"seed\":\"X\"}}"
+  ],
+  "headChanged": true,
+  "orig": 1
+ },
+ "markAuto": [
+  "PATCH /api/sessions/s5 {\"mark\":{\"hue\":null}}"
+ ],
+ "phonePaint": {
+  "drawer": "",
+  "rows": 28,
+  "open": "drawer-open"
+ },
+ "swipeArm": {
+  "w": {
+   "cls": "srow-wrap armed",
+   "under": "Release, then swipe again",
+   "row": ""
+  },
+  "toast": true,
+  "req": [],
+  "hash": "#/"
+ },
+ "swipeArchive": {
+  "req": [
+   "PATCH /api/sessions/s20 {\"archived\":true}"
+  ],
+  "gone": true,
+  "last": {
+   "dx": 152,
+   "counted": true,
+   "armed": true
+  }
+ },
+ "swipeShort": {
+  "w": {
+   "cls": "srow-wrap",
+   "under": "Swipe again to archive",
+   "row": ""
+  },
+  "last": {
+   "dx": 22,
+   "counted": false,
+   "armed": false
+  }
+ },
+ "holdMenu": {
+  "held": true,
+  "same": true,
+  "names": [
+   "Pin",
+   "Pin project alpha",
+   "Move to section…",
+   "Rename",
+   "Auto-rename",
+   "Archive"
+  ]
+ },
+ "holdDrag": {
+  "heldPin": [
+   true,
+   false
+  ],
+  "lifted": true,
+  "pins": [
+   "s2",
+   "s3",
+   "s1"
+  ],
+  "req": [
+   "PUT /api/pins {\"ids\":[\"s2\",\"s3\",\"s1\"]}"
+  ]
+ },
+ "repaintMidStroke": {
+  "midName": "Chat 24",
+  "afterName": "Chat 24 renamed"
+ },
+ "brody": {
+  "pulling": {
+   "cls": "sesswrap pulling",
+   "tf": "translateY(84.5px)"
+  },
+  "opened": {
+   "cls": "sesswrap brody-open",
+   "tf": "translateY(224px)",
+   "op": "1"
+  },
+  "shut": {
+   "cls": "sesswrap",
+   "tf": ""
+  }
+ },
+ "brodyClosedWithSidebar": {
+  "cls": "sesswrap",
+  "tf": "",
+  "inert": true
+ },
+ "menuButton": {
+  "open": true,
+  "listed": true
+ },
+ "tapRow": {
+  "hash": "#/s/s25",
+  "open": false
+ }
+}

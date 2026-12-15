@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian" class="shine sharepage">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Shared chat</title>
+<link rel="stylesheet" href="/s/_/tokens.css">
+<link rel="stylesheet" href="/s/_/app.css">
+<link rel="stylesheet" href="/s/_/katex.css">
+<link rel="stylesheet" href="/s/_/share.css">
+</head>
+<body>
+<div id="shell">
+	<header id="shead"><div class="stitle" id="stitle">Loading…</div><div class="sst" id="sstate"></div></header>
+	<div id="log" class="log" role="log" aria-live="polite"></div>
+	<button id="jump" class="jump" type="button" hidden aria-label="Jump to latest">↓</button>
+	<footer id="suggest" hidden>
+		<div id="smine"></div>
+		<div id="sform" hidden>
+			<textarea id="stext" rows="2" maxlength="4000" placeholder="Suggest a message to send to Claude" aria-label="Suggest a message"></textarea>
+			<div class="sfrow"><input id="sname" type="text" maxlength="40" placeholder="Your name (optional)" aria-label="Your name (optional)"><button id="ssend" class="btn go" type="button">Suggest</button></div>
+			<div id="smsg" class="smsg">The chat's owner sees it first and decides whether it is sent.</div>
+		</div>
+	</footer>
+	<div id="sfoot">Read-only view of a Claude Code chat. It updates by itself.</div>
+</div>
+<script src="/s/_/marked.js"></script>
+<script src="/s/_/purify.js"></script>
+<script src="/s/_/highlight.js"></script>
+<script src="/s/_/katex.js"></script>
+<script src="/s/_/share.js"></script>
+<script type="module" src="/s/_/share-desk.js"></script>
+<script type="module" src="/s/_/share-file.js"></script>
+</body>
+</html>

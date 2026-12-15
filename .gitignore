@@ -1,0 +1,6 @@
+.env
+node_modules
+scratch/
+app/restart-check.sh
+__pycache__/
+demo/

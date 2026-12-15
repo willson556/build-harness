@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Adds `Build-Chat: <PUBLIC_ORIGIN>/#/s/<CLAUDE_CODE_SESSION_ID>` to a new commit message, so a git log or blame line opens the chat that wrote it
+# (Gas Town Take 5, docs/features/layout-and-deploy.md). Does nothing outside a build chat: both variables come from build's chat env, none guessed.
+# Skips merges, squashes, amends (source "commit"), rebases, cherry-picks and a message that already has the trailer.
+# Other repos opt in with scripts/install-commit-trailer.sh <repo>.
+msgfile="$1"; src="${2:-}"
+[[ -n "${CLAUDE_CODE_SESSION_ID:-}" && -n "${PUBLIC_ORIGIN:-}" && -f "$msgfile" ]] || exit 0
+case "$src" in merge|squash|commit) exit 0;; esac
+gd="$(git rev-parse --git-dir 2>/dev/null)" || exit 0
+for f in rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD MERGE_HEAD; do [[ -e "$gd/$f" ]] && exit 0; done
+grep -q '^Build-Chat:' "$msgfile" && exit 0
+# an editor message with no text of its own (only comments): adding the trailer would turn "abort, empty message" into a commit
+[[ -n "$(git stripspace --strip-comments <"$msgfile" 2>/dev/null)" ]] || exit 0
+# commit -v: everything under the scissors line is dropped by git, and so would the trailer be
+grep -q '^[#;@!$%^&|:] -\{24\} >8 -\{24\}$' "$msgfile" && exit 0
+git interpret-trailers --in-place --if-exists doNothing --trailer "Build-Chat: ${PUBLIC_ORIGIN%/}/#/s/${CLAUDE_CODE_SESSION_ID}" "$msgfile" || true
+exit 0

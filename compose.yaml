@@ -1,0 +1,98 @@
+# build, sandboxed mode: claude runs inside the container and sees only the mounted folders.
+#   cp .env.example .env && $EDITOR .env && docker compose up -d
+# With automatic HTTPS:  docker compose --profile https up -d   (needs DOMAIN, TRUSTED_PROXY=172.29.88.2)
+# Host mode (claude on the host through the runner): add  -f compose.host.yaml
+#
+# Network: fixed subnet so TRUSTED_PROXY can be set to a known address.
+#   - with the caddy profile the app sees Caddy at 172.29.88.2          -> TRUSTED_PROXY=172.29.88.2
+#   - with your own proxy on the host, connections to the published port arrive from the bridge gateway
+#                                                                         -> TRUSTED_PROXY=172.29.88.1
+#     (your proxy must overwrite X-Forwarded-For with the real client address, and ALLOW_IPS lists who may sign in.)
+
+name: build
+
+services:
+  build:
+    image: ghcr.io/${GHCR_OWNER:-xbenng}/build-harness-app:${BUILD_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
+    environment:
+      # this is the real service (not a test instance): phone pushes (NTFY_URL / NOTIFY_CMD) are allowed to go out (lib/config.mjs)
+      BUILD_LIVE: "1"
+    # the installing user's uid/gid (install.sh writes them to .env), so files in the mounted folders stay theirs
+    user: "${BUILD_UID:-1000}:${BUILD_GID:-1000}"
+    ports:
+      - "127.0.0.1:${BUILD_PORT:-3009}:3009"
+    # Every chat's claude (and all it runs) lives in this container: no per-chat systemd scopes here (CHAT_SCOPE=0), so this cap is
+    # what keeps one runaway chat from taking the machine down. Set BUILD_MEM_LIMIT in .env (e.g. 4g on a small box; 0 = no cap).
+    mem_limit: ${BUILD_MEM_LIMIT:-8g}
+    pids_limit: ${BUILD_PIDS_LIMIT:-4096}
+    # /dev/shm for Firefox and other X programs on the virtual desktops (Docker's default is 64 MB: a browser tab crashes on it). Counts to mem_limit.
+    shm_size: ${BUILD_SHM_SIZE:-1g}
+    # a real PID 1 (tini) reaps the orphaned grandchildren chats leave behind (node does not) and passes SIGTERM on
+    init: true
+    # on stop the server puts every session to sleep first (server.mjs SIGTERM handler); docker's default 10 s can cut that short
+    stop_grace_period: 30s
+    # the runtime folder (XDG_RUNTIME_DIR in the image): control socket, RAM-only secret forms. Memory only, never on disk.
+    tmpfs:
+      - /run/build:mode=0700,uid=${BUILD_UID:-1000},gid=${BUILD_GID:-1000}
+    volumes:
+      - ${DATA_HOST_DIR:-./data}:/data
+      # the whole home: Claude keeps its login in ~/.claude and its settings in ~/.claude.json
+      - ${HOME_HOST_DIR:-./home}:/home/build
+      - ${PROJECTS_HOST_DIR:-./workspace}:/workspace
+    depends_on:
+      - voice
+    networks:
+      default: {}
+
+  voice:
+    image: ghcr.io/${GHCR_OWNER:-xbenng}/build-harness-voice:${BUILD_TAG:-latest}
+    build:
+      context: voice-svc
+    restart: unless-stopped
+    environment:
+      STT_MODEL: ${STT_MODEL:-small.en}
+      TTS_ENGINE: ${TTS_ENGINE:-pocket}
+      TTS_VOICE: ${TTS_VOICE:-}
+      STT_PROMPT: ${STT_PROMPT:-}
+    volumes:
+      - voice-models:/models
+    mem_limit: 3g
+    # no ports: reachable as http://voice:8110 from the build container only
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - build
+    networks:
+      default:
+        ipv4_address: 172.29.88.2
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.88.0/24
+          gateway: 172.29.88.1
+
+volumes:
+  voice-models:
+  caddy-data:
+  caddy-config:

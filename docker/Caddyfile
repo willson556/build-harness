@@ -1,0 +1,6 @@
+# Automatic HTTPS in front of the build app (compose profile "https").
+# No trusted_proxies is configured on purpose: Caddy then replaces any client-sent X-Forwarded-For with the real peer address,
+# which is what the app's ALLOW_IPS / TRUSTED_PROXY check relies on.
+{$DOMAIN} {
+	reverse_proxy build:3009
+}

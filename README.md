@@ -1,0 +1,139 @@
+# build
+
+A phone-first web app for using [Claude Code](https://claude.com/claude-code) away from a terminal. Each chat is a real
+Claude Code session driven through the Claude Agent SDK, so your login, `CLAUDE.md`, memory, skills and hooks all apply,
+and `claude --resume <id>` opens any chat in a terminal.
+
+- Streaming replies with thinking summaries and collapsible tool steps; questions as tappable cards; plan approval
+- Images, PDFs and any file as attachments; send now or queue for after the current turn; rewind and fork
+- A task board: type or say a quick thought, and it starts a chat in the right project
+- Hands-free voice mode with local speech recognition and speech synthesis (no cloud needed)
+- A read-only file viewer, an in-browser terminal (tmux), share links, usage limits, model and effort pickers
+- Web Push, an optional passkey (Face ID) lock, and "Add to Home Screen" on iOS
+
+Originally written by Sean Kulinski for his own server; adapted and packaged by Ben Ng.
+
+## ⚠️ Read first
+
+**build is a remote shell.** Anyone who can open its page can make Claude run commands as the user build runs as, and
+chats run with permission prompts skipped. There is **no danger list** in this release: nothing stops a destructive
+command except Claude's own judgement. Never expose it to the internet; keep it on localhost, your LAN or a VPN/tailnet,
+behind the allowlists described in [SECURITY.md](SECURITY.md).
+
+## Install
+
+Needs Docker with Compose 2.24 or newer, and a Claude subscription (or an API key). The images are public on GHCR: no login.
+
+**Linux** (Mac and Windows: see below), one line:
+
+```bash
+curl -fsSL https://github.com/xbenng/build-harness/releases/latest/download/install.sh | bash
+```
+
+It downloads the latest *stable* release into `~/build` (`--dir` picks another folder), then runs the installer, which asks a few
+questions, writes `.env` (with `UPDATE_CHANNEL=stable`), pulls the images and starts the stack. Add options after `bash -s --`,
+for example `| bash -s -- --mode host --channel edge`. Edge is every release that passes the checks; stable is an edge release
+that has run for a day without trouble. To update, run the same line again: it unpacks the new release over the folder, keeps `.env` and your data, moves the pinned image version up, and waits for running chats to finish.
+
+From a clone instead: `git clone https://github.com/xbenng/build-harness.git build && cd build && ./install.sh` (builds nothing by itself: it
+pulls the images; add `--build` to build them here).
+
+**Mac:** Docker Desktop runs the stack in a VM, and the installer is still Linux-only, so use the bundle by hand: download
+`build-<version>.tar.gz` from the [latest release](https://github.com/xbenng/build-harness/releases/latest), unpack it, copy
+`.env.example` to `.env`, set `PUBLIC_ORIGIN`, and run `docker compose up -d`.
+**Windows:** Docker Desktop, then the same by hand in PowerShell; the shared-history and host-mode compose files are
+`compose.history-windows.yaml` and `runner/windows/` (a one-line `install.ps1` is planned).
+
+Then open the address it prints and sign Claude in from **Settings → Claude account**.
+
+### Two modes
+
+| | `--mode sandboxed` (default) | `--mode host` |
+|---|---|---|
+| Where Claude runs | inside the container | on this machine, as you (like a terminal) |
+| What chats can touch | the mounted projects folder and the image's tools | everything your user can |
+| Extra host needs | none | python3, systemd user session (`loginctl enable-linger` recommended) |
+
+In host mode, everything except `claude` still runs in Docker: a small runner (`runner/build-runner`, a Python script
+with no dependencies) listens on a Unix socket in `$XDG_RUNTIME_DIR` and starts the exact `claude` binary copied out of the
+image, each chat in its own systemd scope. Re-run `./install.sh` after updating the images so the two stay in step.
+The in-app terminal, file search and PDF previews still run in the container in host mode.
+
+### Reaching it
+
+| `--access` | For | Notes |
+|---|---|---|
+| `local` (default) | the browser on this machine | `http://localhost:3009` |
+| `caddy --domain build.example.com` | phones on your network | bundled Caddy gets a TLS certificate; set `--allow` to your clients' IPs/CIDRs |
+| `proxy --domain …` | your own reverse proxy on this machine | forward to `127.0.0.1:3009`; the proxy must **overwrite** `X-Forwarded-For` |
+
+Passkeys, Web Push and iOS "Add to Home Screen" need HTTPS, so use `caddy` or `proxy` for phone use.
+For a private network, a tailnet (Tailscale, Headscale) plus DNS-01 certificates works well.
+
+## Configure
+
+Everything is in `.env` (see [.env.example](.env.example) for every setting). The ones you are most likely to change:
+`USER_NAME` (how prompts refer to you), `PUBLIC_ORIGIN`, `ALLOW_IPS`, `ACCOUNTS` (several Claude logins in one list),
+`NTFY_URL` (phone notifications through [ntfy](https://ntfy.sh)), `DEFAULT_MODEL`, and the voice models (`STT_MODEL`,
+`TTS_ENGINE`). After editing: `docker compose up -d`.
+
+The task board reads optional per-project notes from `DATA_DIR/projects.json`; start from
+[app/projects.sample.json](app/projects.sample.json).
+
+## Scheduled jobs
+
+The **Jobs** view (sidebar → Views → Jobs) runs things on a schedule, with no cron or systemd needed: build keeps the clock
+itself. Each job is a folder under `data/jobs/` (inside the container: `/data/jobs`) with a `job.toml`. Write one in the panel
+(**+ New**), or describe it and let Claude write it.
+
+```toml
+description = "Morning summary of my repos"
+type = "claude"                     # a build chat with this prompt; it stays in the sidebar, with its reply and cost
+schedule = "Mon..Fri 08:00"         # or "daily", "*:0/15", "Sat 10:00 Europe/London", or cron "0 8 * * 1-5"; a list is allowed
+prompt = """
+Look at what changed in ~/projects since yesterday and summarise it in five lines.
+"""
+model = "sonnet"
+cwd = "~"
+timeout = "30min"
+notify = "failure"                  # failure | always | never (a push to your phone)
+persistent = true                   # if build was down at 08:00, run once when it is back
+```
+
+`type = "cmd"` runs `command = "…"` with bash in the build container instead (its last output line is the summary). Every
+run keeps its log; the panel shows history, cost, next run, and has Run now, Stop, Pause and Edit. Jobs only run while build is
+running.
+
+## Operate
+
+```bash
+docker compose ps                 # status
+docker compose logs -f build      # logs
+docker compose down               # stop (data stays in ./data, ./home or your host folders)
+curl -fsSL https://github.com/xbenng/build-harness/releases/latest/download/install.sh | bash   # update (or: git pull && ./install.sh)
+```
+
+Locked out by the passkey lock: delete `auth.json` in the data folder and restart.
+
+## Develop
+
+The app is plain Node (no framework, no build step): `app/server.mjs`, `app/lib/`, and a static page in `app/public/`.
+
+```bash
+cd app && npm ci && cd ..
+scripts/check.sh                          # syntax, module links, architecture ratchets, unit tests
+eval "$(app/test/instance.sh start)"      # a throwaway server with its own state: open $BASE
+app/test/instance.sh stop "$D"
+```
+
+Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) for how a change gets in, and the
+[developer guide](docs/dev/README.md) for the architecture, dev setup, testing and the rules every change keeps.
+
+## Not included
+
+- The meeting transcription service (speaker-labelled live transcripts) the meeting panel can use.
+- A danger list (see above).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,22 @@
+# Shared Claude Code history (sandboxed mode, Mac and Linux): the chats Claude Code already has on this computer show up in build,
+# chats started in build show up in `claude --resume` here, and memory (projects/<key>/memory/) is shared both ways.
+#   docker compose -f compose.yaml -f compose.history.yaml up -d      (install.sh --history shared adds it to COMPOSE_FILE)
+# How it works: Claude Code files each chat under ~/.claude/projects/<its working folder, / turned into ->/, and resumes a chat only
+# from that folder. So this mounts
+#   - this computer's ~/.claude/projects as the container's ~/.claude/projects (read-write), and
+#   - your projects folder at its REAL path inside the container too (a Linux container can have /Users/you/code), and points
+#     build's PROJECTS_DIR there,
+# so a chat's folder and key are the same on both sides. Only the projects folder is shared: folders outside it are listed and
+# readable here, but a chat in one of them resumes only after that folder is mounted the same way.
+# Not shared, on purpose: the login (.credentials.json; a shared refresh token logs one side out: sign in once in build),
+# settings.json, CLAUDE.md, skills and agents (copy them if you want them), and ~/.claude.json (MCP servers point at programs on
+# this computer).
+# Careful: continuing the SAME chat in a terminal and in build at the same moment interleaves two writers, as two terminals do.
+# Windows: Claude Code's folder keys there are C:\... paths, which cannot exist in a Linux container; use compose.history-windows.yaml.
+services:
+  build:
+    environment:
+      PROJECTS_DIR: ${BUILD_PROJECTS_DIR:?set BUILD_PROJECTS_DIR (absolute path of your projects folder)}
+    volumes:
+      - ${HOST_CLAUDE_PROJECTS:?set HOST_CLAUDE_PROJECTS (absolute path of ~/.claude/projects)}:/home/build/.claude/projects
+      - ${BUILD_PROJECTS_DIR}:${BUILD_PROJECTS_DIR}

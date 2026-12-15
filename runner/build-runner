@@ -1,0 +1,430 @@
+#!/usr/bin/env -S python3 -I
+"""build-runner: runs Claude Code on the host for a build server that lives in a container ("host mode").
+
+The server (app/lib/runner.mjs) connects to a Unix socket, says which arguments, working directory and
+environment it wants, and this process starts the one pinned claude binary with them and relays its
+stdio, signals and exit status. Paths mean the same thing on both sides: the container mounts ~/.claude,
+the projects dir and DATA_DIR at the host's own paths. Python 3 stdlib only, so a host needs no Node.
+
+Security
+  - The socket dir is 0700 and the socket 0600: only this user (and the container it is mounted into) can connect.
+  - Only CLAUDE_BIN runs (--claude-bin / $CLAUDE_BIN, default ~/.local/share/build/claude). A client sends
+    arguments, never a program, and nothing goes through a shell.
+  - The child's environment is the runner's own, with the client's variables laid over it except the
+    container-specific ones in DENY / DENY_PREFIX (PATH, HOME, LD_*, NODE_OPTIONS, locale, XDG dirs, ...).
+
+Protocol (one connection = one claude process)
+  1. Client -> runner: one JSON header line, terminated by "\\n" (at most 16 MiB):
+       {"v": 1, "args": [str, ...], "cwd": str?, "env": {str: str}?,
+        "scope": {"slice": str, "unit": str}?, "pty": {"cols": int, "rows": int}?}
+     cwd defaults to the runner's $HOME and must be an existing absolute directory on the host.
+     scope: run inside `systemd-run --user --scope --quiet --collect --slice=S --unit=U` (when systemd-run
+     --user works here and the runner was not started with --no-scope), as app/lib/scope.mjs does locally.
+     pty: give the child a pseudo-terminal (stdin/stdout/stderr all on it; its output arrives as stdout).
+  2. Then both directions carry frames: 1 type byte, 4-byte big-endian payload length, payload.
+       client -> runner   I  stdin bytes
+                          E  stdin EOF (empty payload)
+                          K  send a signal: payload is its name, e.g. "SIGTERM"
+                          W  pty window size: JSON {"cols", "rows"}
+       runner -> client   P  started: JSON {"pid"}
+                          O  stdout bytes
+                          R  stderr bytes
+                          X  exited: JSON {"code": int|null, "signal": str|null}; the runner then closes
+                          F  refused / failed to start: JSON {"error": str}; the runner then closes
+     All of the child's stdout/stderr is sent before X (pipes still held open by a grandchild are cut
+     off 2 s after the child exits).
+  3. The client closing the connection before X = SIGTERM to the child, SIGKILL after --kill-grace s.
+
+Logs one line per spawn and per exit to stderr (the journal under systemd).
+"""
+
+import argparse
+import asyncio
+import fcntl
+import json
+import os
+import pty
+import shutil
+import signal
+import stat
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+HEADER_MAX = 16 << 20
+FRAME_MAX = 64 << 20
+CHUNK = 64 << 10
+PIPE_GRACE = 2.0
+
+# Variables a client may not set: they describe the container, not this host. The child keeps the runner's own.
+DENY = {
+	'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'PWD', 'OLDPWD', 'HOSTNAME', 'SHLVL', '_', 'MAIL', 'container',
+	'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LANGUAGE', 'TZ', 'TERMINFO', 'TERMINFO_DIRS',
+	'NODE_OPTIONS', 'NODE_PATH', 'NODE_EXTRA_CA_CERTS', 'NODE_ENV', 'NODE_VERSION', 'YARN_VERSION', 'UV_THREADPOOL_SIZE',
+	'SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE', 'REQUESTS_CA_BUNDLE', 'GIT_EXEC_PATH', 'GIT_TEMPLATE_DIR', 'GIT_SSH_COMMAND',
+	'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS', 'SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'GPG_AGENT_INFO',
+	'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY',
+	'INVOCATION_ID', 'JOURNAL_STREAM', 'SYSTEMD_EXEC_PID', 'MANAGERPID', 'NOTIFY_SOCKET', 'WATCHDOG_PID', 'WATCHDOG_USEC',
+	'CLAUDE_RUNNER', 'CLAUDE_BIN', 'BUILD_RUNNER_SOCKET', 'BUILD_CTL_SOCKET',
+}
+DENY_PREFIX = ('LD_', 'PYTHON', 'LC_', 'XDG_', 'npm_', 'NPM_', 'COREPACK_', 'DOCKER_', 'BUN_', 'LISTEN_', 'GCONV_', 'MALLOC_')
+SIGNALS = {'SIGTERM', 'SIGKILL', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'SIGUSR1', 'SIGUSR2', 'SIGCONT', 'SIGSTOP', 'SIGTSTP', 'SIGWINCH'}
+
+
+def log(msg):
+	print(f'build-runner: {msg}', file=sys.stderr, flush=True)
+
+
+def frame(kind, payload=b''):
+	if isinstance(payload, str):
+		payload = payload.encode()
+	return kind + struct.pack('>I', len(payload)) + payload
+
+
+def denied(name):
+	return name in DENY or name.startswith(DENY_PREFIX)
+
+
+def child_env(client_env):
+	env = dict(os.environ)
+	for k, v in (client_env or {}).items():
+		if not isinstance(k, str) or not k or '=' in k or '\0' in k or denied(k):
+			continue
+		if v is None:
+			env.pop(k, None)
+		elif isinstance(v, str) and '\0' not in v:
+			env[k] = v
+	return env
+
+
+class Runner:
+	def __init__(self, opts):
+		self.bin = opts.claude_bin
+		self.no_scope = opts.no_scope
+		self.grace = opts.kill_grace
+		self.home = os.path.expanduser('~')
+		self.scope_ok = None
+		self.seq = 0
+		self.live = 0
+		self.procs = set()
+
+	def scope_usable(self):
+		if self.scope_ok is None:
+			ok = False
+			if not self.no_scope and shutil.which('systemd-run'):
+				try:
+					ok = subprocess.run(['systemd-run', '--user', '--scope', '--quiet', '--collect', '--', 'true'],
+						stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0
+				except Exception:
+					ok = False
+			self.scope_ok = ok
+			log(f'per-chat scopes {"on" if ok else "off"}')
+		return self.scope_ok
+
+	async def handle(self, reader, writer):
+		self.seq += 1
+		cid = self.seq
+		out = Out(writer)
+		try:
+			await self.session(cid, reader, out)
+		except Exception as e:  # never take the server down with one connection
+			log(f'#{cid} error: {e!r}')
+			await out.send(frame(b'F', json.dumps({'error': f'runner error: {e}'})))
+		finally:
+			await out.close()
+
+	async def session(self, cid, reader, out):
+		try:
+			line = await reader.readuntil(b'\n')
+			hdr = json.loads(line)
+		except asyncio.LimitOverrunError:
+			return await out.send(frame(b'F', json.dumps({'error': 'header too large'})))
+		except (asyncio.IncompleteReadError, ConnectionError):
+			return
+		except ValueError:
+			return await out.send(frame(b'F', json.dumps({'error': 'bad header (not JSON)'})))
+		err = check(hdr)
+		if err:
+			return await out.send(frame(b'F', json.dumps({'error': err})))
+		cwd = hdr.get('cwd') or self.home
+		if not os.path.isabs(cwd) or not os.path.isdir(cwd):
+			log(f'#{cid} refused: cwd {cwd!r} does not exist on this host')
+			return await out.send(frame(b'F', json.dumps({'error': f'working directory does not exist on the host: {cwd}'})))
+		if not (os.path.isfile(self.bin) and os.access(self.bin, os.X_OK)):
+			log(f'#{cid} refused: {self.bin} is missing or not executable')
+			return await out.send(frame(b'F', json.dumps({'error': f'pinned claude binary missing on the host: {self.bin} (run install-runner.sh)'})))
+		argv = [self.bin, *hdr.get('args', [])]
+		scope = hdr.get('scope')
+		unit = None
+		if scope and self.scope_usable():
+			unit = scope['unit']
+			argv = ['systemd-run', '--user', '--scope', '--quiet', '--collect', f'--slice={scope["slice"]}', f'--unit={unit}', '--', *argv]
+		env = child_env(hdr.get('env'))
+		ptyspec = hdr.get('pty')
+		master = None
+		try:
+			if ptyspec:
+				master, slave = pty.openpty()
+				winsize(master, ptyspec)
+				proc = await asyncio.create_subprocess_exec(*argv, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+				os.close(slave)
+			else:
+				proc = await asyncio.create_subprocess_exec(*argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+		except OSError as e:
+			if master is not None:
+				os.close(master)
+			log(f'#{cid} spawn failed: {e}')
+			return await out.send(frame(b'F', json.dumps({'error': f'could not start claude: {e}'})))
+		t0 = time.monotonic()
+		self.live += 1
+		self.procs.add(proc)
+		args = hdr.get('args', [])
+		log(f'#{cid} spawn pid={proc.pid}{f" unit={unit}" if unit else ""}{" pty" if master is not None else ""} cwd={cwd} args={short(args)} (live {self.live})')
+		await out.send(frame(b'P', json.dumps({'pid': proc.pid})))
+
+		gone = asyncio.Event()  # the client hung up
+		pumps = []
+		if master is not None:
+			pumps.append(asyncio.ensure_future(pump_fd(master, b'O', out)))
+		else:
+			pumps.append(asyncio.ensure_future(pump(proc.stdout, b'O', out)))
+			pumps.append(asyncio.ensure_future(pump(proc.stderr, b'R', out)))
+		inbound = asyncio.ensure_future(self.inbound(reader, proc, master, gone))
+		killer = None
+		waiter = asyncio.ensure_future(proc.wait())
+		gone_wait = asyncio.ensure_future(gone.wait())
+		await asyncio.wait([waiter, gone_wait], return_when=asyncio.FIRST_COMPLETED)
+		if not waiter.done():
+			killer = asyncio.ensure_future(self.stop(proc))
+			await waiter
+		gone_wait.cancel()
+		if pumps:
+			done, pending = await asyncio.wait(pumps, timeout=PIPE_GRACE)
+			for p in pending:
+				p.cancel()
+		if master is not None:
+			try:
+				os.close(master)
+			except OSError:
+				pass
+		rc = proc.returncode
+		code, sig = (None, signal.Signals(-rc).name) if rc is not None and rc < 0 else (rc, None)
+		await out.send(frame(b'X', json.dumps({'code': code, 'signal': sig})))
+		inbound.cancel()
+		if killer:
+			killer.cancel()
+		self.live -= 1
+		self.procs.discard(proc)
+		log(f'#{cid} exit pid={proc.pid} code={code} signal={sig} {time.monotonic() - t0:.1f}s{" (client gone)" if gone.is_set() else ""} (live {self.live})')
+
+	async def stop(self, proc):
+		send(proc, 'SIGTERM')
+		await asyncio.sleep(self.grace)
+		send(proc, 'SIGKILL')
+
+	async def inbound(self, reader, proc, master, gone):
+		stdin_open = True
+		try:
+			while True:
+				kind = await reader.readexactly(1)
+				n = struct.unpack('>I', await reader.readexactly(4))[0]
+				if n > FRAME_MAX:
+					raise ConnectionError('frame too large')
+				data = await reader.readexactly(n) if n else b''
+				if kind == b'I' and stdin_open:
+					if master is not None:
+						await write_fd(master, data)
+					else:
+						try:
+							proc.stdin.write(data)
+							await proc.stdin.drain()
+						except (BrokenPipeError, ConnectionResetError):
+							stdin_open = False
+				elif kind == b'E' and stdin_open:
+					stdin_open = False
+					if master is None:
+						try:
+							proc.stdin.close()
+						except Exception:
+							pass
+				elif kind == b'K':
+					name = data.decode(errors='replace')
+					if name in SIGNALS:
+						send(proc, name)
+				elif kind == b'W' and master is not None:
+					try:
+						winsize(master, json.loads(data))
+					except Exception:
+						pass
+		except (asyncio.IncompleteReadError, ConnectionError, OSError):
+			gone.set()
+
+
+def check(h):
+	if not isinstance(h, dict):
+		return 'header must be a JSON object'
+	if h.get('v', 1) != 1:
+		return 'unsupported protocol version'
+	a = h.get('args', [])
+	if not isinstance(a, list) or not all(isinstance(x, str) and '\0' not in x for x in a):
+		return 'args must be a list of strings'
+	if h.get('cwd') is not None and not isinstance(h['cwd'], str):
+		return 'cwd must be a string'
+	if h.get('env') is not None and not isinstance(h['env'], dict):
+		return 'env must be an object'
+	s = h.get('scope')
+	if s is not None:
+		ok = isinstance(s, dict) and all(isinstance(s.get(k), str) and s[k] and all(c.isalnum() or c in '-_.:@' for c in s[k]) for k in ('slice', 'unit'))
+		if not ok or not s['slice'].endswith('.slice'):
+			return 'scope needs a slice (*.slice) and a unit name'
+	p = h.get('pty')
+	if p is not None and not (isinstance(p, dict) and all(isinstance(p.get(k, 0), int) for k in ('cols', 'rows'))):
+		return 'pty must be {cols, rows}'
+	return None
+
+
+def send(proc, name):
+	if proc.returncode is None:
+		try:
+			proc.send_signal(getattr(signal, name))
+		except ProcessLookupError:
+			pass
+
+
+def winsize(fd, spec):
+	rows, cols = int(spec.get('rows') or 24), int(spec.get('cols') or 80)
+	fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', max(1, min(rows, 10000)), max(1, min(cols, 10000)), 0, 0))
+
+
+def short(args, n=200):
+	s = ' '.join(json.dumps(a) if (not a or ' ' in a) else a for a in args)
+	return s if len(s) <= n else s[:n] + '…'
+
+
+class Out:
+	"""Frames to the client. A hung-up client turns every send into a no-op (the child's output is still drained)."""
+	def __init__(self, writer):
+		self.w = writer
+		self.dead = False
+		self.lock = asyncio.Lock()
+
+	async def send(self, data):
+		if self.dead:
+			return
+		async with self.lock:
+			try:
+				self.w.write(data)
+				await self.w.drain()
+			except (ConnectionError, OSError, RuntimeError):
+				self.dead = True
+
+	async def close(self):
+		try:
+			self.w.close()
+			await self.w.wait_closed()
+		except Exception:
+			pass
+
+
+async def pump(stream, kind, out):
+	while True:
+		data = await stream.read(CHUNK)
+		if not data:
+			return
+		await out.send(frame(kind, data))
+
+
+async def pump_fd(fd, kind, out):
+	loop = asyncio.get_running_loop()
+	os.set_blocking(fd, False)
+	while True:
+		ready = loop.create_future()
+		loop.add_reader(fd, lambda: ready.done() or ready.set_result(None))
+		try:
+			await ready
+		finally:
+			loop.remove_reader(fd)
+		try:
+			data = os.read(fd, CHUNK)
+		except BlockingIOError:
+			continue
+		except OSError:  # EIO: the terminal's last holder closed it
+			return
+		if not data:
+			return
+		await out.send(frame(kind, data))
+
+
+async def write_fd(fd, data):
+	while data:
+		try:
+			n = os.write(fd, data)
+			data = data[n:]
+		except BlockingIOError:
+			await asyncio.sleep(0.01)
+		except OSError:
+			return
+
+
+def prepare_socket(path):
+	d = os.path.dirname(path)
+	os.makedirs(d, mode=0o700, exist_ok=True)
+	st = os.stat(d)
+	if st.st_uid != os.getuid():
+		sys.exit(f'build-runner: {d} is not owned by this user')
+	os.chmod(d, 0o700)
+	try:
+		if stat.S_ISSOCK(os.lstat(path).st_mode):
+			os.unlink(path)
+		else:
+			sys.exit(f'build-runner: {path} exists and is not a socket')
+	except FileNotFoundError:
+		pass
+
+
+async def main():
+	rt = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
+	ap = argparse.ArgumentParser(description='Runs the pinned claude for a containerised build server.')
+	ap.add_argument('--socket', default=os.environ.get('BUILD_RUNNER_SOCKET') or os.path.join(rt, 'build-runner', 'sock'))
+	ap.add_argument('--claude-bin', default=os.environ.get('CLAUDE_BIN') or os.path.expanduser('~/.local/share/build/claude'))
+	ap.add_argument('--no-scope', action='store_true', help='never wrap claude in a systemd scope')
+	ap.add_argument('--kill-grace', type=float, default=5.0, help='seconds between SIGTERM and SIGKILL when a client hangs up')
+	opts = ap.parse_args()
+	opts.socket = os.path.abspath(opts.socket)
+	prepare_socket(opts.socket)
+	runner = Runner(opts)
+	old = os.umask(0o177)
+	try:
+		server = await asyncio.start_unix_server(runner.handle, path=opts.socket, limit=HEADER_MAX)
+	finally:
+		os.umask(old)
+	os.chmod(opts.socket, 0o600)
+	log(f'listening on {opts.socket}, claude = {opts.claude_bin}')
+	stop = asyncio.Event()
+	loop = asyncio.get_running_loop()
+	for s in (signal.SIGTERM, signal.SIGINT):
+		loop.add_signal_handler(s, stop.set)
+	await stop.wait()
+	# going down: no new connections; every claude still running gets SIGTERM, then SIGKILL after the grace
+	server.close()
+	try:
+		os.unlink(opts.socket)
+	except OSError:
+		pass
+	if runner.procs:
+		log(f'stopping {len(runner.procs)} claude process(es)')
+		for p in list(runner.procs):
+			send(p, 'SIGTERM')
+		t = time.monotonic() + runner.grace
+		while runner.procs and time.monotonic() < t:
+			await asyncio.sleep(0.1)
+		for p in list(runner.procs):
+			send(p, 'SIGKILL')
+		await asyncio.sleep(0.2)
+	log('stopped')
+
+
+if __name__ == '__main__':
+	asyncio.run(main())

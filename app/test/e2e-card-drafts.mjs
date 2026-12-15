@@ -1,0 +1,189 @@
+// node test/e2e-card-drafts.mjs — partly answered question cards keep their picks and notes (Ben, 2026-12-03, task board: "the partial
+// answers are lost when he comes back … keep their selections and typed notes per card, across chat switches, reloads, and the phone app,
+// until he submits or the card is withdrawn. Same for the secret form fields … never save secret values anywhere but the form's own field").
+// A SCRIPTED backend (like e2e-questions.mjs): the real public/ files, two chats, and a /api/prefs that runs the real lib/card-drafts.mjs
+// and sends each change to the other pages on /api/feed. Desktop and phone are separate browser contexts (two devices: no shared storage).
+//   1. desktop: pick, type and add notes on a 3-question card, leave one unanswered; the draft reaches the server
+//   2. switch to the other chat and back: everything is as he left it, on the question he was on
+//   3. reload: the same
+//   4. the phone (another device) opens the chat: the same, from the server
+//   5. the phone answers the last question while the desktop is typing in the card: its picks follow live, the box being typed in is kept
+//   6. Send: the answers are all there, the draft is cleared on the server and on the phone
+//   7. a card settled while away (its answer in the history) drops its draft
+//   8. secret form: typed text survives a chat switch, is in no request, no storage, no prefs; a reload starts empty; Cancel empties it
+import http from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { launch, ctx, end } from './lib/browser.mjs';
+import { cardDraftPut } from '../lib/card-drafts.mjs';
+
+const PUBLIC = path.join(import.meta.dirname, '..', 'public');
+const MODULES = process.env.VENDOR_MODULES || path.join(PUBLIC, '..', 'node_modules');
+const A = '11111111-2222-4333-8444-555555555555', B = '66666666-7777-4888-9999-000000000000';
+const t0 = Date.now(); const ms = () => `${String(Math.round((Date.now() - t0) / 100) / 10).padStart(6)}s`;
+let failed = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ms()} ${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  · ' + detail : ''}`); };
+const sleep = (n) => new Promise((r) => setTimeout(r, n));
+const until = async (f, t = 4000) => { const d = Date.now() + t; for (;;) { const v = await f(); if (v || Date.now() > d) return v; await sleep(60); } };
+
+const SECRET = 'hunter2-Zq9-not-a-real-key';
+const status = (id) => ({ id, cwd: '/tmp/render-test', epoch: 'ep1', awake: true, state: 'idle', bgTasks: [], pending: [], queued: [], model: 'claude-haiku-4-5-20251001', chosen: null, mode: 'bypassPermissions', context: null, title: id === A ? 'Chat A' : 'Chat B', since: null, activity: null });
+const Q = (question, header, labels, multiSelect = false) => ({ question, header, multiSelect, options: labels.map((label) => ({ label, description: `About ${label}.` })) });
+const QS = [Q('Which database?', 'Database', ['Postgres', 'SQLite', 'MySQL']), Q('Which features?', 'Features', ['Auth', 'Search', 'Export'], true), Q('Deploy where?', 'Hosting', ['vm100', 'Pi', 'Cloud'])];
+let seq = 0; const H = (ev) => ({ ...ev, seq: ++seq });
+const hist = {
+	[A]: [H({ t: 'user', uuid: 'u1', text: 'set it up' }), H({ t: 'question', reqId: 'q1', async: true, questions: QS })],
+	[B]: [H({ t: 'user', uuid: 'u2', text: 'the key' }), H({ t: 'secret', reqId: 's1', label: 'Test API key', path: '/tmp/never-written', state: 'open' })],
+};
+const subs = { [A]: new Set(), [B]: new Set() }, feeds = new Set();
+const P = { drafts: {}, accent: null }; const bodies = []; const responses = []; const secrets = [];
+const server = http.createServer((req, res) => {
+	const url = new URL(req.url, 'http://x'); const p = url.pathname;
+	const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+	const read = (f) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { bodies.push(b); f(b ? JSON.parse(b) : {}); }); };
+	const m = /^\/api\/sessions\/([0-9a-f-]{36})(\/.*)?$/.exec(p); const sid = m?.[1], rest = m?.[2] || '';
+	if (sid && rest === '/events') {
+		res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+		res.write(`data: ${JSON.stringify({ t: 'hello', version: 'test', epoch: 'ep1', reset: true, older: 0, status: status(sid), partial: null, project: 'Render', models: [] })}\n\n`);
+		for (const ev of hist[sid] || []) res.write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
+		res.write('data: {"t":"caughtup"}\n\n');
+		subs[sid]?.add(res); req.on('close', () => subs[sid]?.delete(res)); return;
+	}
+	if (p === '/api/feed') { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('data: {"t":"version","version":"test"}\n\n'); feeds.add(res); req.on('close', () => feeds.delete(res)); return; }
+	if (p === '/api/prefs' && req.method === 'PUT') return read((b) => { const at = Date.now(), ev = { t: 'prefs', tab: b.tab || '' }; try { cardDraftPut(P, b, ev, at); } catch (e) { return json(e.status || 500, { error: e.message }); } if (b.draft) { P.drafts[b.draft.id] = { text: b.draft.text, at }; ev.draft = { ...b.draft, at }; } for (const f of feeds) f.write(`data: ${JSON.stringify(ev)}\n\n`); json(200, { ok: true, at: ev.card?.at || at }); });
+	if (p === '/api/prefs') return json(200, P);
+	if (p === '/api/me') return json(200, { ip: '127.0.0.1', hasPasskeys: false, sleepAfterMin: 30 });
+	if (p === '/api/auth/state') return json(200, { hasPasskeys: false, unlocked: true, passkeys: [] });
+	if (p === '/api/sessions' && req.method === 'GET') return json(200, { sessions: [] });
+	if (sid && !rest && req.method === 'GET') return json(200, { status: status(sid) });
+	if (sid && rest === '/older') return json(200, { events: [], older: 0 });
+	if (sid && rest === '/respond') return read((b) => { responses.push(b); json(200, {}); });
+	if (sid && rest === '/secret') return read((b) => { secrets.push(b); json(200, {}); });
+	if (p === '/api/projects') return json(200, { projects: [] });
+	if (p === '/api/accounts') return json(200, { accounts: [{ name: 'personal' }], default: 'personal' });
+	if (p.startsWith('/api/')) return json(404, { error: 'not in this test' });
+	const VENDOR = { 'marked.js': 'marked/lib/marked.umd.js', 'purify.js': 'dompurify/dist/purify.js', 'webauthn.js': '@simplewebauthn/browser/dist/bundle/index.umd.min.js', 'highlight.js': '@highlightjs/cdn-assets/highlight.min.js', 'katex.js': 'katex/dist/katex.min.js', 'katex.css': 'katex/dist/katex.min.css' };
+	const vendor = /^\/vendor\/([\w.]+)$/.exec(p);
+	const file = vendor && VENDOR[vendor[1]] ? path.join(MODULES, VENDOR[vendor[1]]) : path.join(PUBLIC, p === '/' ? 'index.html' : p);
+	if (!(vendor || file.startsWith(PUBLIC)) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+	res.writeHead(200, { 'content-type': file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html' }); res.end(readFileSync(file));
+});
+await new Promise((r) => server.listen(Number(process.argv[2]) || 0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+const KEY = `${A}:q1`;
+
+const browser = await launch();
+const desk = await (await ctx(browser, 'desktop')).newPage();
+const phone = await (await ctx(browser, 'phone')).newPage();
+const errors = [];
+for (const pg of [desk, phone]) pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+// both devices keep window focus, as a Mac and a phone each do (headless Chromium otherwise gives it to one page at a time)
+for (const pg of [desk, phone]) await (await pg.context().newCDPSession(pg)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
+const card = (pg) => pg.locator('.qdock .card.qcard').last();
+const open = async (pg, sid) => { await pg.evaluate((s) => { location.hash = `#/s/${s}`; }, sid); await until(() => subs[sid].size && pg.locator(sid === A ? '.qdock .qcard .qblock' : '.scard .sfield').count()); await sleep(400); };
+// what a card shows: picks per question, Something else, notes, the note to all, the counter
+const shown = (pg) => card(pg).evaluate((c) => ({
+	on: [...c.querySelectorAll('.qblock')].map((b) => [...b.querySelectorAll('.qopt.on')].map((o) => o.dataset.l).join('+')).join('|'),
+	other: [...c.querySelectorAll('.qblock input.qother')].map((i) => i.value).join('|'),
+	notes: [...c.querySelectorAll('.qblock .qnote')].map((t) => (t.hidden ? '-' : t.value)).join('|'),
+	all: c.querySelector('.qoverall')?.hidden ? '-' : c.querySelector('.qoverall')?.value,
+	count: c.querySelector('.qcount')?.textContent || '', done: [...c.querySelectorAll('.qdot.done')].length,
+}));
+const expect1 = { on: 'Postgres|Auth+Export|', other: '||', notes: '-|only for admins|-', all: 'ship it friday', done: 2 };
+const same = (s, e) => Object.entries(e).every(([k, v]) => s[k] === v);
+try {
+	/* 1. desktop answers part of the card */
+	await desk.goto(`${BASE}/#/s/${A}`); await until(() => subs[A].size); await until(() => card(desk).count()); await sleep(500);
+	const blk = (i) => card(desk).locator('.qblock').nth(i);
+	await blk(0).locator('.qopt', { hasText: 'Postgres' }).click(); await sleep(500); // slides on to question 2
+	await blk(1).locator('.qopt', { hasText: 'Auth' }).click(); await blk(1).locator('.qopt', { hasText: 'Export' }).click();
+	await blk(1).locator('.linkish', { hasText: 'Add a note' }).click(); await blk(1).locator('.qnote').fill('only for admins');
+	await card(desk).locator('.qfoot .linkish', { hasText: 'Add a note to all' }).click(); await card(desk).locator('.qoverall').fill('ship it friday');
+	let s = await shown(desk);
+	check('desktop: picks, a note and the note to all are on the card, question 2 on screen', same(s, expect1) && s.count === '2 / 3', JSON.stringify(s));
+	const onServer = await until(() => P.cards?.[KEY]?.v?.all === 'ship it friday' && P.cards[KEY].v);
+	check('the draft reaches the server (prefs cards) within a couple of seconds', onServer && onServer.q[0].s.join() === 'Postgres' && onServer.q[1].s.join() === 'Auth,Export' && onServer.q[1].n === 'only for admins' && onServer.cur === 1, JSON.stringify(onServer));
+	check('the draft is in this browser\'s localStorage too', await desk.evaluate((k) => !!localStorage.getItem(`qdraft:${k}`), KEY));
+
+	/* 2. chat switch and back */
+	await open(desk, B); await open(desk, A);
+	s = await shown(desk);
+	check('after switching chats and back, the card is as he left it, on question 2', same(s, expect1) && s.count === '2 / 3', JSON.stringify(s));
+	const onQ2 = await card(desk).evaluate((c) => { const t = c.querySelector('.qtrack'), b = c.querySelectorAll('.qblock'); return Math.abs(t.scrollLeft - (b[1].offsetLeft - b[0].offsetLeft)) < 4 && !b[1].inert && b[0].inert; });
+	check('…and the carousel shows question 2 (scrolled there, the others inert)', onQ2);
+
+	/* 3. reload */
+	await desk.reload(); await until(() => subs[A].size && card(desk).count()); await sleep(700);
+	s = await shown(desk);
+	check('after a reload, the same', same(s, expect1) && s.count === '2 / 3', JSON.stringify(s));
+
+	/* 4. the phone, another device */
+	await phone.goto(`${BASE}/#/s/${A}`); await until(() => card(phone).count()); await sleep(800);
+	s = await shown(phone);
+	check('phone (no shared storage): the same picks and notes, from the server', same(s, expect1) && s.count === '2 / 3', JSON.stringify(s));
+
+	/* 5. phone answers the last question; the desktop follows live */
+	// the desktop has the card focused (as it does whenever a card appears there) and is typing in the note to all
+	await desk.bringToFront(); await card(desk).locator('.qoverall').focus(); await card(desk).locator('.qoverall').pressSequentially(' and', { delay: 20 });
+	check('the desktop card has the focus, in the note to all', await desk.evaluate(() => document.activeElement?.classList.contains('qoverall')));
+	await card(phone).locator('.qarrow[aria-label="Next question"]').click(); await sleep(500);
+	await card(phone).locator('.qblock').nth(2).locator('.qopt', { hasText: 'Pi' }).click();
+	const live = await until(async () => (await shown(desk)).on === 'Postgres|Auth+Export|Pi', 5000);
+	s = await shown(desk);
+	check('the desktop card takes the phone\'s pick live (feed) while focused, without moving its carousel', live && s.count === '2 / 3', JSON.stringify(s));
+	check('…and the box he is typing in keeps what he typed', s.all === 'ship it friday and', s.all);
+	await until(() => P.cards[KEY]?.v?.all === 'ship it friday and');
+	check('the merged card (phone\'s pick + desktop\'s typing) is what the server holds', P.cards[KEY]?.v?.q[2].s.join() === 'Pi' && P.cards[KEY].v.all === 'ship it friday and', JSON.stringify(P.cards[KEY]?.v));
+	await desk.evaluate(() => document.activeElement?.blur());
+	await sleep(1500); const quiet0 = bodies.length; await sleep(2500);
+	check('…and then both devices go quiet (no pushes back and forth)', !bodies.slice(quiet0).some((b) => b.includes('"card"')), bodies.slice(quiet0).join(' ').slice(0, 300));
+	// 5b. both type in the SAME box at once (the review's case): no ping-pong, and nothing is stuck pushing
+	await card(phone).locator('.qarrow[aria-label="Previous question"]').click(); await sleep(500);
+	const dn = card(desk).locator('.qblock').nth(1).locator('.qnote'), pn = card(phone).locator('.qblock').nth(1).locator('.qnote');
+	await dn.focus(); await pn.focus();
+	await Promise.all([dn.pressSequentially(' xx', { delay: 120 }), pn.pressSequentially(' yy', { delay: 120 })]);
+	await sleep(2500); const q1 = bodies.length; await sleep(3000);
+	check('both typing in the same note: the pushes stop (no ping-pong)', !bodies.slice(q1).some((b) => b.includes('"card"')), `${bodies.length - q1} pushes in 3 s`);
+	await desk.evaluate(() => document.activeElement?.blur()); await phone.evaluate(() => document.activeElement?.blur());
+	const agree = await until(async () => { const d = await dn.inputValue(), p = await pn.inputValue(); return d === p && P.cards[KEY]?.v?.q[1].n === d && d; }, 4000);
+	check('…once both leave the box, the two devices and the server agree on one text', !!agree, `${await dn.inputValue()} / ${await pn.inputValue()} / ${P.cards[KEY]?.v?.q[1].n}`);
+
+	/* 6. Send on the desktop */
+	const sendBtn = card(desk).locator('.qsend');
+	check('Send is enabled once all three have an answer', await sendBtn.isEnabled());
+	await sendBtn.click();
+	const r = await until(() => responses.at(-1));
+	check('the answers sent are all of them, with both notes', r && r.answers['Which database?'] === 'Postgres' && r.answers['Which features?'] === 'Auth, Export' && r.answers['Deploy where?'] === 'Pi' && /^only for admins/.test(r.notes['Which features?']) && r.note === 'ship it friday and', JSON.stringify(r));
+	check('sending clears the draft on the server (a tombstone)', await until(() => P.cards[KEY] && P.cards[KEY].v === null), JSON.stringify(P.cards[KEY]));
+	check('…in the desktop\'s storage', await until(() => desk.evaluate((k) => !localStorage.getItem(`qdraft:${k}`), KEY)));
+	check('…and in the phone\'s (through the feed)', await until(() => phone.evaluate((k) => !localStorage.getItem(`qdraft:${k}`), KEY)));
+	for (const res of subs[A]) res.write(`id: ${++seq}\ndata: ${JSON.stringify({ t: 'resolved', reqId: 'q1', answers: r.answers, notes: r.notes, seq })}\n\n`);
+	check('the card folds to its record', await until(async () => (await desk.locator('.qdock .qcard').count()) === 0 && (await desk.locator('.qdone').count()) === 1));
+
+	/* 7. a card answered elsewhere: a stale draft goes when the card is drawn folded */
+	hist[A].push(H({ t: 'resolved', reqId: 'q1', answers: r.answers, seq: 0 }));
+	await desk.evaluate((k) => localStorage.setItem(`qdraft:${k}`, JSON.stringify({ v: { q: [{ s: ['MySQL'], o: '', n: '' }], all: '', cur: 0 }, at: 1 })), KEY);
+	await desk.reload(); await until(() => subs[A].size); await sleep(900);
+	check('a draft for a card already answered is dropped when the chat is drawn', await desk.evaluate((k) => !localStorage.getItem(`qdraft:${k}`), KEY) && (await desk.locator('.qdock .qcard').count()) === 0);
+
+	/* 8. secret form: in the field only */
+	const n0 = bodies.length;
+	await open(desk, B);
+	await desk.locator('.scard .sfield').fill(SECRET);
+	await open(desk, A); await open(desk, B);
+	check('secret form: what was typed survives a chat switch', (await desk.locator('.scard .sfield').inputValue()) === SECRET);
+	check('…only one secret field holds it on the page (the old drawing was emptied)', await desk.evaluate((v) => [...document.querySelectorAll('input, textarea')].filter((i) => i.value === v).length === 1, SECRET));
+	const stores = await desk.evaluate(async (v) => { const ls = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }); let idb = ''; try { for (const d of await indexedDB.databases()) idb += d.name; } catch {} return ls.includes(v) || idb.includes(v); }, SECRET);
+	check('…it is in no localStorage / sessionStorage', !stores);
+	check('…it was sent in no request (prefs or anything else) and is not in prefs', !bodies.slice(n0).some((b) => b.includes(SECRET)) && !JSON.stringify(P).includes(SECRET));
+	await desk.reload(); await until(() => subs[B].size && desk.locator('.scard .sfield').count()); await sleep(500);
+	check('…a reload starts empty (nothing was stored)', (await desk.locator('.scard .sfield').inputValue()) === '');
+	await desk.locator('.scard .sfield').fill(SECRET); await open(desk, A); await open(desk, B);
+	await desk.locator('.scard .btn', { hasText: 'Save' }).click();
+	check('…Save sends what was typed before the switch', (await until(() => secrets.at(-1)))?.value === SECRET);
+	check('…and the field is emptied', await until(() => desk.evaluate(() => ![...document.querySelectorAll('.scard .sfield')].some((i) => i.value))));
+	check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
+} catch (e) { failed++; console.log('FAIL (threw)', e.stack || e.message); }
+console.log(failed ? `\n${failed} FAILED` : '\nall passed');
+await browser.close(); server.closeAllConnections?.(); server.close();
+end(failed ? 1 : 0);

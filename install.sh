@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+# build installer: writes .env, prepares folders, gets the images and starts the stack.
+#
+#   ./install.sh [options]
+#
+#   --mode sandboxed|host  sandboxed (default): Claude runs inside the container and sees only the mounted projects folder.
+#                          host: everything runs in Docker except claude, which a small runner starts on this machine
+#                          (full access as your user, like a terminal). Needs systemd --user and python3.
+#   --access local|caddy|proxy
+#                          local (default): only this machine's browser, http://localhost:PORT.
+#                          caddy: the bundled Caddy gets a TLS certificate for --domain (ports 80/443 must reach it).
+#                          proxy: your own reverse proxy on this machine forwards to 127.0.0.1:PORT.
+#   --domain NAME          hostname for --access caddy/proxy (build.example.com)
+#   --allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
+#   --projects DIR         folder chats may work in (default: ./workspace sandboxed, ~/projects host)
+#   --data DIR             host mode: where build keeps its state (default ~/.local/state/build)
+#   --name NAME            your name, as prompts refer to you (default "the user")
+#   --history shared|none  sandboxed mode: share this computer's Claude Code chats (~/.claude/projects) with build, both ways
+#                          (asked when that folder exists; default shared). Not for Windows paths. See compose.history.yaml.
+#   --port N               host port on 127.0.0.1 (default 3009)
+#   --build                build the images here instead of pulling them from GHCR
+#   --owner OWNER          GHCR owner to pull from (default: the one in .env.example)
+#   --tag TAG              image tag (default latest; the release bundle sets its own version)
+#   --channel stable|edge  update channel written to .env as UPDATE_CHANNEL (default stable). When this script is run on its own
+#                          (curl ... | bash), it first downloads the matching release bundle: stable = the latest release, edge = the
+#                          newest release including the pre-releases; --version V picks one release; --dir DIR is where it unpacks
+#                          (default ~/build). Running it again from there is an update.
+#   --local-images         use the images already on this machine: no pull, no build
+#   --yes                  don't ask; use options and defaults
+#   --force                overwrite an existing .env (a backup is kept as .env.bak.<time>)
+#   --dry-run              print what would happen; change nothing
+#   --now                  an update: don't wait for running chats (they are cut short)
+#   --wait MIN             an update: wait at most MIN minutes for running chats and jobs to finish (default 45), then give up
+set -euo pipefail
+# ---------- one-line install: when this file is not inside a release bundle (curl ... | bash), fetch the bundle and run its install.sh ----------
+# Everything is in one function, called on one line, and ends with exec: when bash reads the script from a pipe it never reads past it.
+# BUILD_RELEASE_BASE / BUILD_RELEASE_RAW override the download addresses (tests, mirrors).
+bootstrap() {
+	local base=${BUILD_RELEASE_BASE:-https://github.com/xbenng/build-harness/releases} raw=${BUILD_RELEASE_RAW:-https://raw.githubusercontent.com/xbenng/build-harness/main}
+	local dir=$HOME/build channel= version= a args=() n idx v url
+	set -- "$@"
+	while (($#)); do a=$1; case $a in
+		--dir) dir=${2:?--dir needs a folder}; shift 2 ;; --channel) channel=${2:?}; args+=(--channel "$channel"); shift 2 ;;
+		--version) version=${2:?}; shift 2 ;; *) args+=("$a"); shift ;; esac; done
+	# no --channel: an existing install keeps the channel in its .env, a new one is stable (the installer's own default)
+	[[ -n $channel || ! -f $dir/.env ]] || channel=$(sed -n 's/^UPDATE_CHANNEL=//p' "$dir/.env" | tail -1)
+	channel=${channel:-stable}
+	[[ $channel == stable || $channel == edge ]] || { echo "install: --channel must be stable or edge" >&2; exit 1; }
+	fetch() { if command -v curl >/dev/null; then curl -fsSL "$1"; elif command -v wget >/dev/null; then wget -qO- "$1"; else echo "install: curl or wget is needed" >&2; return 1; fi; }
+	command -v tar >/dev/null || { echo "install: tar is needed" >&2; exit 1; }
+	if [[ -z $version ]]; then
+		if [[ $channel == stable ]]; then idx=$(fetch "$base/latest/download/releases.json") || { echo "install: no stable release yet at $base (try --channel edge)" >&2; exit 1; }
+		else idx=$(fetch "$raw/releases.json") || { echo "install: could not read the release list at $raw/releases.json" >&2; exit 1; }; fi
+		# releases.json is written pretty-printed by release-lib.mjs (one "key": "value" per line), which this reads without jq
+		version=$(sed -n "s/^ *\"$channel\": *\"\([^\"]*\)\".*/\1/p" <<<"$idx" | head -1)
+		[[ -n $version ]] || { echo "install: the $channel channel has no release yet" >&2; exit 1; }
+	fi
+	[[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || { echo "install: odd version '$version'" >&2; exit 1; }
+	n=build-$version.tar.gz; url=$base/download/v$version
+	echo "install: downloading build $version ($channel) into $dir"
+	local t; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+	fetch "$url/$n" >"$t/$n" || { echo "install: could not download $url/$n" >&2; exit 1; }
+	if fetch "$url/$n.sha256" >"$t/$n.sha256" 2>/dev/null; then
+		want=$(cut -d' ' -f1 "$t/$n.sha256"); have=$( (sha256sum "$t/$n" 2>/dev/null || shasum -a 256 "$t/$n") | cut -d' ' -f1)
+		[[ -n $want && $want == "$have" ]] || { echo "install: the download does not match its checksum" >&2; exit 1; }
+	else echo "install: no checksum published for $version; continuing" >&2; fi
+	mkdir -p "$dir" && tar -xzf "$t/$n" -C "$dir" --strip-components=1 || { echo "install: could not unpack into $dir" >&2; exit 1; }
+	rm -rf "$t"; trap - EXIT   # (the exec below replaces this shell, so the trap would never run)
+	# a terminal for the questions, when there is one (stdin is the script itself here)
+	if (: </dev/tty) 2>/dev/null; then exec "$dir/install.sh" ${args[@]+"${args[@]}"} </dev/tty; fi
+	exec "$dir/install.sh" ${args[@]+"${args[@]}"} </dev/null
+}
+_self=${BASH_SOURCE[0]:-}
+if [[ -z $_self || ! -f $_self || ! -f $(dirname "$_self")/compose.yaml ]]; then bootstrap "$@"; fi
+cd "$(dirname "${BASH_SOURCE[0]}")"
+HERE=$PWD
+
+MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
+die() { echo "install: $*" >&2; exit 1; }
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+run() { if ((DRY)); then echo "+ $*"; else "$@"; fi; }
+usage() { sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+while (($#)); do
+	case $1 in
+		--mode) MODE=${2:?}; shift 2 ;;
+		--access) ACCESS=${2:?}; shift 2 ;;
+		--domain) DOMAIN=${2:?}; shift 2 ;;
+		--allow) ALLOW=${2:?}; shift 2 ;;
+		--projects) PROJECTS=${2:?}; shift 2 ;;
+		--data) DATA=${2:?}; shift 2 ;;
+		--name) NAME=${2:?}; shift 2 ;;
+		--history) HISTORY=${2:?}; [[ $HISTORY == shared || $HISTORY == none ]] || die "--history must be shared or none"; shift 2 ;;
+		--port) PORT=${2:?}; shift 2 ;;
+		--build) BUILD=1; shift ;;
+		--owner) OWNER=${2:?}; shift 2 ;;
+		--tag) TAG=${2:?}; shift 2 ;;
+		--channel) CHANNEL_SET=1; CHANNEL=${2:?}; [[ $CHANNEL == stable || $CHANNEL == edge ]] || die "--channel must be stable or edge"; shift 2 ;;
+		--local-images) LOCAL=1; shift ;;
+		--yes|-y) YES=1; shift ;;
+		--force) FORCE=1; shift ;;
+		--dry-run) DRY=1; shift ;;
+		--now) NOW=1; shift ;;
+		--wait) WAIT_MIN=${2:?}; [[ $WAIT_MIN =~ ^[0-9]+$ ]] || die "--wait takes whole minutes"; shift 2 ;;
+		-h|--help) usage ;;
+		*) echo "unknown option: $1" >&2; usage 2 ;;
+	esac
+done
+
+ask() { # ask VAR "question" default
+	local var=$1 q=$2 def=$3 ans
+	if ((YES)) || [[ ! -t 0 ]]; then printf -v "$var" '%s' "$def"; return; fi
+	read -r -p "$q [${def}]: " ans || true
+	printf -v "$var" '%s' "${ans:-$def}"
+}
+
+setvar() { # setvar KEY VALUE: set KEY=VALUE in .env.new (uncommenting a "#KEY=" line, else appending)
+	awk -v k="$1" -v v="$2" 'BEGIN { done = 0 }
+		!done && ($0 ~ "^" k "=" || $0 ~ "^#" k "=") { print k "=" v; done = 1; next } { print }
+		END { if (!done) print k "=" v }' .env.new > .env.tmp && mv .env.tmp .env.new
+}
+
+# ---------- checks ----------
+[[ $(uname -s) == Linux ]] || die "Linux only for now (the app and its runner expect Linux)."
+command -v docker >/dev/null || die "Docker is not installed: https://docs.docker.com/engine/install/"
+docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is missing (the 'docker compose' plugin)."
+cv=$(docker compose version --short 2>/dev/null | sed 's/^v//')
+[[ $(printf '%s\n2.24.0\n' "$cv" | sort -V | head -1) == 2.24.0 ]] || die "Docker Compose $cv is too old; 2.24 or newer is needed."
+docker info >/dev/null 2>&1 || die "Can't talk to the Docker daemon as $(id -un) (add yourself to the docker group, or start Docker)."
+case $MODE in sandboxed|host) ;; *) die "--mode must be sandboxed or host" ;; esac
+case $ACCESS in local|caddy|proxy) ;; *) die "--access must be local, caddy or proxy" ;; esac
+if [[ $MODE == host ]]; then
+	command -v python3 >/dev/null || die "host mode needs python3 on this machine (the runner is a small Python script)."
+	systemctl --user show-environment >/dev/null 2>&1 || die "host mode needs a systemd user session (systemctl --user)."
+	[[ -n ${XDG_RUNTIME_DIR:-} ]] || die "XDG_RUNTIME_DIR is not set (log in through a normal session, or loginctl enable-linger $(id -un))."
+fi
+
+if [[ -e .env && $FORCE == 0 ]]; then
+	say "Keeping the existing .env (use --force to write a new one)."
+	[[ -n $HISTORY ]] && echo "  note: --history is only applied to a new .env (--force), or by hand: COMPOSE_FILE, HOST_CLAUDE_PROJECTS, BUILD_PROJECTS_DIR (see compose.history.yaml)" >&2
+	KEEP_ENV=1
+	# an update from a newer bundle: a version-pinned BUILD_TAG moves to the bundle's version, and an explicit --channel is applied
+	# (a tag chosen by hand, such as latest or test-2, is left alone)
+	if ((DRY == 0)) && [[ -f VERSION ]]; then
+		new=$(tr -d '[:space:]' < VERSION); cur=$(sed -n 's/^BUILD_TAG=//p' .env | tail -1); verpin='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$'
+		if [[ $cur =~ $verpin && $cur != "$new" ]] || ((CHANNEL_SET)); then
+			cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; cp .env .env.new
+			if [[ $cur =~ $verpin && $cur != "$new" ]]; then setvar BUILD_TAG "$new"; echo "  BUILD_TAG: $cur -> $new" >&2; fi
+			if ((CHANNEL_SET)); then setvar UPDATE_CHANNEL "$CHANNEL"; fi
+			mv .env.new .env; chmod 600 .env
+		fi
+	fi
+else
+	KEEP_ENV=0
+	ask NAME "Your name, as Claude's prompts refer to you" "${NAME:-the user}"
+	if [[ $MODE == host ]]; then ask PROJECTS "Projects folder chats may work in" "${PROJECTS:-$HOME/projects}"
+	else ask PROJECTS "Projects folder chats may work in (mounted at /workspace)" "${PROJECTS:-./workspace}"; fi
+	# this computer's Claude Code history: sandboxed mode only (host mode runs claude here, so it already uses it)
+	HOST_PROJECTS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+	if [[ $MODE == sandboxed && -d $HOST_PROJECTS && $HISTORY != none ]]; then
+		n=$(find "$HOST_PROJECTS" -mindepth 2 -maxdepth 2 -name '*.jsonl' 2>/dev/null | wc -l | tr -d ' ')
+		# without questions (--yes, or no terminal) sharing is never assumed: real chats get mounted read-write only when asked for
+		if [[ -z $HISTORY ]] && { ((YES)) || [[ ! -t 0 ]]; }; then HISTORY=none; echo "  note: not sharing this computer's Claude Code history ($n chats); --history shared does" >&2; fi
+		[[ -n $HISTORY ]] || ask HISTORY "Found $n Claude Code chats in $HOST_PROJECTS. Share them with build, both ways (shared/none)" shared
+		[[ $HISTORY == shared || $HISTORY == none ]] || die "please answer shared or none"
+	else
+		[[ $HISTORY == shared ]] && echo "  note: --history shared ignored: $( [[ $MODE == host ]] && echo "host mode already uses this computer's Claude Code history" || echo "no Claude Code history at $HOST_PROJECTS")" >&2
+		HISTORY=none
+	fi
+	if [[ $ACCESS != local ]]; then
+		ask DOMAIN "Hostname people will open" "${DOMAIN:-build.example.com}"
+		ask ALLOW "Client IPs/CIDRs allowed in (comma-separated; empty = nobody)" "$ALLOW"
+		[[ -n $ALLOW ]] || echo "  note: ALLOW_IPS is empty, so the proxy will be refused until you set it in .env." >&2
+	fi
+fi
+
+# ---------- .env ----------
+if ((KEEP_ENV == 0)); then
+	cp .env.example .env.new
+	setvar BUILD_PORT "$PORT"; setvar BUILD_TAG "$TAG"; setvar UPDATE_CHANNEL "$CHANNEL"; [[ -n $OWNER ]] && setvar GHCR_OWNER "${OWNER,,}"
+	setvar BUILD_UID "$(id -u)"; setvar BUILD_GID "$(id -g)"
+	tz=$(timedatectl show -p Timezone --value 2>/dev/null || true); [[ -n $tz ]] || tz=$(readlink /etc/localtime 2>/dev/null | sed -n "s#.*zoneinfo/##p")
+	[[ -n $tz ]] && setvar TZ "$tz"   # schedules and times in the container follow this machine's clock, not UTC
+	setvar HOST_LABEL "$(uname -n)"   # the meters name this machine, not the container's random id
+	[[ $NAME == "the user" ]] || setvar USER_NAME "$NAME"
+	case $ACCESS in
+		local) setvar PUBLIC_ORIGIN "http://localhost:$PORT"; setvar DIRECT_ALLOW 172.29.88.1; setvar TRUSTED_PROXY ""; setvar ALLOW_IPS "" ;;
+		caddy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DOMAIN "$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.2; setvar ALLOW_IPS "$ALLOW"
+			setvar COMPOSE_PROFILES https ;;
+		proxy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.1; setvar ALLOW_IPS "$ALLOW" ;;
+	esac
+	if [[ $MODE == host ]]; then
+		PROJECTS=$(realpath -m "${PROJECTS/#\~/$HOME}")
+		DATA=$(realpath -m "${DATA:-$HOME/.local/state/build}")
+		setvar BUILD_PROJECTS_DIR "$PROJECTS"; setvar BUILD_DATA_DIR "$DATA"; setvar BUILD_SCRATCH_DIR "$DATA/scratch"
+		setvar COMPOSE_FILE "compose.yaml:compose.host.yaml"
+	else
+		setvar PROJECTS_HOST_DIR "$PROJECTS"
+		if [[ $HISTORY == shared ]]; then
+			# the projects folder by its absolute path: compose.history.yaml mounts it there inside too, so chat folders match
+			run mkdir -p "${PROJECTS/#\~/$HOME}"; PROJECTS_ABS=$(cd "${PROJECTS/#\~/$HOME}" 2>/dev/null && pwd -P || realpath -m "${PROJECTS/#\~/$HOME}")
+			setvar HOST_CLAUDE_PROJECTS "$(cd "$HOST_PROJECTS" && pwd -P)"; setvar BUILD_PROJECTS_DIR "$PROJECTS_ABS"
+			setvar COMPOSE_FILE "compose.yaml:compose.history.yaml"
+			echo "  Sharing Claude Code history: $HOST_PROJECTS <-> build; projects folder at $PROJECTS_ABS on both sides." >&2
+			echo "  Sign in to Claude once in build (Settings): the login is never shared." >&2
+			echo "  Chats whose folder is outside $PROJECTS_ABS are listed, but resume only once that folder is mounted the same way." >&2
+		fi
+	fi
+	if ((DRY)); then echo "--- .env would be:"; grep -vE '^\s*(#|$)' .env.new; ENVFILE=.env.new; trap 'rm -f .env.new' EXIT
+	else [[ -e .env ]] && cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Wrote .env"; fi
+fi
+
+# read back what compose will use
+envget() { [[ -e ${ENVFILE:-.env} ]] && sed -n "s/^$1=//p" "${ENVFILE:-.env}" | tail -1; }
+if ((DRY == 0)) || [[ -e .env ]]; then
+	[[ $(envget COMPOSE_FILE) == *compose.host.yaml* ]] && MODE=host
+fi
+
+# ---------- folders (created as you, so the container can write them) ----------
+if [[ $MODE == host ]]; then
+	dirs=("$(envget BUILD_PROJECTS_DIR || true)" "$(envget BUILD_DATA_DIR || true)" "$HOME/.claude")
+else
+	dirs=("$(envget PROJECTS_HOST_DIR || echo ./workspace)" "$(envget DATA_HOST_DIR || echo ./data)" "$(envget HOME_HOST_DIR || echo ./home)")
+	# shared history mounts over ~/.claude/projects inside the home folder: made here, as you, or Docker makes that mountpoint (and so
+	# ~/.claude, where the Claude login is saved) as root and the container can't write it
+	[[ $(envget COMPOSE_FILE || true) == *compose.history.yaml* ]] && dirs+=("$(envget HOME_HOST_DIR || echo ./home)/.claude/projects")
+fi
+for d in "${dirs[@]}"; do [[ -n $d ]] && run mkdir -p "$d"; done
+
+# ---------- images ----------
+if ((LOCAL)); then
+	say "Using the images already on this machine (no pull, no build)."
+elif ((BUILD)); then
+	say "Building the images (the voice image downloads CPU PyTorch; a few minutes)…"
+	run docker compose build
+else
+	say "Pulling the images…"
+	if ! run docker compose pull build voice; then
+		say "Pull failed; building locally instead."
+		run docker compose build
+	fi
+fi
+
+# ---------- an update: wait until no chat is working (as deploy/deploy.sh does on vm100) ----------
+# Before the host runner is (re)installed: restarting the runner ends every claude it started (host mode).
+# `docker compose up -d` recreates a changed container at once, which ends every running chat. So, when build is already running,
+# first write DATA_DIR/restart-pending.json inside it (the server then starts no NEW turn; messages wait as "After the update restart"
+# and go out by themselves afterwards: lib/restart-hold.mjs) and poll its /healthz busy list from inside the container (a loopback
+# caller, so the list is shown) until nothing is busy twice in a row. "Halt everything and restart now" in the page stops the wait.
+# The file stays through the recreate, so the new server starts no turn either until it answers; then it is removed.
+PENDING_SET=0
+pending() { # pending write [going] | pending clear: the restart-hold file, written by node inside the container (its own DATA_DIR)
+	docker compose exec -T build node -e '
+		const fs = require("fs"), f = require("path").join(process.env.DATA_DIR, "restart-pending.json");
+		if (process.argv[1] === "clear") { try { fs.unlinkSync(f); } catch {} process.exit(0); }
+		const now = Date.now(), going = process.argv[2] === "going";
+		// waiting: as long as the wait may take + 10 min; going (the recreate is seconds away): 15 min, as deploy.sh, so a hold a failed
+		// update leaves behind blocks new turns for 15 min at most (lib/restart-hold.mjs ignores it after "until")
+		const until = now + (going ? 15 * 60000 : Number(process.argv[3]) * 60000 + 600000);
+		fs.writeFileSync(f + ".tmp", JSON.stringify({ until, since: now, by: process.argv[4], from: "", ...(going ? { going: true } : {}) }) + "\n");
+		fs.renameSync(f + ".tmp", f);' "${1}" "${2:-}" "$WAIT_MIN" "$HERE/install.sh" >/dev/null 2>&1
+}
+pending_clear() { # from inside the container; if that fails (container gone or restarting), the file on the host side of the data folder
+	pending clear && return 0
+	local d; if [[ $MODE == host ]]; then d=$(envget BUILD_DATA_DIR || true); else d=$(envget DATA_HOST_DIR || true); d=${d:-./data}; fi
+	[[ -n $d ]] && rm -f "$d/restart-pending.json" 2>/dev/null || true
+}
+busy() { # prints what is busy (one line each), or NOW when the page asked to restart now. Exit 2: no answer; 3: not healthz JSON
+	docker compose exec -T build node -e '
+		(async () => {
+			try { if (JSON.parse(require("fs").readFileSync(require("path").join(process.env.DATA_DIR, "restart-pending.json"), "utf8")).now) { console.log("NOW"); return; } } catch {}
+			// one slow answer is not "down" (a server busy with chats can take seconds): three tries, 10 s each, as deploy.sh
+			let j = null;
+			for (let t = 0; t < 3 && j === null; t++) { try { j = await (await fetch(`http://127.0.0.1:${process.env.PORT || 3009}/healthz`, { signal: AbortSignal.timeout(10000) })).text(); } catch { if (t < 2) await new Promise((r) => setTimeout(r, 2000)); } }
+			if (j === null) process.exit(2);
+			let h; try { h = JSON.parse(j); } catch { process.exit(3); }
+			if (!Array.isArray(h.busy)) { if (h.working) console.log(`${h.working} session(s) working`); return; }
+			for (const b of h.busy) console.log(`${b.title || String(b.id || "").slice(0, 8)}: ${b.why}`);
+		})();' 2>/dev/null
+}
+if ((DRY == 0 && NOW == 0)) && [[ -n $(docker compose ps -q --status running build 2>/dev/null) ]]; then
+	trap '((PENDING_SET)) && pending_clear' EXIT
+	pending write && PENDING_SET=1 || echo "  note: could not write the restart hold; new turns are not held while waiting" >&2
+	say "build is running: waiting until no chat or job is busy (up to $WAIT_MIN min; --now skips this)…"
+	t0=$(date +%s) quiet=0 last="" odd=0
+	while :; do
+		set +e; now=$(busy); rc=$?; set -e
+		if [[ $rc == 2 ]]; then echo "  build is not answering (3 tries): updating now"; break; fi
+		if [[ $rc == 3 ]]; then die "cannot tell what is busy (/healthz did not answer with its JSON); run again with --now to update anyway"; fi
+		# any other failure (docker exec failed, the container restarting, the check itself crashed) tells nothing: never count it as quiet
+		if [[ $rc != 0 ]]; then
+			quiet=0 odd=$((odd + 1))
+			((odd >= 3)) && die "cannot check what is busy (docker compose exec failed $odd times, exit $rc); run again, or with --now to update anyway"
+			sleep 5; continue
+		fi
+		odd=0
+		if [[ $now == NOW ]]; then echo "  restart now asked for in the page: not waiting for the running work"; break; fi
+		if [[ -z $now ]]; then quiet=$((quiet + 1)); ((quiet >= 2)) && break
+		else quiet=0; [[ $now != "$last" ]] && { echo "  waiting for:"; sed 's/^/    /' <<<"$now"; }; last=$now; fi
+		if (( $(date +%s) - t0 >= WAIT_MIN * 60 )); then
+			die "gave up after $WAIT_MIN min without updating; still busy: $(head -3 <<<"$now" | paste -sd ';' -). Run ./install.sh again when it is quiet, or with --now."
+		fi
+		sleep 5
+	done
+	((PENDING_SET)) && pending write going || true
+fi
+
+# ---------- host mode: the runner and the pinned claude ----------
+if [[ $MODE == host ]]; then
+	img=$(docker compose config --images 2>/dev/null | grep -- '-app:' | head -1)
+	[[ -n $img ]] || die "could not work out the app image name (docker compose config --images)"
+	say "Installing the host runner (claude pinned from $img)…"
+	run "$HERE/runner/install-runner.sh" "$img"
+	if [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null) != yes ]]; then
+		echo "  tip: 'loginctl enable-linger $(id -un)' keeps the runner (and so build) working while you are logged out." >&2
+	fi
+fi
+
+# ---------- start ----------
+say "Starting build…"
+run docker compose up -d
+if ((DRY == 0)); then
+	for _ in $(seq 1 30); do
+		st=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q build)" 2>/dev/null || echo starting)
+		[[ $st == healthy ]] && break; sleep 2
+	done
+	[[ ${st:-} == healthy ]] || { docker compose logs --tail 40 build >&2; die "build did not become healthy; logs above."; }
+	((PENDING_SET)) && { pending_clear; PENDING_SET=0; }   # the new server answers: held messages go out now
+fi
+origin=$(envget PUBLIC_ORIGIN || echo "http://localhost:$PORT")
+cat <<EOF
+
+build is running: $origin
+Next:
+  1. Open it and sign Claude in: Settings → Claude account (or in a terminal: $( [[ $MODE == host ]] && echo "~/.local/share/build/claude, then /login" || echo "docker compose exec build claude, then /login")).
+  2. Read SECURITY.md: whoever can open this page can run commands as $( [[ $MODE == host ]] && echo "$(id -un) on this machine" || echo "the container user, in the mounted folders").
+Manage: docker compose ps | logs -f build | down    Update: git pull && ./install.sh
+EOF

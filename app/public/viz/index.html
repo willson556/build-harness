@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a1917">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/viz/viz.css">
+<title>Agents · Build</title>
+</head>
+<body>
+<header id="top">
+	<span class="brand">Agents</span>
+	<span id="sum" class="sum"></span>
+	<button id="key" class="tog" type="button" aria-pressed="false" title="Show what the marks mean (K)">key</button>
+	<button id="tree" class="tog" type="button" aria-pressed="true" title="Show the folder tree (T)">tree</button>
+	<button id="motion" class="tog" type="button" aria-pressed="true" title="Motion: drifting, orbits and sparks (M). On even when the system asks for reduced motion.">motion</button>
+	<button id="labels" class="tog" type="button" aria-pressed="false" title="Show names (L)">names</button>
+	<label class="tog dens hist" title="How far back the map goes: the last hour, six hours (live chats only), a day, a week, a month, or all time. Older work comes from every chat's transcript and is drawn fainter (, and .)"><span id="histl">6 h</span><input id="hist" type="range" min="0" max="5" step="1" value="1" aria-label="History"></label>
+	<label class="tog dens" title="How much is drawn: 1 sparse to 5 dense ([ and ])"><span>density</span><input id="density" type="range" min="1" max="5" step="1" value="3" aria-label="Density"></label>
+	<label class="tog dens" title="How large the process satellites and the file dots are drawn"><span>size</span><input id="sats" type="range" min="1" max="4" step="0.2" value="1.8" aria-label="Satellite and file size"></label>
+	<span id="host" class="host"></span>
+</header>
+<main id="stage" aria-label="Where the agents are working">
+	<canvas id="mesh"></canvas>
+	<svg id="trails" aria-hidden="true"></svg>
+	<div id="chars"></div>
+	<div id="fx" aria-hidden="true"></div>
+	<button id="zoomout" class="tog zoomout" type="button" hidden>reset</button>
+	<p id="empty" class="empty" hidden>No agents are awake.<br><span>Chats that are working, or worked in the last half hour, show up here.</span></p>
+</main>
+<section id="lanes" aria-label="Tool calls, last ten minutes"></section>
+<footer id="legend"></footer>
+<aside id="panel" hidden></aside>
+<div id="tip" hidden></div>
+<script src="/viz/viz.js"></script>
+</body>
+</html>

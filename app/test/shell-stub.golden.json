@@ -1,0 +1,814 @@
+{
+ "desktop.find.open": {
+  "hidden": false,
+  "q": "",
+  "fn": "",
+  "none": false,
+  "prev": true,
+  "next": true,
+  "hits": 0,
+  "cur": 0,
+  "active": "fq",
+  "openDetails": []
+ },
+ "desktop.find.olderRequests": true,
+ "desktop.find.olderLoaded": true,
+ "desktop.find.typed": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "2 / 5",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 4,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": []
+ },
+ "desktop.find.enter1": "3 / 5",
+ "desktop.find.enter2": "4 / 5",
+ "desktop.find.enterToFourth": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "1 / 5",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 4,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": []
+ },
+ "desktop.find.wrapForward": "2 / 5",
+ "desktop.find.wrapBack": "1 / 5",
+ "desktop.find.arrowDown": "2 / 5",
+ "desktop.find.arrowUp": "1 / 5",
+ "desktop.find.nextButton": {
+  "fn": "2 / 5",
+  "active": "fq"
+ },
+ "desktop.find.prevButton": "1 / 5",
+ "desktop.find.foldedStep": {
+  "hidden": false,
+  "q": "folded-needle",
+  "fn": "1 / 1",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": [
+   true
+  ],
+  "open": true
+ },
+ "desktop.find.foldedReopens": true,
+ "desktop.find.foldInView": {
+  "fn": "2 / 2",
+  "open": false
+ },
+ "desktop.find.noMatches": {
+  "hidden": false,
+  "q": "zzzz-no-hit",
+  "fn": "No matches",
+  "none": true,
+  "prev": true,
+  "next": true,
+  "hits": 0,
+  "cur": 0,
+  "active": "fq",
+  "openDetails": [
+   true
+  ]
+ },
+ "desktop.find.enterNoHit": "No matches",
+ "desktop.find.liveChange": {
+  "before": "2 / 6",
+  "after": "2 / 7"
+ },
+ "desktop.find.escape": {
+  "hidden": true,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 0,
+  "active": "input",
+  "openDetails": [
+   true
+  ]
+ },
+ "desktop.find.reopen": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 6,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": [
+   true
+  ]
+ },
+ "desktop.find.closeButton": {
+  "hidden": true,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 0,
+  "active": "input",
+  "openDetails": [
+   true
+  ]
+ },
+ "desktop.find.noChat": {
+  "find": true,
+  "active": "sq"
+ },
+ "desktop.update.reloadsWhenIdle": true,
+ "desktop.update.helloReloads": true,
+ "desktop.update.sameVersion": {
+  "gone": false,
+  "pill": 0
+ },
+ "desktop.update.draftHolds": {
+  "gone": false,
+  "pill": [
+   "New version · Reload"
+  ],
+  "draft": "my unsent draft"
+ },
+ "desktop.update.onePill": 1,
+ "desktop.update.pillReloads": true,
+ "desktop.update.draftKept": {
+  "stored": "my unsent draft",
+  "box": "my unsent draft",
+  "pill": 0
+ },
+ "desktop.update.otherBoxHolds": {
+  "gone": false,
+  "pill": 1
+ },
+ "desktop.update.intervalReloads": true,
+ "desktop.update.sheetHolds": {
+  "gone": false,
+  "pill": 1,
+  "sheet": true
+ },
+ "desktop.update.healthzAsks": {
+  "visible": 1,
+  "plainPageshow": 0,
+  "restored": 1,
+  "gone": false
+ },
+ "desktop.update.healthzNewer": {
+  "gone": false,
+  "pill": 1
+ },
+ "desktop.update.settingsReload": true,
+ "desktop.update.settingsReloadDraft": "keep this",
+ "desktop.lock.unlockedStreamError": {
+  "hidden": true,
+  "msg": "Locked",
+  "unlockDisabled": false
+ },
+ "desktop.lock.shown": {
+  "lock": {
+   "hidden": false,
+   "msg": "Locked",
+   "unlockDisabled": false
+  },
+  "streamsOpen": 0,
+  "reqs": true
+ },
+ "desktop.lock.unlockFails": {
+  "lock": {
+   "hidden": false,
+   "msg": "no passkey here",
+   "unlockDisabled": false
+  },
+  "reqs": [
+   "POST /api/auth/login/options {\"purpose\":\"unlock\"}"
+  ]
+ },
+ "desktop.lock.unlockPasses": {
+  "lock": {
+   "hidden": true,
+   "msg": "no passkey here",
+   "unlockDisabled": false
+  },
+  "reqs": [
+   "POST /api/auth/login/options {\"purpose\":\"unlock\"}",
+   "POST /api/auth/login/verify {\"response\":{\"id\":\"cred\"}}"
+  ],
+  "reloadedList": true,
+  "reconnected": true,
+  "streams": 1
+ },
+ "desktop.lock.cancelled": {
+  "hidden": false,
+  "msg": "Cancelled. Tap to try again.",
+  "unlockDisabled": false
+ },
+ "desktop.lock.feedError": {
+  "hidden": false,
+  "msg": "Locked",
+  "unlockDisabled": false
+ },
+ "desktop.lock.api401": {
+  "lock": {
+   "hidden": false,
+   "msg": "Locked",
+   "unlockDisabled": false
+  },
+  "streamsOpen": 0
+ },
+ "desktop.restart.painted": [
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when 2 chats finish. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool\nc: thinking",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when 2 chats finish. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool\nc: thinking",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "desktop.restart.feedRestart": [
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when the running work finishes.Restart now",
+   "title": "",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when the running work finishes.Restart now",
+   "title": "",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "desktop.restart.oneChat": [
+  {
+   "hidden": false,
+   "text": "Update waiting: build restarts when 1 chat finishes. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting: build restarts when 1 chat finishes. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "desktop.restart.askedDeclined": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "GET /api/restart"
+  ]
+ },
+ "desktop.restart.askedAccepted": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "POST /api/restart-now {}"
+  ],
+  "bars": [
+   {
+    "hidden": false,
+    "text": "Build is restarting now. This page reconnects by itself.null",
+    "title": "Busy chat: running a tool",
+    "buttons": []
+   },
+   {
+    "hidden": false,
+    "text": "Build is restarting now. This page reconnects by itself.null",
+    "title": "Busy chat: running a tool",
+    "buttons": []
+   }
+  ],
+  "toast": "Build restarts in a few seconds. This page reconnects by itself."
+ },
+ "desktop.restart.going": [
+  {
+   "hidden": false,
+   "text": "Build is restarting now. This page reconnects by itself.null",
+   "title": "",
+   "buttons": []
+  },
+  {
+   "hidden": false,
+   "text": "Build is restarting now. This page reconnects by itself.null",
+   "title": "",
+   "buttons": []
+  }
+ ],
+ "desktop.restart.settingsSheet": {
+  "button": "Halt everything and restart now",
+  "disabled": false,
+  "sub": "An update is waiting to restart build once the running work finishes (1 chat still busy). This stops everything mid-way and restarts now; the update installs first."
+ },
+ "desktop.restart.settingsClick": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "POST /api/restart-now {}"
+  ],
+  "sheetClosed": true
+ },
+ "desktop.restart.none": [
+  {
+   "hidden": true,
+   "text": "",
+   "title": "Busy chat: running a tool",
+   "buttons": []
+  },
+  {
+   "hidden": true,
+   "text": "",
+   "title": "Busy chat: running a tool",
+   "buttons": []
+  }
+ ],
+ "desktop.pop.buttonHidden": false,
+ "desktop.pop.chat": {
+  "opens": [
+   [
+    "",
+    "build-pop-A",
+    "popup=yes,WxH"
+   ]
+  ],
+  "href": "/?pop=1#/s/11111111-2222-4333-8444-aaaaaaaaaaaa",
+  "focused": 1
+ },
+ "desktop.pop.chatAgain": {
+  "opens": 1,
+  "hash": "#/s/11111111-2222-4333-8444-aaaaaaaaaaaa",
+  "focused": 2
+ },
+ "desktop.pop.chatAfterClose": 2,
+ "desktop.pop.chatBlocked": {
+  "opens": 3,
+  "toast": "The browser blocked the window: allow pop-ups for this site"
+ },
+ "desktop.pop.rowMiddleClick": {
+  "opens": [
+   [
+    "",
+    "build-pop-A",
+    "popup=yes,WxH"
+   ]
+  ],
+  "href": "/?pop=1#/s/11111111-2222-4333-8444-aaaaaaaaaaaa"
+ },
+ "desktop.pop.app": {
+  "opens": [
+   [
+    "/?win=1#/s/A",
+    "build-app",
+    "popup=yes,WxH"
+   ]
+  ],
+  "sheetClosed": true
+ },
+ "desktop.pop.appAgain": {
+  "opens": 1,
+  "focused": 2
+ },
+ "desktop.pop.popoutPage": {
+  "cls": [
+   "popout",
+   "shine"
+  ],
+  "popwin": true,
+  "hidden": true
+ },
+ "desktop.pop.appwinPage": {
+  "cls": [
+   "appwin",
+   "shine"
+  ],
+  "popwin": false
+ },
+ "desktop.pop.appwinNoButton": 0,
+ "desktop.device.registration": [
+  "POST /api/auth/register/options {}",
+  "POST /api/auth/register/verify {\"response\":{\"id\":\"new\"},\"deviceName\":\"A device\"}"
+ ],
+ "phone.find.open": {
+  "hidden": false,
+  "q": "",
+  "fn": "",
+  "none": false,
+  "prev": true,
+  "next": true,
+  "hits": 0,
+  "cur": 0,
+  "active": "fq",
+  "openDetails": []
+ },
+ "phone.find.olderRequests": true,
+ "phone.find.olderLoaded": true,
+ "phone.find.typed": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "1 / 5",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 4,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": []
+ },
+ "phone.find.enter1": "2 / 5",
+ "phone.find.enter2": "3 / 5",
+ "phone.find.enterToFourth": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "5 / 5",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 4,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": []
+ },
+ "phone.find.wrapForward": "1 / 5",
+ "phone.find.wrapBack": "5 / 5",
+ "phone.find.arrowDown": "1 / 5",
+ "phone.find.arrowUp": "5 / 5",
+ "phone.find.nextButton": {
+  "fn": "1 / 5",
+  "active": "fq"
+ },
+ "phone.find.prevButton": "5 / 5",
+ "phone.find.foldedStep": {
+  "hidden": false,
+  "q": "folded-needle",
+  "fn": "1 / 1",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": [
+   true
+  ],
+  "open": true
+ },
+ "phone.find.foldedReopens": true,
+ "phone.find.foldInView": {
+  "fn": "2 / 2",
+  "open": false
+ },
+ "phone.find.noMatches": {
+  "hidden": false,
+  "q": "zzzz-no-hit",
+  "fn": "No matches",
+  "none": true,
+  "prev": true,
+  "next": true,
+  "hits": 0,
+  "cur": 0,
+  "active": "fq",
+  "openDetails": [
+   true
+  ]
+ },
+ "phone.find.enterNoHit": "No matches",
+ "phone.find.liveChange": {
+  "before": "2 / 6",
+  "after": "2 / 7"
+ },
+ "phone.find.escape": {
+  "hidden": true,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 0,
+  "active": "input",
+  "openDetails": [
+   true
+  ]
+ },
+ "phone.find.reopen": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 6,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": [
+   true
+  ]
+ },
+ "phone.find.closeButton": {
+  "hidden": true,
+  "q": "needle",
+  "fn": "2 / 7",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 0,
+  "cur": 0,
+  "active": "input",
+  "openDetails": [
+   true
+  ]
+ },
+ "phone.find.noChat": {
+  "find": true,
+  "active": "sq"
+ },
+ "phone.update.reloadsWhenIdle": true,
+ "phone.update.helloReloads": true,
+ "phone.update.sameVersion": {
+  "gone": false,
+  "pill": 0
+ },
+ "phone.update.draftHolds": {
+  "gone": false,
+  "pill": [
+   "New version · Reload"
+  ],
+  "draft": "my unsent draft"
+ },
+ "phone.update.onePill": 1,
+ "phone.update.pillReloads": true,
+ "phone.update.draftKept": {
+  "stored": "my unsent draft",
+  "box": "my unsent draft",
+  "pill": 0
+ },
+ "phone.update.otherBoxHolds": {
+  "gone": false,
+  "pill": 1
+ },
+ "phone.update.intervalReloads": true,
+ "phone.update.sheetHolds": {
+  "gone": false,
+  "pill": 1,
+  "sheet": true
+ },
+ "phone.update.healthzAsks": {
+  "visible": 1,
+  "plainPageshow": 0,
+  "restored": 1,
+  "gone": false
+ },
+ "phone.update.healthzNewer": {
+  "gone": false,
+  "pill": 1
+ },
+ "phone.update.settingsReload": true,
+ "phone.update.settingsReloadDraft": "keep this",
+ "phone.lock.unlockedStreamError": {
+  "hidden": true,
+  "msg": "Locked",
+  "unlockDisabled": false
+ },
+ "phone.lock.shown": {
+  "lock": {
+   "hidden": false,
+   "msg": "Locked",
+   "unlockDisabled": false
+  },
+  "streamsOpen": 0,
+  "reqs": true
+ },
+ "phone.lock.unlockFails": {
+  "lock": {
+   "hidden": false,
+   "msg": "no passkey here",
+   "unlockDisabled": false
+  },
+  "reqs": [
+   "POST /api/auth/login/options {\"purpose\":\"unlock\"}"
+  ]
+ },
+ "phone.lock.unlockPasses": {
+  "lock": {
+   "hidden": true,
+   "msg": "no passkey here",
+   "unlockDisabled": false
+  },
+  "reqs": [
+   "POST /api/auth/login/options {\"purpose\":\"unlock\"}",
+   "POST /api/auth/login/verify {\"response\":{\"id\":\"cred\"}}"
+  ],
+  "reloadedList": true,
+  "reconnected": true,
+  "streams": 1
+ },
+ "phone.lock.cancelled": {
+  "hidden": false,
+  "msg": "Cancelled. Tap to try again.",
+  "unlockDisabled": false
+ },
+ "phone.lock.feedError": {
+  "hidden": false,
+  "msg": "Locked",
+  "unlockDisabled": false
+ },
+ "phone.lock.api401": {
+  "lock": {
+   "hidden": false,
+   "msg": "Locked",
+   "unlockDisabled": false
+  },
+  "streamsOpen": 0
+ },
+ "phone.restart.painted": [
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when 2 chats finish. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool\nc: thinking",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when 2 chats finish. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool\nc: thinking",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "phone.restart.feedRestart": [
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when the running work finishes.Restart now",
+   "title": "",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting (deploy): build restarts when the running work finishes.Restart now",
+   "title": "",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "phone.restart.oneChat": [
+  {
+   "hidden": false,
+   "text": "Update waiting: build restarts when 1 chat finishes. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  },
+  {
+   "hidden": false,
+   "text": "Update waiting: build restarts when 1 chat finishes. New messages wait for it.Restart now",
+   "title": "Busy chat: running a tool",
+   "buttons": [
+    "pill-btn rs-go:Restart now"
+   ]
+  }
+ ],
+ "phone.restart.askedDeclined": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "GET /api/restart"
+  ]
+ },
+ "phone.restart.askedAccepted": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "POST /api/restart-now {}"
+  ],
+  "bars": [
+   {
+    "hidden": false,
+    "text": "Build is restarting now. This page reconnects by itself.null",
+    "title": "Busy chat: running a tool",
+    "buttons": []
+   },
+   {
+    "hidden": false,
+    "text": "Build is restarting now. This page reconnects by itself.null",
+    "title": "Busy chat: running a tool",
+    "buttons": []
+   }
+  ],
+  "toast": "Build restarts in a few seconds. This page reconnects by itself."
+ },
+ "phone.restart.going": [
+  {
+   "hidden": false,
+   "text": "Build is restarting now. This page reconnects by itself.null",
+   "title": "",
+   "buttons": []
+  },
+  {
+   "hidden": false,
+   "text": "Build is restarting now. This page reconnects by itself.null",
+   "title": "",
+   "buttons": []
+  }
+ ],
+ "phone.restart.settingsSheet": {
+  "button": "Halt everything and restart now",
+  "disabled": false,
+  "sub": "An update is waiting to restart build once the running work finishes (1 chat still busy). This stops everything mid-way and restarts now; the update installs first."
+ },
+ "phone.restart.settingsClick": {
+  "dialogs": [
+   "Halt everything and restart build now? The waiting update installs first.\n\nThis stops, mid-way:\n• Busy chat: running a tool"
+  ],
+  "reqs": [
+   "GET /api/restart",
+   "POST /api/restart-now {}"
+  ],
+  "sheetClosed": true
+ },
+ "phone.restart.none": [
+  {
+   "hidden": true,
+   "text": "",
+   "title": "Busy chat: running a tool",
+   "buttons": []
+  },
+  {
+   "hidden": true,
+   "text": "",
+   "title": "Busy chat: running a tool",
+   "buttons": []
+  }
+ ],
+ "phone.pop.buttonHidden": true,
+ "phone.pop.noAppButton": 0,
+ "phone.pop.popoutPage": {
+  "cls": [
+   "popout",
+   "shine"
+  ],
+  "popwin": true,
+  "hidden": true
+ },
+ "phone.pop.appwinPage": {
+  "cls": [
+   "appwin",
+   "shine"
+  ],
+  "popwin": true
+ },
+ "phone.pop.appwinNoButton": 0,
+ "phone.device.registration": [
+  "POST /api/auth/register/options {}",
+  "POST /api/auth/register/verify {\"response\":{\"id\":\"new\"},\"deviceName\":\"iPhone\"}"
+ ]
+}

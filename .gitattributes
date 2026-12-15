@@ -1,0 +1,17 @@
+# Shell scripts and other files run inside the Linux containers must keep LF endings, even in a Windows checkout with
+# core.autocrlf (a CRLF script fails in the image with "bad interpreter: /bin/bash^M"). Everything else: git's default.
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+.env.example text eol=lf
+tools/* text eol=lf
+runner/* text eol=lf
+voice-svc/* text eol=lf
+*.png binary
+*.jpg binary
+*.wasm binary
+*.onnx binary
+*.ps1 text eol=crlf

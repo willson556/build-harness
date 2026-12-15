@@ -1,0 +1,692 @@
+[
+	{
+		"name": "plain",
+		"text": "The backup finished at 3 this morning and all three drives are healthy.",
+		"how": "plain",
+		"spoken": [
+			"The backup finished at three this morning and all three drives are healthy."
+		],
+		"shown": ""
+	},
+	{
+		"name": "divider-basic",
+		"text": "It's done and the tests pass. The file is in the chat.\n\n---\n`/tmp/demo/report.md`",
+		"how": "divider",
+		"spoken": [
+			"It's done and the tests pass.",
+			"The file is in the chat."
+		],
+		"shown": "`/tmp/demo/report.md`"
+	},
+	{
+		"name": "divider-list-after",
+		"text": "I found four new emails, and only one needs an answer. The list is in the chat.\n\n---\n- **Erik:** onsite visit 12/17 at 10 am\n- **Jon:** has access now\n- **Recruiter:** skip",
+		"how": "divider",
+		"spoken": [
+			"I found four new emails, and only one needs an answer.",
+			"The list is in the chat."
+		],
+		"shown": "- **Erik:** onsite visit 12/17 at 10 am\n- **Jon:** has access now\n- **Recruiter:** skip"
+	},
+	{
+		"name": "divider-not-spoken-note",
+		"text": "Here's the short version: it works.\n\n--- (not spoken)\nDetails: ran 42 tests in 3.2 s.",
+		"how": "divider",
+		"spoken": [
+			"Here's the short version: it works."
+		],
+		"shown": "Details: ran 42 tests in 3.2 s."
+	},
+	{
+		"name": "divider-stars",
+		"text": "The deploy is live.\n\n***\n\nCommit `9840e700`, unit `build-deploy-1`.",
+		"how": "divider",
+		"spoken": [
+			"The deploy is live."
+		],
+		"shown": "Commit `9840e700`, unit `build-deploy-1`."
+	},
+	{
+		"name": "divider-underscores",
+		"text": "The deploy is live.\n\n___\n\nCommit `9840e700`.",
+		"how": "divider",
+		"spoken": [
+			"The deploy is live."
+		],
+		"shown": "Commit `9840e700`."
+	},
+	{
+		"name": "divider-emdash",
+		"text": "The cart is ready.\n— — —\nhttps://example.com/cart",
+		"how": "divider",
+		"spoken": [
+			"The cart is ready."
+		],
+		"shown": "https://example.com/cart"
+	},
+	{
+		"name": "divider-long-dashes",
+		"text": "The cart is ready.\n\n----------\n\nhttps://example.com/cart",
+		"how": "divider",
+		"spoken": [
+			"The cart is ready."
+		],
+		"shown": "https://example.com/cart"
+	},
+	{
+		"name": "divider-spaced",
+		"text": "Done, the page is published.\n\n- - -\n\nhttps://artifacts.example.com/page/",
+		"how": "divider",
+		"spoken": [
+			"Done, the page is published."
+		],
+		"shown": "https://artifacts.example.com/page/"
+	},
+	{
+		"name": "divider-setext",
+		"text": "Spoken part right above the line.\n---\n`/tmp/x.log`",
+		"how": "divider",
+		"spoken": [
+			"Spoken part right above the line."
+		],
+		"shown": "`/tmp/x.log`"
+	},
+	{
+		"name": "divider-details-word",
+		"text": "The summary is short: no regressions.\n\n--- details\n| test | ms |\n|---|---|\n| boot | 41 |",
+		"how": "divider",
+		"spoken": [
+			"The summary is short: no regressions."
+		],
+		"shown": "| test | ms |\n|---|---|\n| boot | 41 |"
+	},
+	{
+		"name": "divider-first-wins",
+		"text": "First part is spoken.\n\n---\nShown only.\n\n---\nAlso shown only.",
+		"how": "divider",
+		"spoken": [
+			"First part is spoken."
+		],
+		"shown": "Shown only.\n\n---\nAlso shown only."
+	},
+	{
+		"name": "divider-empty-spoken",
+		"text": "---\n`/tmp/demo/out.csv`",
+		"how": "divider",
+		"spoken": [
+			"The details are in the chat."
+		],
+		"shown": "`/tmp/demo/out.csv`"
+	},
+	{
+		"name": "divider-empty-spoken-question",
+		"text": "---\nWhich of these should I open?\n- `/tmp/a.md`\n- `/tmp/b.md`",
+		"how": "divider",
+		"spoken": [
+			"The details are in the chat.",
+			"Which of these should I open?"
+		],
+		"shown": "Which of these should I open?\n- `/tmp/a.md`\n- `/tmp/b.md`"
+	},
+	{
+		"name": "divider-question-below",
+		"text": "I have two drafts ready.\n\n---\nShould I send the first one or the second?\n\n- Draft A\n- Draft B",
+		"how": "divider",
+		"spoken": [
+			"I have two drafts ready.",
+			"Should I send the first one or the second?"
+		],
+		"shown": "Should I send the first one or the second?\n\n- Draft A\n- Draft B"
+	},
+	{
+		"name": "divider-in-code-fence",
+		"text": "Here is the front matter you asked for:\n```yaml\n---\ntitle: Demo\n---\n```\nIt goes at the top of the file.",
+		"how": "plain",
+		"spoken": [
+			"Here is the front matter you asked for:",
+			"It goes at the top of the file."
+		],
+		"shown": ""
+	},
+	{
+		"name": "divider-in-quote",
+		"text": "He wrote back:\n> ---\n> not a divider\nSo nothing changes.",
+		"how": "plain",
+		"spoken": [
+			"He wrote back:",
+			"not a divider. So nothing changes."
+		],
+		"shown": ""
+	},
+	{
+		"name": "divider-in-table",
+		"text": "The comparison is below.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n`/tmp/table.csv`",
+		"how": "divider",
+		"spoken": [
+			"The comparison is below."
+		],
+		"shown": "`/tmp/table.csv`"
+	},
+	{
+		"name": "divider-list-before",
+		"text": "There are three options:\n- shift the work to January\n- drop the stretch goal\n- add a second engineer\n\nWhich one do you want?\n\n---\nDetails in `/tmp/plan.md`",
+		"how": "divider",
+		"spoken": [
+			"There are three options:",
+			"shift the work to January.",
+			"drop the stretch goal.",
+			"add a second engineer.",
+			"Which one do you want?"
+		],
+		"shown": "Details in `/tmp/plan.md`"
+	},
+	{
+		"name": "fallback-long-list",
+		"text": "The sweep found four new messages.\n\n- **Jon:** confirmed he now has access to the shared sites, so nothing more is needed on that front.\n- **Erik:** offers an onsite visit on 12/17 at 10 am or 1 pm, or 12/18 at 11 am, with a proposal coming after.\n\nWant me to reply to Erik?",
+		"how": "fallback",
+		"spoken": [
+			"The sweep found four new messages.",
+			"The rest is in the chat.",
+			"Want me to reply to Erik?"
+		],
+		"shown": "- **Jon:** confirmed he now has access to the shared sites, so nothing more is needed on that front.\n- **Erik:** offers an onsite visit on 12/17 at 10 am or 1 pm, or 12/18 at 11 am, with a proposal coming after.\n\nWant me to reply to Erik?"
+	},
+	{
+		"name": "fallback-short-list",
+		"text": "Three options:\n- Shift it\n- Drop it\n- Add a person\n\nWhich one?",
+		"how": "plain",
+		"spoken": [
+			"Three options:",
+			"Shift it.",
+			"Drop it.",
+			"Add a person.",
+			"Which one?"
+		],
+		"shown": ""
+	},
+	{
+		"name": "fallback-six-items",
+		"text": "Six hosts were checked:\n- nas\n- pve\n- pi\n- vm100\n- vm104\n- mac\n\nAll passed.",
+		"how": "fallback",
+		"spoken": [
+			"Six hosts were checked:",
+			"The rest is in the chat."
+		],
+		"shown": "- nas\n- pve\n- pi\n- vm100\n- vm104\n- mac\n\nAll passed."
+	},
+	{
+		"name": "fallback-list-with-paths",
+		"text": "Two files changed:\n- `app/lib/voice.mjs`\n- `app/lib/speech-text.mjs`\n\nTests pass.",
+		"how": "fallback",
+		"spoken": [
+			"Two files changed:",
+			"The rest is in the chat."
+		],
+		"shown": "- `app/lib/voice.mjs`\n- `app/lib/speech-text.mjs`\n\nTests pass."
+	},
+	{
+		"name": "fallback-heading",
+		"text": "Sorry for the wait; here are the answers.\n\n## How it works\nThe harness taps the screen.\n\n## What failed\nNothing.",
+		"how": "fallback",
+		"spoken": [
+			"Sorry for the wait; here are the answers.",
+			"The rest is in the chat."
+		],
+		"shown": "## How it works\nThe harness taps the screen.\n\n## What failed\nNothing."
+	},
+	{
+		"name": "fallback-path-line",
+		"text": "The report is written.\n\n`/tmp/demo/report.md`\n\nAnything else?",
+		"how": "fallback",
+		"spoken": [
+			"The report is written.",
+			"The rest is in the chat.",
+			"Anything else?"
+		],
+		"shown": "`/tmp/demo/report.md`\n\nAnything else?"
+	},
+	{
+		"name": "fallback-url-line",
+		"text": "The page is up.\n\nhttps://artifacts.example.com/build-features/",
+		"how": "fallback",
+		"spoken": [
+			"The page is up.",
+			"The rest is in the chat."
+		],
+		"shown": "https://artifacts.example.com/build-features/"
+	},
+	{
+		"name": "fallback-numbered-questions",
+		"text": "The software side works, but the supply reads 0 V. Three checks on your side:\n\n1. **Output button:** is the output LED lit, and does it stay lit after a few seconds?\n2. **Display:** does the main display read about 5.00 V or does it read the setpoint only?\n3. **Multimeter:** is there 5 V across the output terminals when you measure them directly?",
+		"how": "plain",
+		"spoken": [
+			"The software side works, but the supply reads zero volts. Three checks on your side:",
+			"Output button: is the output L E D lit, and does it stay lit after a few seconds?",
+			"Display: does the main display read about five point zero zero volts or does it read the setpoint only?",
+			"Multimeter: is there five volts across the output terminals when you measure them directly?"
+		],
+		"shown": ""
+	},
+	{
+		"name": "fallback-details-html",
+		"text": "Short answer: yes.\n\n<details><summary>Why</summary>\nBecause the cache is warm.\n</details>",
+		"how": "fallback",
+		"spoken": [
+			"Short answer: yes.",
+			"The rest is in the chat."
+		],
+		"shown": "<details><summary>Why</summary>\nBecause the cache is warm.\n</details>"
+	},
+	{
+		"name": "table-mid",
+		"text": "Here is the comparison you asked for.\n\n| Option | Cost |\n|---|---|\n| A | $1,200 |\n| B | $950 |\n\nOption B is cheaper by about 20%.",
+		"how": "plain",
+		"spoken": [
+			"Here is the comparison you asked for.",
+			"Option B is cheaper by about twenty percent."
+		],
+		"shown": ""
+	},
+	{
+		"name": "code-mid",
+		"text": "Run this command now:\n```\nls -la\n```\nThen tell me what you see.",
+		"how": "plain",
+		"spoken": [
+			"Run this command now:",
+			"Then tell me what you see."
+		],
+		"shown": ""
+	},
+	{
+		"name": "code-unclosed",
+		"text": "Here is the start of it:\n```js\nconst a = 1;",
+		"how": "plain",
+		"spoken": [
+			"Here is the start of it:"
+		],
+		"shown": ""
+	},
+	{
+		"name": "tags-spoken-display",
+		"text": "<spoken>The supply is on at 5 V.</spoken>\n<display>| V | A |\n|---|---|\n| 5 | 1 |</display>",
+		"how": "tags",
+		"spoken": [
+			"The supply is on at five volts."
+		],
+		"shown": "| V | A |\n|---|---|\n| 5 | 1 |"
+	},
+	{
+		"name": "tags-display-mid",
+		"text": "First part is spoken.\n<display>`/mnt/x/notes.md`</display>\nThen more speech after it.",
+		"how": "tags",
+		"spoken": [
+			"First part is spoken.",
+			"Then more speech after it."
+		],
+		"shown": "`/mnt/x/notes.md`"
+	},
+	{
+		"name": "tags-say-alias",
+		"text": "<say>Short version: all green.</say>\nThe full log is long and stays on screen.",
+		"how": "tags",
+		"spoken": [
+			"Short version: all green."
+		],
+		"shown": "The full log is long and stays on screen."
+	},
+	{
+		"name": "tags-spaces-case",
+		"text": "< Spoken >Done, it shipped.</ SPOKEN >\n< display >`/tmp/a`</display>",
+		"how": "tags",
+		"spoken": [
+			"Done, it shipped."
+		],
+		"shown": "`/tmp/a`"
+	},
+	{
+		"name": "tags-unclosed-display",
+		"text": "All set, two notes below.\n<display>\n- one\n- two",
+		"how": "tags",
+		"spoken": [
+			"All set, two notes below."
+		],
+		"shown": "- one\n- two"
+	},
+	{
+		"name": "tags-in-inline-code",
+		"text": "Use the `<display>` tag like this, and it stays on screen.",
+		"how": "plain",
+		"spoken": [
+			"Use the tag like this, and it stays on screen."
+		],
+		"shown": ""
+	},
+	{
+		"name": "tags-divider-inside-spoken",
+		"text": "<spoken>Before the rule.\n---\nStill spoken inside the tag.</spoken>",
+		"how": "tags",
+		"spoken": [
+			"Before the rule.",
+			"Still spoken inside the tag."
+		],
+		"shown": ""
+	},
+	{
+		"name": "markdown-bold-heading",
+		"text": "**Done.** The deploy is live and the page reloads by itself.",
+		"how": "plain",
+		"spoken": [
+			"Done. The deploy is live and the page reloads by itself."
+		],
+		"shown": ""
+	},
+	{
+		"name": "markdown-links",
+		"text": "See [the design page](https://artifacts.example.com/guide/) and [the report](</mnt/x/Q3 Report.pdf>).",
+		"how": "plain",
+		"spoken": [
+			"See the design page and the report."
+		],
+		"shown": ""
+	},
+	{
+		"name": "markdown-emoji",
+		"text": "All tests pass 🎉 and the build is green ✅.",
+		"how": "plain",
+		"spoken": [
+			"All tests pass and the build is green."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-range-ms",
+		"text": "Each frame takes 5-25ms, about 2x faster than before.",
+		"how": "plain",
+		"spoken": [
+			"Each frame takes five to twenty-five milliseconds, about two times faster than before."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-units",
+		"text": "It runs at 48 V and 100 A, so about 4.8 kW at full load, with 20 °C ambient.",
+		"how": "plain",
+		"spoken": [
+			"It runs at forty-eight volts and one hundred amps, so about four point eight kilowatts at full load, with twenty degrees Celsius ambient."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-money",
+		"text": "The two carts come to $153.99, and the alternative cable is $80.65; the whole budget is $2.5M.",
+		"how": "plain",
+		"spoken": [
+			"The two carts come to one hundred fifty-three dollars and ninety-nine cents, and the alternative cable is eighty dollars and sixty-five cents; the whole budget is two point five million dollars."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-percent-range",
+		"text": "Usage went from 10–20% to 97%, with 1,050,000 requests.",
+		"how": "plain",
+		"spoken": [
+			"Usage went from ten to twenty percent to ninety-seven percent, with one million fifty thousand requests."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-dates",
+		"text": "Kamau is on site to 12/11, then writes the report 12/14–12/18; the final spec is due 2/9.",
+		"how": "plain",
+		"spoken": [
+			"Kamau is on site to December eleventh, then writes the report December fourteenth to eighteenth; the final spec is due February ninth."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-iso-date-time",
+		"text": "It was deployed on 2026-12-11 at 6:00 pm and checked again at 7:45.",
+		"how": "plain",
+		"spoken": [
+			"It was deployed on December eleventh, twenty twenty-six at six p m and checked again at seven forty-five."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-times-range",
+		"text": "Group 1 checks in from 6:00 to 7:45.",
+		"how": "plain",
+		"spoken": [
+			"Group one checks in from six o'clock to seven forty-five."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-part-numbers",
+		"text": "Check U7 on the board, then serial SN 10000126 on the BMS2000.",
+		"how": "plain",
+		"spoken": [
+			"Check U seven on the board, then serial S N one zero zero zero zero one two six on the B M S two thousand."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-ticket",
+		"text": "Ticket B2KP-1200 is open, and so is PR #412.",
+		"how": "plain",
+		"spoken": [
+			"Ticket B two K P one thousand two hundred is open, and so is P R number four hundred twelve."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-hash",
+		"text": "It is merged and live as 06f36be.",
+		"how": "plain",
+		"spoken": [
+			"It is merged and live as zero six F three."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-version",
+		"text": "mosh 1.4.0 strips links, so we built v1.5.2 from master.",
+		"how": "plain",
+		"spoken": [
+			"mosh one point four point zero strips links, so we built version one point five point two from master."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-acronyms",
+		"text": "The DBC file and the A2Ls are loaded; the PCs see 3 PRs.",
+		"how": "plain",
+		"spoken": [
+			"The D B C file and the A two L's are loaded; the P C's see three P R's."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-leading-zero",
+		"text": "PC 0120 is locked again.",
+		"how": "plain",
+		"spoken": [
+			"P C zero one two zero is locked again."
+		],
+		"shown": ""
+	},
+	{
+		"name": "abbrev",
+		"text": "Use a short timeout, e.g. 5 s, vs. the old one; approx. 3 pw of work w/ testing, etc.",
+		"how": "plain",
+		"spoken": [
+			"Use a short timeout, for example, five seconds, versus the old one; about three person-weeks of work with testing, et cetera."
+		],
+		"shown": ""
+	},
+	{
+		"name": "symbols",
+		"text": "Ping was ~12 ms (on vm100) → fine; CPU ≥ 90% & memory < 2 GB.",
+		"how": "plain",
+		"spoken": [
+			"Ping was about twelve milliseconds, on V M one hundred, so fine; C P U at least ninety percent and memory less than two gigabytes."
+		],
+		"shown": ""
+	},
+	{
+		"name": "quotes-parens",
+		"text": "I heard \"to claw\" as 'close the desktop', so I closed it (nothing else changed).",
+		"how": "plain",
+		"spoken": [
+			"I heard to claw as close the desktop, so I closed it, nothing else changed."
+		],
+		"shown": ""
+	},
+	{
+		"name": "files-spoken",
+		"text": "The notes are in CANAPE-API-NOTES.md and the code in app/lib/voice.mjs.",
+		"how": "plain",
+		"spoken": [
+			"The notes are in canape A P I notes and the code in voice."
+		],
+		"shown": ""
+	},
+	{
+		"name": "file-line-code",
+		"text": "The bug is at `app/public/js/speech-split.js:42`, in `sentenceEnd()`.",
+		"how": "plain",
+		"spoken": [
+			"The bug is at speech split, in sentence End."
+		],
+		"shown": ""
+	},
+	{
+		"name": "email",
+		"text": "The bounce came from `raj.example@example.com`, because a dot was missing.",
+		"how": "plain",
+		"spoken": [
+			"The bounce came from raj dot example at example dot com, because a dot was missing."
+		],
+		"shown": ""
+	},
+	{
+		"name": "lexicon-builtins",
+		"text": "Use Cat6A cable, and the JSON goes to the TODO list on iOS.",
+		"how": "plain",
+		"spoken": [
+			"Use Cat six A cable, and the jason goes to the to do list on i O S."
+		],
+		"shown": ""
+	},
+	{
+		"name": "first-comma-split",
+		"text": "Jupiter is the largest planet in our solar system, so big that a thousand Earths fit inside. It spins fast, too.",
+		"how": "plain",
+		"spoken": [
+			"Jupiter is the largest planet in our solar system, so big that a thousand Earths fit inside.",
+			"It spins fast, too."
+		],
+		"shown": ""
+	},
+	{
+		"name": "abbr-no-split",
+		"text": "Pick a small one, e.g. the 4 GB card. It will do.",
+		"how": "plain",
+		"spoken": [
+			"Pick a small one, for example, the four gigabytes card.",
+			"It will do."
+		],
+		"shown": ""
+	},
+	{
+		"name": "short-fragments-join",
+		"text": "Sure. Yes. The backup finished at three this morning.",
+		"how": "plain",
+		"spoken": [
+			"Sure. Yes. The backup finished at three this morning."
+		],
+		"shown": ""
+	},
+	{
+		"name": "multi-paragraph",
+		"text": "The first job is done.\n\nThe second one is still running and should finish in about 10 minutes.\n\nI will tell you when it does.",
+		"how": "plain",
+		"spoken": [
+			"The first job is done.",
+			"The second one is still running and should finish in about ten minutes.",
+			"I will tell you when it does."
+		],
+		"shown": ""
+	},
+	{
+		"name": "long-prose",
+		"text": "One. Two is next here. Three comes after. Four is also here. Five continues. Six goes on. Seven is spoken. Eight is spoken too. Nine is fine. Ten ends it.",
+		"how": "plain",
+		"spoken": [
+			"One. Two is next here.",
+			"Three comes after.",
+			"Four is also here.",
+			"Five continues. Six goes on.",
+			"Seven is spoken.",
+			"Eight is spoken too.",
+			"Nine is fine. Ten ends it."
+		],
+		"shown": ""
+	},
+	{
+		"name": "numbers-decades-scores",
+		"text": "In the 1990s and the '80s, 7/10 tests passed; it was rated 4/5, with a 16:9 screen.",
+		"how": "plain",
+		"spoken": [
+			"In the nineteen nineties and the eighties, seven out of ten tests passed; it was rated four out of five, with a sixteen to nine screen."
+		],
+		"shown": ""
+	},
+	{
+		"name": "ids-hyphen-words",
+		"text": "An 8-bit, 3-way valve with a 4-pin plug; see README.md.",
+		"how": "plain",
+		"spoken": [
+			"An eight bit, three way valve with a four pin plug; see readme."
+		],
+		"shown": ""
+	},
+	{
+		"name": "fallback-heading-question",
+		"text": "Hi, short version first.\n## Findings\nThe cache is cold. Shall I warm it?",
+		"how": "fallback",
+		"spoken": [
+			"Hi, short version first.",
+			"The rest is in the chat.",
+			"Shall I warm it?"
+		],
+		"shown": "## Findings\nThe cache is cold. Shall I warm it?"
+	},
+	{
+		"name": "inline-code-line",
+		"text": "Run this now please:\n`npm run build`\nThen restart it and check.",
+		"how": "plain",
+		"spoken": [
+			"Run this now please:",
+			"N P M run build. Then restart it and check."
+		],
+		"shown": ""
+	},
+	{
+		"name": "prose-less-than",
+		"text": "If the load stays < 5 for an hour, we can stop the extra worker safely. Then nothing else changes.",
+		"how": "plain",
+		"spoken": [
+			"If the load stays less than five for an hour, we can stop the extra worker safely.",
+			"Then nothing else changes."
+		],
+		"shown": ""
+	},
+	{
+		"name": "blank-reply",
+		"text": "   \n\n",
+		"how": "plain",
+		"spoken": [],
+		"shown": ""
+	}
+]

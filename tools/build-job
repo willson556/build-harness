@@ -1,0 +1,22 @@
+#!/bin/sh
+# build-job: the scheduled-jobs CLI (app/tools/build-job.mjs, sync / run / stop / exec), installed to ~/.local/bin by deploy.sh.
+# It always runs the INSTALLED app, never the NAS tree.
+# A shell, cjob or an agent has none of build.service's settings: without them the CLI would fall back to the app's own data
+# folder and `sync` would write units pointing there (found 2026-12-01 before the first job moved). So every job setting the
+# caller has not set is taken from the installed unit's Environment= lines (%h = $HOME), the same values the server runs with.
+# Only the plain one-key form `Environment=K=V` is read (what build.service uses for these keys); quoted or multi-key lines are skipped/wrong.
+UNIT="${BUILD_UNIT_FILE:-$HOME/.config/systemd/user/build.service}"
+APP="${BUILD_APP_DIR:-$HOME/.local/opt/build/app}"
+# A caller that sets its own DATA_DIR is configuring another instance (a test, a sandbox): it gets nothing from the live unit, not even
+# JOBS_DIR (a /tmp DATA_DIR with the real jobs folder could run a real job, 2026-12-01).
+if [ -r "$UNIT" ] && [ -z "${DATA_DIR-}" ]; then
+	for k in DATA_DIR JOBS_DIR NAS_PROBE CJOB_STATE ACCOUNTS PROJECTS_DIR JOBS_RUNNER_DEFAULT; do
+		eval "cur=\${$k-}"
+		[ -n "$cur" ] && continue
+		v=$(sed -n "s/^Environment=$k=//p" "$UNIT" | tail -n 1)
+		[ -n "$v" ] || continue
+		v=$(printf '%s' "$v" | sed "s|%h|$HOME|g")
+		export "$k=$v"
+	done
+fi
+exec "${BUILD_NODE:-/usr/bin/node}" "$APP/tools/build-job.mjs" "$@"

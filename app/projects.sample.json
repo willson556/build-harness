@@ -1,0 +1,7 @@
+{
+  "_about": "Per-project facts for build's task board. Copy to DATA_DIR/projects.json (re-read whenever it changes). Keys are folder names under PROJECTS_DIR, a relative path for a subfolder (work/timesheets), or Home / Scratch. Fields: about (one line), aliases (other names you use), account (an ACCOUNTS name), auto (false = a task there never starts by itself; questions still may), merge (false = a dispatched task leaves its branch unmerged for review), hide (true = the board never picks it).",
+  "Home": { "about": "The home folder: machine administration, one-off questions and anything that belongs to no project.", "aliases": ["the server", "home"], "auto": false },
+  "Scratch": { "about": "Throwaway folder for trying things.", "aliases": ["scratch"], "auto": true },
+  "my-website": { "about": "A personal website (static site generator, deployed by CI).", "aliases": ["website", "blog"], "auto": true, "merge": false },
+  "work/timesheets": { "about": "Scripts that file weekly timesheets.", "aliases": ["timesheets"], "account": "work", "auto": false }
+}

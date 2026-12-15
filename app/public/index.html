@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian" class="shine">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Build">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1917">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/vendor/katex.css">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/app.css">
+<meta name="build-version" content="__BUILD_VERSION__">
+<title>Build</title>
+</head>
+<body>
+<div id="app">
+	<aside id="drawer" aria-label="Chats">
+		<div class="sqwrap"><span class="sqbox"><input id="sq" class="sq" type="text" placeholder="Search chats, files and meetings" aria-label="Search chats, files and meetings" autocomplete="off" spellcheck="false" enterkeyhint="go"><kbd id="sqk"></kbd><button id="sqx" class="sqx" type="button" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
+		<div class="chiprow"><div id="chips-acct" class="chips" hidden></div><button id="projbtn" class="sqicon projbtn" type="button" hidden aria-controls="chips" aria-expanded="false" title="Filter by folder"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span class="projname"></span></button></div>
+		<div id="chips" class="chips" hidden></div>
+		<div id="sesswrap" class="sesswrap"><div id="brody" class="brody" aria-hidden="true"><span id="brodyhint" class="brodyhint">Pull to search</span><img src="/brody.gif" alt="" width="192" height="208" decoding="async" loading="lazy"></div><div id="sessions" class="sessions"></div></div>
+		<div id="rsbar-side" class="rsbar side" role="status" hidden></div>
+		<a id="hostbar" class="hostbar" hidden target="_blank" rel="noopener" title="Open the host monitor"></a>
+		<button id="failover" class="failover" type="button" hidden></button>
+		<button id="usage" class="usage" type="button" hidden aria-label="Plan usage this week"></button>
+		<div class="drawer-foot">
+			<button id="new" class="primary newbtn" type="button" title="New chat" aria-label="New chat">New</button>
+			<div id="viewmenu" class="viewmenu"><div class="vm-pop">
+				<button id="open-chats" class="boardbtn on" type="button" title="Chats" aria-label="Chats"><svg class="vic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="vlbl">Chats</span></button>
+				<button id="open-board" class="boardbtn" type="button" title="Board" aria-label="Board" hidden><svg class="vic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="5" height="16" rx="1.2"/><rect x="10" y="4" width="5" height="10" rx="1.2"/><rect x="16.5" y="4" width="4" height="13" rx="1.2"/></svg><span class="vlbl">Board</span><span id="board-n" class="bn" hidden></span></button>
+				<button id="open-jobs" class="boardbtn" type="button" title="Scheduled jobs" aria-label="Jobs"><svg class="vic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="vlbl">Jobs</span><span id="jobs-n" class="bn" hidden></span></button>
+				<button id="open-mem" class="boardbtn" type="button" title="Projects: each project’s memory" aria-label="Projects"><svg class="vic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 12.5h8M8 15.5h5"/></svg><span class="vlbl">Projects</span></button>
+				<button id="open-mtg" class="boardbtn" type="button" title="Meetings: minutes and transcripts" aria-label="Meetings"><svg class="vic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span class="vlbl">Meetings</span></button>
+			</div></div>
+			<span class="foot-br" aria-hidden="true"></span>
+			<button id="open-term" class="boardbtn termbtn" type="button" title="Terminal (⌃`)" aria-label="Terminal"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l5 5-5 5M12 18h7"/></svg></button>
+			<button id="open-desk" class="boardbtn termbtn" type="button" title="Desktops" aria-label="Desktops"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.6"/><path d="M8.5 20h7M12 16v4"/></svg></button>
+			<button id="open-viz" class="boardbtn termbtn" type="button" title="Agents" aria-label="Agents"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="6" r="1.8"/><circle cx="12" cy="17" r="2.6"/><path d="M7.8 8.3l2.8 6.6M16.6 7.4l-3.3 7.4M8.2 7l7.9-.8"/></svg></button>
+			<button id="open-settings" class="icon gear" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+		</div>
+		<div id="drawer-resize" class="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · click to hide the sidebar" tabindex="0"></div>
+	</aside>
+	<div id="scrim"></div>
+
+	<main id="chat">
+		<div id="chatbg" class="chatbg" aria-hidden="true" hidden><div class="shade"></div></div>
+		<header id="top">
+			<button id="menu" class="icon" type="button" aria-label="Chats"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+			<button id="titlebox" class="titlebox" type="button">
+				<span id="tident" class="ident" aria-hidden="true" hidden></span>
+				<span class="tcol"><span class="tline"><span id="title">Build</span><span id="twake" class="twake" role="img" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M4.5 5.5l2-2M19.5 5.5l-2-2"/></svg></span></span><span id="sub" class="sub"></span></span>
+			</button>
+			<div class="hacts">
+				<button id="meetpill" class="meetpill" type="button" hidden aria-pressed="true" title="Hide the transcript (it keeps listening)"><span class="mico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.1a4.6 4.6 0 0 1 4.8 4.9"/></svg><span class="mdot" aria-hidden="true"></span></span><span class="ml">Meeting</span></button>
+				<button id="meetstart" class="icon" type="button" hidden aria-label="Start a meeting" title="Start a meeting"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.1a4.6 4.6 0 0 1 4.8 4.9"/></svg></button>
+				<button id="deskpill" class="meetpill deskpill" type="button" hidden title="This chat's desktop"><span class="mico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.6"/><path d="M8.5 20h7M12 16v4"/></svg><span class="mdot" aria-hidden="true"></span></span><span class="ml dl">Desktop</span></button>
+				<button id="bell" class="icon bell" type="button" hidden aria-label="Notifications for this chat" title="Notifications for this chat"></button>
+				<button id="popwin" class="icon" type="button" aria-label="Pop out this chat" title="Pop out this chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
+				<button id="files" class="icon" type="button" aria-label="Files" title="Files (⌃E)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></button>
+			</div>
+		</header>
+		<section id="deskdock" class="deskdock" aria-label="This chat's desktop" hidden><div id="pipbar" class="pipbar" title="Drag to move; it snaps to the nearest corner"><span id="pipsize" class="pipsize" role="separator" aria-label="Drag to resize the floating desktop" title="Drag to resize"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 19L19 5M11 19l8-8M17 19l2-2"/></svg></span><span class="pipdots" aria-hidden="true"></span><button id="pipshare" class="pipb share" type="button" aria-pressed="false" aria-label="Share my actions with the chat" title="Share my actions with the chat" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle class="sd" cx="12" cy="12" r="3.2"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg></button><button id="pipctl" class="pipb" type="button" aria-pressed="false" aria-label="Take control" title="View only: your taps do nothing. Tap to take control."><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5l12 8.2-5.4 1.1L9.5 18z"/></svg></button><button id="pipdock" class="pipb" type="button" aria-label="Dock it beside the chat again" title="Dock it beside the chat again"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10.5h18"/></svg></button><button id="pipexp" class="pipb" type="button" aria-label="Open the full desktop view" title="Open the full desktop view"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg></button><button id="pippop" class="pipb" type="button" aria-label="Pop out into a window of its own" title="Pop this desktop out into a window of its own" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button><button id="pipclose" class="pipb" type="button" aria-label="Disconnect" title="Disconnect: hide the desktop here (it keeps running)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l3-3M20.5 3.5l-3 3"/><path d="M6.6 11.4l6 6-1.7 1.7a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2z"/><path d="M17.4 12.6l-6-6 1.7-1.7a3 3 0 0 1 4.2 0l1.8 1.8a3 3 0 0 1 0 4.2z"/></svg></button></div><div id="dockgrip" class="dockgrip" role="separator" aria-label="Drag to resize the desktop" title="Drag to resize"></div></section>
+		<div id="rsbar" class="rsbar" role="status" hidden></div>
+		<div id="brbar" class="brbar" role="region" aria-label="Branches of this chat" hidden></div>
+		<div id="bgbar" class="tasks" role="region" aria-label="Running tasks and subagents" hidden></div>
+		<div id="findbar" class="findbar" role="search" hidden><input id="fq" class="fq" type="text" placeholder="Find in this chat" aria-label="Find in this chat" autocomplete="off" spellcheck="false" enterkeyhint="search"><span id="fn" class="fn" aria-live="polite"></span><button id="fprev" class="icon" type="button" title="Previous match (⇧Enter)" aria-label="Previous match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button id="fnext" class="icon" type="button" title="Next match (Enter)" aria-label="Next match"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button id="fclose" class="icon" type="button" title="Close (Esc)" aria-label="Close find"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+		<div id="log" class="log" role="log" aria-live="off"></div>
+		<button id="jump" class="jump" type="button" hidden aria-label="Jump to latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+		<div id="meeting" class="meeting" hidden></div>
+		<div id="convo" class="convo" hidden></div>
+		<footer id="composer">
+			<div id="suggests" class="suggests" role="region" aria-label="Suggested messages" hidden></div>
+			<div id="qbar" class="qbarwrap" role="region" aria-label="Question waiting for your answer" hidden></div>
+			<div id="queue" class="queue"></div>
+			<div id="stash" class="queue" role="region" aria-label="Stashed messages"></div>
+			<div id="btw" class="btw" role="region" aria-label="Side question (not part of the chat)" hidden></div>
+			<div id="slash" class="slash" role="listbox" aria-label="Commands" hidden></div>
+			<div id="thumbs" class="thumbs"></div>
+			<div class="box">
+				<button id="convo-btn" class="icon convo-btn" type="button" aria-label="Conversation mode" aria-pressed="false" title="Conversation mode: talk and listen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10v4"/></svg></button>
+				<button id="attach" class="icon" type="button" aria-label="Attach files"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+				<textarea id="input" rows="1" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter"></textarea>
+				<button id="mchip" class="mchip" type="button" aria-label="Model and chat settings"></button>
+				<button id="send" class="send" type="button" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+			</div>
+			<button id="meta" class="meta" type="button"></button>
+			<input id="file" type="file" multiple hidden>
+		</footer>
+	</main>
+	<section id="board" class="board" aria-label="Board" hidden>
+		<header class="bd-top">
+			<button id="bd-menu" class="icon" type="button" aria-label="Chats"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+			<b class="bd-title">Board</b>
+			<div id="bd-acct" class="bd-seg" role="radiogroup" aria-label="Account"></div>
+			<button id="bd-close" class="icon" type="button" aria-label="Back to the chat" title="Back to the chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+		</header>
+		<form id="bd-capture" class="bd-capture"><input id="bd-input" type="text" placeholder="Quick thought…" aria-label="Quick thought" autocomplete="off" enterkeyhint="send"><button class="send" type="submit" aria-label="Add to board" title="Add to board (Enter)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+		<div id="bd-tabs" class="bd-tabs" role="tablist"></div>
+		<div id="bd-cols" class="bd-cols"></div>
+	</section>
+	<section id="termview" class="board termview" aria-label="Terminal" hidden></section>
+	<section id="vizview" class="board termview vizview" aria-label="Agents" hidden></section>
+	<section id="deskview" class="board termview deskview" aria-label="Desktop" hidden></section>
+	<section id="mtgview" class="board memview mtgview" aria-label="Meetings" hidden></section>
+	<section id="memview" class="board memview" aria-label="Projects" hidden></section>
+	<section id="jobs" class="board jobs" aria-label="Scheduled jobs" hidden>
+		<header class="bd-top">
+			<button id="jb-menu" class="icon" type="button" aria-label="Chats"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+			<b class="bd-title">Jobs <span id="jb-cost" class="jb-cost"></span></b>
+			<div id="jb-filter" class="bd-seg" role="radiogroup" aria-label="Show"></div>
+			<button id="jb-new" class="bd-btn pri" type="button" aria-label="New job">+ New</button>
+			<button id="jb-close" class="icon" type="button" aria-label="Back to the chat" title="Back to the chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+		</header>
+		<div id="jb-list" class="jb-list"></div>
+	</section>
+</div>
+<div id="sheet-scrim" hidden></div>
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="Options" tabindex="-1" hidden></section>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="lock" class="lock" hidden>
+	<div class="lockbox">
+		<img src="/icon-192.png" alt="" width="72" height="72">
+		<h1>Build</h1>
+		<p id="lock-msg">Locked</p>
+		<button id="unlock" class="primary" type="button">Unlock with Face ID</button>
+	</div>
+</div>
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/purify.js"></script>
+<script src="/vendor/highlight.js"></script>
+<script src="/vendor/katex.js"></script>
+<script src="/vendor/webauthn.js"></script>
+<link rel="modulepreload" href="/js/core.js">
+<link rel="modulepreload" href="/js/gesture.js">
+<link rel="modulepreload" href="/js/wake-marks.js">
+<link rel="modulepreload" href="/js/confirm.js">
+<link rel="modulepreload" href="/js/apicost.js">
+<link rel="modulepreload" href="/js/jobs.js">
+<link rel="modulepreload" href="/js/memory.js">
+<link rel="modulepreload" href="/js/memory-recap.js">
+<link rel="modulepreload" href="/js/meetings.js">
+<link rel="modulepreload" href="/js/meeting-view.js">
+<link rel="modulepreload" href="/js/meeting-audio.js">
+<link rel="modulepreload" href="/js/meeting-speakers.js">
+<link rel="modulepreload" href="/js/board.js">
+<link rel="modulepreload" href="/js/term-host.js">
+<link rel="modulepreload" href="/js/viz-host.js">
+<link rel="modulepreload" href="/js/settings.js">
+<link rel="modulepreload" href="/js/settings-groups.js">
+<link rel="modulepreload" href="/js/wallpower.js">
+<link rel="modulepreload" href="/js/folder-pick.js">
+<link rel="modulepreload" href="/js/settings-prompts.js">
+<link rel="modulepreload" href="/js/cards.js">
+<link rel="modulepreload" href="/js/viewer.js">
+<link rel="modulepreload" href="/js/office-view.js">
+<link rel="modulepreload" href="/js/inl-fold.js">
+<link rel="modulepreload" href="/js/file-guess.js">
+<link rel="modulepreload" href="/js/md-zoom.js">
+<link rel="modulepreload" href="/js/outline.js">
+<link rel="modulepreload" href="/js/md-tables.js">
+<link rel="modulepreload" href="/js/table-tools.js">
+<link rel="modulepreload" href="/js/viewer-split.js">
+<link rel="modulepreload" href="/js/theme.js">
+<link rel="modulepreload" href="/js/markdown.js">
+<link rel="modulepreload" href="/js/sheets.js">
+<link rel="modulepreload" href="/js/chat-sheets.js">
+<link rel="modulepreload" href="/js/icons.js">
+<link rel="modulepreload" href="/js/activity.js">
+<link rel="modulepreload" href="/js/convo.js">
+<link rel="modulepreload" href="/js/signin.js">
+<link rel="modulepreload" href="/js/composer.js">
+<link rel="modulepreload" href="/js/stash.js">
+<link rel="modulepreload" href="/js/sidebar.js">
+<link rel="modulepreload" href="/js/row-parts.js">
+<link rel="modulepreload" href="/js/model-label.js">
+<link rel="modulepreload" href="/js/inline-md.js">
+<link rel="modulepreload" href="/js/marks.js">
+<link rel="modulepreload" href="/js/row-drag.js">
+<link rel="modulepreload" href="/js/row-menu-key.js">
+<link rel="modulepreload" href="/js/move-chat.js">
+<link rel="modulepreload" href="/js/pinned-projects.js">
+<link rel="modulepreload" href="/js/sidebar-drag.js">
+<link rel="modulepreload" href="/js/calm-order.js">
+<link rel="modulepreload" href="/js/row-wheel.js">
+<link rel="modulepreload" href="/js/sidebar-jump.js">
+<link rel="modulepreload" href="/js/fold-motion.js">
+<link rel="modulepreload" href="/js/transcript.js">
+<link rel="modulepreload" href="/js/injected.js">
+<link rel="modulepreload" href="/js/sysmsg.js">
+<link rel="modulepreload" href="/js/spoken-view.js">
+<link rel="modulepreload" href="/js/keys.js">
+<link rel="modulepreload" href="/js/speech-split.js">
+<link rel="modulepreload" href="/js/scroll-memory.js">
+<link rel="modulepreload" href="/js/history.js">
+<link rel="modulepreload" href="/js/session.js">
+<link rel="modulepreload" href="/js/find.js">
+<link rel="modulepreload" href="/js/focus.js">
+<link rel="modulepreload" href="/js/shell.js">
+<link rel="modulepreload" href="/js/desk-host.js">
+<link rel="modulepreload" href="/js/desk-pip.js">
+<link rel="modulepreload" href="/js/notices.js">
+<link rel="modulepreload" href="/js/swipe-away.js">
+<link rel="modulepreload" href="/js/view-history.js">
+<link rel="modulepreload" href="/js/keyhints.js">
+<link rel="modulepreload" href="/js/hints.js">
+<link rel="modulepreload" href="/js/shortcuts.js">
+<link rel="modulepreload" href="/js/tabkeys.js">
+<script type="module" src="/app.js"></script>
+</body>
+</html>

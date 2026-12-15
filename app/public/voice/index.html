@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Claude Voice">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#262624">
+<link rel="manifest" href="/voice/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/voice/voice.css?v=2">
+<title>Claude Voice</title>
+</head>
+<body>
+<header>
+	<a class="hbtn" href="/" aria-label="Back to Build">‹ Build</a>
+	<span class="title">Voice</span>
+	<span class="hright">
+		<button id="new" class="hbtn" type="button">New</button>
+		<button id="setup" class="hbtn" type="button" aria-label="Settings">⚙</button>
+	</span>
+</header>
+<p id="retire" class="retire">Voice-only mode is being retired. Conversation mode works in every chat now: open a chat in <a href="/">Build</a> and tap the sound-bars button by the message box (⌃J). This page's chats already are ordinary chats with it on.</p>
+<main id="log" aria-live="polite">
+	<p id="hint" class="hint">Tap the button and just talk.<br>Claude answers when you pause, then listens again.<br>Long jobs run in the background while you keep talking.<br>Say "stop" to stop it.</p>
+</main>
+<footer>
+	<div id="status" class="status">&nbsp;</div>
+	<span id="mics" class="mics" hidden></span>
+	<button id="talk" class="talk" type="button" aria-label="Start talking">
+		<svg class="mic" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V22a1 1 0 1 1-2 0v-2.56a8 8 0 0 1-7-7.94 1 1 0 1 1 2 0 6 6 0 0 0 12 0Z"/></svg>
+		<svg class="micoff" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M15.5 11.3V5.5a3.5 3.5 0 0 0-6.86-.98ZM18.95 14.75A7.9 7.9 0 0 0 20 11.5a1 1 0 1 0-2 0 5.9 5.9 0 0 1-.55 2.5ZM3.3 2.3a1 1 0 0 0-1.4 1.4L8.5 10.3v1.2a3.5 3.5 0 0 0 5.17 3.08l1.5 1.5A6 6 0 0 1 6 11.5a1 1 0 1 0-2 0 8 8 0 0 0 7 7.94V22a1 1 0 1 0 2 0v-2.56a7.9 7.9 0 0 0 3.6-1.42l3.7 3.7a1 1 0 0 0 1.4-1.42Z"/></svg>
+		<svg class="stop" viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
+	</button>
+	<span id="wave" class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+	<button id="stop" class="stopbtn" type="button" hidden>Stop Claude</button>
+	<a id="open" class="open" href="/" hidden>Open this conversation as text</a>
+</footer>
+
+<div id="sheet" class="sheet" hidden>
+	<div class="sheet-in">
+		<div class="sheet-head"><b>Voice settings</b><button id="close" class="hbtn" type="button">Done</button></div>
+		<label class="row">Voice
+			<select id="voice"></select>
+		</label>
+		<div id="cbx-host"></div>
+		<label class="row">Speaking speed
+			<select id="speed"><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="1.75">1.75x</option><option value="2">2x</option></select>
+		</label>
+		<p class="muted">Voice and speed are one setting for the whole app (every chat, Read aloud, the Siri Shortcut); build's Settings has them too. Pause length, speaker or headphones and the sound cues below are for this browser.</p>
+		<label class="row">Reply after a pause of
+			<select id="pause"><option value="1000">1 s (quick)</option><option value="1500">1.5 s</option><option value="2000">2 s</option><option value="2500">2.5 s</option><option value="3000">3 s (patient)</option></select>
+		</label>
+		<label class="row">Microphone sensitivity
+			<select id="sens"><option value="vhigh">Very sensitive</option><option value="high">Sensitive</option><option value="normal">Normal</option><option value="low">Less sensitive</option><option value="vlow">Least sensitive</option></select>
+		</label>
+		<label class="row">Speaker or headphones
+			<select id="echo"><option value="auto">Automatic (speaker-safe)</option><option value="headphones">Headphones (talk over Claude at once)</option><option value="speaker">Speaker, no talking over</option></select>
+		</label>
+		<label class="row">Sound cues
+			<input id="think" type="checkbox">
+		</label>
+		<label class="row">Cue volume
+			<input id="cuevol" type="range" min="0" max="100" step="5">
+		</label>
+		<label class="row">Percussion
+			<input id="cueperc" type="range" min="0" max="100" step="5">
+		</label>
+		<p class="muted">Soft sounds on this device only, matching what the chat's mark in the sidebar shows. A start sound when you are heard; then, if Claude takes a while, a soft loop that says what it is doing: airy chords while it thinks, quick glass glides while it reads, a glass heartbeat while it runs a tool, a far swell for background work, an open two-note question when it waits on you, and a chord when the answer comes (a soft fall for an error). Busier work sounds a little busier. Percussion adds a soft drum layer (0 turns it off). Short notes when the microphone opens and when you cut in. Every sound stops the moment you talk or Claude speaks.</p>
+		<p class="muted">Talking over Claude only quiets it; the work goes on and Claude hears what you said. Saying just "stop" stops it. When the phone's speaker is playing, the microphone hears Claude too. <b>Automatic</b> tells your voice from the echo (it takes about two thirds of a second of you talking to cut Claude off). <b>Headphones</b> interrupts at once but will cut Claude off on a speaker. <b>Speaker, no talking over</b> ignores the microphone while Claude talks (use the Stop button).</p>
+		<h3>Spoken commands</h3>
+		<p class="muted">Said on their own, these control build instead of going to Claude: <b>switch to</b> a chat name, <b>next chat</b>, <b>previous chat</b>, <b>back</b>, <b>new chat</b> (or <b>new chat in</b> a project), <b>what's running</b>, <b>list chats</b>, <b>pin this</b>, <b>unpin this</b>, <b>archive this</b> (then say yes), <b>help</b>. To send Claude one of those phrases as a message, start with <b>tell Claude</b>.</p>
+		<p id="engines" class="warn" hidden>The speech service (voice-svc) is not running on this machine.</p>
+		<h3>"Hey Siri, ask Claude"</h3>
+		<p class="muted">A Shortcut that dictates a question, sends it here, reads the answer aloud and listens again. It works on home Wi-Fi or the VPN. Make it once in the Shortcuts app:</p>
+		<ol>
+			<li>New shortcut. Add <b>Repeat</b>, 50 times. Everything below goes inside it.</li>
+			<li><b>Dictate Text</b>. Stop Listening: <b>After Pause</b>.</li>
+			<li><b>Get Contents of URL</b>. URL: the first address below. Method <b>POST</b>. Header <b>Authorization</b> with the value below. Request body <b>JSON</b>: a text field <b>text</b> set to <i>Dictated Text</i>, and a Boolean field <b>stream</b> set to true.</li>
+			<li><b>Get Dictionary Value</b> for <b>reply</b> in <i>Contents of URL</i>, then <b>Speak Text</b> with it. Turn on <b>Wait Until Finished</b>.</li>
+			<li><b>Get Dictionary Value</b> for <b>next</b> in <i>Contents of URL</i>, then <b>Set Variable</b> <code>next</code> to it.</li>
+			<li>Add a second <b>Repeat</b>, 40 times, and inside it an <b>If</b>: variable <code>next</code> <b>is</b> <code>more</code>. Inside the If:
+				<ol>
+					<li><b>Get Contents of URL</b>: the second address below, <b>POST</b>, the same Authorization header, no body fields.</li>
+					<li><b>Get Dictionary Value</b> for <b>reply</b>, then <b>Speak Text</b> (Wait Until Finished).</li>
+					<li><b>Get Dictionary Value</b> for <b>next</b>, then <b>Set Variable</b> <code>next</code>.</li>
+				</ol>
+			</li>
+			<li>After the second Repeat ends: <b>If</b> variable <code>next</code> <b>is</b> <code>end</code>, then <b>Stop This Shortcut</b>.</li>
+			<li>Name it <b>Ask Claude</b>.</li>
+		</ol>
+		<p class="muted">If the If only offers "has any value": tap the variable in the If and set its Type to Text. Or use the keys <b>has_more</b> and <b>ended</b> in place of <b>next</b>: they are only present when true, so "has any value" is the test.</p>
+		<p class="muted">Simpler version: leave out the <b>stream</b> field and step 6. It then speaks each answer only once it is complete.</p>
+		<div class="copy"><span>URL</span><code id="ask-url"></code><button data-copy="ask-url" type="button">Copy</button></div>
+		<div class="copy"><span>URL for the next piece of an answer</span><code id="more-url"></code><button data-copy="more-url" type="button">Copy</button></div>
+		<div class="copy"><span>Authorization</span><code id="ask-auth"></code><button data-copy="ask-auth" type="button">Copy</button></div>
+		<p class="muted">It keeps listening after each answer until you say a closing remark such as "goodbye" or "that's all". Follow-up questions within 15 minutes continue the same conversation. Long jobs answer "still working" and send a notification when done. The token lets a Shortcut ask Claude, which can run commands on this machine, so treat it like a password.</p>
+		<button id="new-token" class="plain" type="button">Replace the token</button>
+	</div>
+</div>
+<script src="/vendor/ort.wasm.min.js"></script>
+<script src="/vendor/vad.js"></script>
+<script src="/voice/cues.js?v=3"></script>
+<script src="/voice/headset.js?v=4"></script>
+<script src="/voice/voice.js?v=14"></script>
+</body>
+</html>

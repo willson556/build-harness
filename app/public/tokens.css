@@ -1,0 +1,84 @@
+/* build's design tokens (docs/design/guide.md): the one place for colours, type, radii, depth, motion, spacing and fonts.
+   Loaded before app.css by the app (index.html), the public share page (lib/share.mjs) and the other pages (desktop, meeting,
+   terminal, viz), which take the Obsidian palette with data-theme="obsidian" on <html>. Page-only layout stays in each stylesheet. */
+/* Classic palette (light) */
+:root {
+	--bg: #faf9f5; --surface: #ffffff; --sunken: #f0eee6; --fg: #1f1e1d; --muted: #65645e; --line: #e8e6dc;
+	--accent: #b5532f; --accent-base: #b5532f; --accent-soft: #f6e7df; --accent-base-soft: #f6e7df; --accent-fg: #ffffff; --accent-base-fg: #ffffff; --bubble: #f0eee6;
+	--ok: #4d7c3a; --warn: #b26a00; --warn-soft: #fbefd9; --bad: #b3382c; --bad-soft: #fbe6e3; --on-bad: #ffffff; --info: #2a5fb0; --attn: #ff7d5a; --acct: #6b4bd8;
+	--muted-2: #8a887f; --line-strong: #d6d3c6; --term-bg: #1a1917; --stage-bg: #0e0e0d;
+	--add: #e3f1dc; --del: #fbe2df; --code: #f0eee6;
+}
+
+/* ---------- design tokens (Ben 2026-12-02 design review, P3-1/3/4/8) ----------
+   Colours that never change with the theme (white, black, the on-accent text, media scrims, paper) and the shared scales: type
+   (--fs-*), radii (--r-*, --radius-ctl: the theme's control radius, set in the Obsidian palette), elevation (--shadow-1..3) and the
+   stacking layers (--z-*, same order as the numbers they replaced). Palette colours (--bad, --ok, --warn, --info, --line-strong,
+   --muted-2 ...) live in the two palette blocks. Local stacking inside one component (z-index -1 to 6) stays a plain number. */
+:root {
+	--white: #fff; --black: #000; --on-accent: #fff; --paper: #fff; --scrim: rgba(0,0,0,.4); --scrim-media: rgba(0,0,0,.6);
+	--shadow-1: 0 1px 4px rgba(0,0,0,.2); --shadow-2: 0 4px 16px rgba(0,0,0,.25); --shadow-3: 0 10px 32px rgba(0,0,0,.4); --shadow-up: 0 -6px 30px rgba(0,0,0,.25); --shadow-side: 8px 0 30px rgba(0,0,0,.35); /* edge-anchored panels: the bottom sheet, the outline drawer */
+	--fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px; --fs-16: 16px; --fs-18: 18px; --fs-22: 22px;
+	--r-4: 4px; --r-8: 8px; --r-12: 12px; --r-16: 16px; --r-pill: 999px; --radius-ctl: 12px;
+	--z-sticky: 10; --z-drawer-scrim: 20; --z-drawer: 30; --z-drawer-grip: 31; --z-sheet-scrim: 40; --z-float: 40; --z-viewer: 45;
+	--z-sheet: 50; --z-pop: 55; --z-hint: 58; --z-toast: 60; --z-notice: 61; --z-dialog: 70; --z-lock: 100;
+	--z-drag-slot: 80; --z-drag: 90; /* the sidebar's drag slot and ghost: above everything but the lock */
+	/* design guide 2026-12-08 (docs/design/guide.md): working orange, caps tracking, the selected ring, motion and spacing steps for new rules */
+	--working: #d9822b; --track-caps: .05em; --ring-on: inset 0 0 0 1px var(--accent);
+	--bar-w: 3px; --bar-gap: 8px; /* the current-item bar: its width, and the least room between it and the text (rule at .oti.on) */
+	--dur-1: 120ms; --dur-2: 180ms; --dur-3: 240ms; --dur-4: 400ms; --ease-out: cubic-bezier(.2,.75,.25,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-spring: cubic-bezier(.34,1.5,.64,1);
+	--sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+}
+:root { --focus-ring: 2px solid var(--accent); }
+/* a CSV's Source view, one tint per column in turn (js/csv-parse.js rainbowHtml; checked with the dataviz palette validator 2026-12-10:
+   adjacent pairs pass colour-blind and normal-vision separation on both themes, text contrast 3:1 or more) */
+:root { --csv-1: #1c5cab; --csv-2: #b84a1c; --csv-3: #0e7a55; --csv-4: #5b48c9; --csv-5: #7a6000; --csv-6: #a8336a; }
+html[data-theme="obsidian"] { --csv-1: #3987e5; --csv-2: #d95926; --csv-3: #199e70; --csv-4: #9085e9; --csv-5: #c98500; --csv-6: #d55181; }
+:root { --hl-kw: #a1338f; --hl-str: #3d7a35; --hl-num: #a15c00; --hl-fn: #2a5fb0; --hl-type: #0f7c85; --hl-com: #8a887f; --hl-add: #3d7a35; --hl-del: #b3382c; }
+
+/* fonts: Barlow (Obsidian), Inter (fallback), Geist Mono (code) */
+@font-face { font-family: "Inter"; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-600-italic.woff2) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-300-normal.woff2) format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(/fonts/barlow-latin-800-normal.woff2) format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url(/fonts/geist-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* Obsidian palette (dark, the default) */
+html[data-theme="obsidian"] {
+	color-scheme: dark;
+	--bg: #1a1917; --surface: #242220; --sunken: #141311; --fg: #ebe8e3; --muted: #9c968c; --line: #302d2a;
+	--accent: #8286ff; --accent-base: #8286ff; --accent-soft: #26274a; --accent-base-soft: #26274a; --accent-fg: #0c0c1e; --accent-base-fg: #0c0c1e; --bubble: #242220;
+	--ok: #4cb782; --warn: #f2c94c; --warn-soft: #37301c; --bad: #f06a6a; --bad-soft: #3a2124; --on-bad: #1a1917; --info: #8fb8f2; --attn: #ff7d5a; --acct: #6b4bd8;
+	--muted-2: #6e6960; --line-strong: #45413c; --radius-ctl: 8px; --working: #f2a640;
+	--add: #1a3226; --del: #3a2124; --code: #141311;
+	--mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+html[data-theme="obsidian"] { --hl-kw: #c4a7f5; --hl-str: #a9cf8e; --hl-num: #e6b673; --hl-fn: #8fb8f2; --hl-type: #7fd0cf; --hl-com: #7d776d; --hl-add: #a9cf8e; --hl-del: #f0958a; }
+html.shine[data-theme="obsidian"] { --hi: rgba(255,255,255,.045); --hi2: rgba(255,255,255,.09); --glow: color-mix(in srgb, var(--accent) 22%, transparent); --ease-out: cubic-bezier(.2,.75,.25,1); }
+:root { --tap: 44px; --btn-h: 40px; --btn-h-sm: 32px; }
+
+/* kind colours (design guide: the category set; audit #7): tool kinds, the /context parts, the visualizer */
+:root { --k-read: #2a5fb0; --k-edit: #a15c00; --k-write: #b5532f; --k-search: #0f7c85; --k-command: #3d7a35; --k-web: #a1338f; --k-agent: #b0457a; --k-ask: #b3382c; --k-plan: #8a887f; --k-other: #8a887f; }
+html[data-theme="obsidian"] { --k-read: #8fb8f2; --k-edit: #f2c94c; --k-write: #f0956a; --k-search: #7fd0cf; --k-command: #a9cf8e; --k-web: #c4a7f5; --k-agent: #f59ac4; --k-ask: #f06a6a; --k-plan: #b8b2a7; --k-other: #8a857c; }
+
+/* Utilities (design guide §6, audit #19): what page code used to set with style="…". Spacing is on the 4 px grid (--sp-*).
+   !important keeps the old inline-style precedence: a component rule that sets the same property never wins over them.
+   Page JS may not set a fixed look inline any more (scripts/check-arch.mjs rule 7 "style"); a value computed at run time still goes inline. */
+.mt-0 { margin-top: 0 !important; } .mt-1 { margin-top: var(--sp-1) !important; } .mt-2 { margin-top: var(--sp-2) !important; } .mt-3 { margin-top: var(--sp-3) !important; } .mt-4 { margin-top: var(--sp-4) !important; }
+.mb-0 { margin-bottom: 0 !important; } .mb-1 { margin-bottom: var(--sp-1) !important; } .mb-2 { margin-bottom: var(--sp-2) !important; } .mb-3 { margin-bottom: var(--sp-3) !important; } .mb-4 { margin-bottom: var(--sp-4) !important; }
+.gap-1 { gap: var(--sp-1) !important; } .gap-2 { gap: var(--sp-2) !important; } .gap-3 { gap: var(--sp-3) !important; }
+.ai-c { align-items: center !important; } .ai-s { align-items: flex-start !important; } .ai-st { align-items: stretch !important; } .fwrap { flex-wrap: wrap !important; }
+.d-block:not([hidden]) { display: block !important; } .d-iblock:not([hidden]) { display: inline-block !important; }
+.w-auto { width: auto !important; } .w-full { width: 100% !important; } .maxw-full { max-width: 100% !important; } .w-6em { width: 6em !important; } .maxw-9em { max-width: 9em !important; }
+.fw-6 { font-weight: 600 !important; } .ta-l { text-align: left !important; } .ws-pre { white-space: pre-wrap !important; } .no-resize { resize: none !important; }
+.c-inherit { color: inherit !important; } .c-warn { color: var(--warn) !important; } .c-bad { color: var(--bad) !important; }
+.scroll-short { max-height: 120px; overflow: auto; }
+/* a monospace text box for prompts (chat prompt, shared prompt segments); .field.mono-edit so it wins over app.css's later .field font */
+.field.mono-edit, .mono-edit { width: 100%; resize: vertical; font-family: var(--mono); font-size: var(--fs-13); }
+/* the hidden text box a copy falls back to when the Clipboard API is refused */
+.clip-ghost { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; }
