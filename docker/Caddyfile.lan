@@ -1,0 +1,18 @@
+# Local TLS in front of build's remote port (compose profile "lan", install.sh --access lan).
+# Caddy signs its own certificate for LAN_HOST (an IP address or a name) with its own certificate authority ("tls internal"); the
+# phone trusts that authority once (the README, "A phone on your network"). The remote port is login-only: nothing but the pairing page is
+# served without a paired device.
+# No trusted_proxies on purpose: Caddy replaces any client-sent X-Forwarded-For with the real peer address. build believes it only
+# from this container (REMOTE_TRUSTED_PROXY=172.29.88.250).
+{
+	# a browser that opens an IP address sends no server name: this is the certificate it gets
+	default_sni {$LAN_HOST}
+	# nothing listens on port 80, and the CA is exported by hand
+	auto_https disable_redirects
+	# do not try to install the root into this container's own trust store (it is not needed there; the phone gets the file)
+	skip_install_trust
+}
+https://{$LAN_HOST} {
+	tls internal
+	reverse_proxy build:3011
+}

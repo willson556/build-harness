@@ -1,9 +1,48 @@
 {
   "channels": {
-    "edge": "2026.12.15-4",
+    "edge": "2026.12.15-5",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.15-5",
+      "date": "2026-12-16",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.15-5",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:38246cc2ab32cbb5bf5e4b0f0b5d28ef350eaa1fb0602fada5f2775c302fc9c4",
+          "sizeBytes": 4094965630
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.15-5",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:3b8a5dce308a09ef7701da2d497da2009f1d6502b4e3f709d8e286eedb06ec90",
+          "sizeBytes": 2865673905
+        }
+      },
+      "changes": [
+        "Remote access installers: second-look fixes (--bind over a kept https install refused, doc addresses .250/.251)",
+        "Remote access: review fixes (Caddy address, flag order, LAN_HOST, exposure check, docs) and installer channel/Caddy migration",
+        "Install.ps1: a kept .env with no GHCR_OWNER takes the bundle's owner",
+        "Remote access: docs for --bind / --access lan, release bundle list",
+        "Remote access: compose lan profile (Caddy tls internal), compose.remote.yaml, install.sh/install.ps1 --bind and --access lan"
+      ]
+    },
     {
       "version": "2026.12.15-4",
       "date": "2026-12-16",

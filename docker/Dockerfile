@@ -49,12 +49,15 @@ ENV HOST=0.0.0.0 PORT=3009 DATA_DIR=/data PROJECTS_DIR=/workspace SCRATCH_DIR=/d
     CHAT_SCOPE=0 TERM_SCOPE=0 VOICE_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
     XDG_RUNTIME_DIR=/run/build BUILD_CTL_SOCKET=/run/build/build-ctl.sock \
     DESKTOP_FIREFOX=firefox-esr
+# The login-only remote listener (lib/remote-access.mjs): compose publishes it only when asked (BUILD_BIND, compose.remote.yaml, or the lan
+# profile). BUILD_IN_DOCKER turns on the Docker-only checks (a request to 3009 by a non-loopback IP is refused; boot-log warning on a wide DIRECT_ALLOW).
+ENV REMOTE_PORT=3011 BUILD_IN_DOCKER=1
 # XDG_RUNTIME_DIR: the runtime folder a systemd login would give (compose mounts a RAM-only tmpfs there): build's control socket
 # (buildctl tools in every chat, new_chat/dispatch, the concierge, build-wake), RAM-only secret forms and desktop sockets live in it.
 # BUILD_CTL_SOCKET is set too because build-wake (tools/build-wake) falls back to /run/user/$UID, not to XDG_RUNTIME_DIR.
 
 USER build
-EXPOSE 3009
+EXPOSE 3009 3011
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://127.0.0.1:3009/healthz >/dev/null || exit 1
 CMD ["node", "server.mjs"]

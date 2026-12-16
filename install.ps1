@@ -18,12 +18,18 @@
 #   -Sandboxed            back from host mode: Claude runs inside the container again (removes the runner's scheduled task)
 #   -History FOLDER       share this PC's Claude Code chats under FOLDER (your projects folder) with build, both ways; FOLDER is
 #                         also where chats work. Without it, chats work in .\workspace and no history is shared. (-Projects: same)
-#   -Access local|caddy|proxy
+#   -Access local|caddy|proxy|lan
 #                         local (default): only this PC's browser, http://localhost:PORT.
+#                         lan: local, plus a phone on your network through Caddy with its own certificate (needs -Bind). Every
+#                         device must be paired first (Settings -> Phones and other devices). See docs\windows.md.
 #                         caddy: the bundled Caddy gets a TLS certificate for -Domain (ports 80/443 must reach this PC).
 #                         proxy: your own reverse proxy on this PC forwards to 127.0.0.1:PORT.
 #   -Domain NAME          hostname for -Access caddy/proxy (build.example.com)
 #   -Allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
+#   -Bind ADDR            publish build's login-only remote port (3011) on this PC's address ADDR (its LAN or VPN address) so a phone
+#                         can reach it. Port 3009 stays on 127.0.0.1 whatever this says. Without -Access lan the remote port is plain
+#                         http: fine on a network you trust, not on public Wi-Fi. Applies to a kept .env too.
+#   -LanHost HOST         -Access lan: the address or name the phone opens (default: the -Bind address; needed for 0.0.0.0)
 #   -Voice                also run the voice service (speech recognition and synthesis; a large image, up to 3 GB of memory)
 #   -Name NAME            your name, as prompts refer to you (default "the user")
 #   -Port N               port on 127.0.0.1 (default 3009)
@@ -47,7 +53,7 @@
 param(
   [Alias("Host")][switch]$HostMode, [switch]$Sandboxed,
   [Alias("Projects")][string]$History = "",
-  [ValidateSet("local", "caddy", "proxy")][string]$Access = "local",
+  [ValidateSet("local", "caddy", "proxy", "lan")][string]$Access = "local", [string]$Bind = "", [string]$LanHost = "",
   [string]$Domain = "", [string]$Allow = "", [switch]$Voice, [string]$Name = "",
   [int]$Port = 0, [string]$Owner = "", [string]$Tag = "", [switch]$Build, [switch]$LocalImages,
   [string]$ClaudeBin = "", [switch]$Force, [switch]$Now, [int]$Wait = 45, [switch]$DryRun, [switch]$Down,
@@ -189,7 +195,7 @@ if (-not $PSScriptRoot -or -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot
   $global:LASTEXITCODE = @(Invoke-Bootstrap $PSBoundParameters)[-1]
   Remove-Item function:Invoke-Bootstrap -ErrorAction SilentlyContinue
   # under iex the param() variables are in the user's session: take them out again (some are typed)
-  foreach ($__n in @("HostMode", "Sandboxed", "History", "Access", "Domain", "Allow", "Voice", "Name", "Port", "Owner", "Tag", "Build", "LocalImages", "ClaudeBin", "Force", "Now", "Wait", "DryRun", "Down", "Channel", "Version", "Dir")) { Remove-Variable -Name $__n -Scope 0 -ErrorAction SilentlyContinue }
+  foreach ($__n in @("HostMode", "Sandboxed", "History", "Access", "Bind", "LanHost", "Domain", "Allow", "Voice", "Name", "Port", "Owner", "Tag", "Build", "LocalImages", "ClaudeBin", "Force", "Now", "Wait", "DryRun", "Down", "Channel", "Version", "Dir")) { Remove-Variable -Name $__n -Scope 0 -ErrorAction SilentlyContinue }
   if ($PSScriptRoot) { exit $global:LASTEXITCODE }   # run as a file: the exit code says how it went; never exit under iex or a script block
   Remove-Variable -Name __n -ErrorAction SilentlyContinue
   return
@@ -232,6 +238,22 @@ $cv = (docker compose version --short 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $cv) { Fail "docker compose v2 is missing: update Docker Desktop" }
 try { if ([version](($cv -replace '^v', '') -replace '[^\d\.].*$', '') -lt [version]"2.24.0") { Fail "Docker Compose $cv is too old; 2.24 or newer is needed: update Docker Desktop" } } catch { }
 
+# ---------- remote access: what is checked before anything is written ----------
+function Test-Ipv4([string]$a) {
+  if ($a -notmatch '^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$') { return $false }   # no leading zeros: Docker rejects them after .env is written
+  foreach ($o in ($a -split '\.')) { if ([int]$o -gt 255) { return $false } }
+  return $true
+}
+if ($Bind) {
+  if (-not (Test-Ipv4 $Bind)) { Fail "-Bind takes one IPv4 address of this PC (for example 192.168.1.20), not '$Bind'. 0.0.0.0 means every interface." }
+  if ($Access -eq "caddy" -or $Access -eq "proxy") { Fail "-Bind is for the remote port (-Access local or lan). -Access $Access already puts a proxy in front of port 3009; leave -Bind out." }
+  # a re-run over a kept https (Caddy) install defaults to local: a plain-http remote port beside the https one would be a mixed setup
+  $__envf = Join-Path $PSScriptRoot ".env"
+  if ($Access -eq "local" -and (Test-Path $__envf) -and (Select-String -Path $__envf -Pattern '^COMPOSE_PROFILES=([^#]*,)?https(,|$|\s)' -Quiet)) { Fail "-Bind: this install uses the https profile (Caddy in front of port 3009). Leave -Bind out, or add a phone with -Access lan -Bind ADDR." }
+}
+if ($Access -eq "lan" -and -not $Bind -and -not (Test-Path (Join-Path $PSScriptRoot ".env"))) { Fail "-Access lan needs -Bind ADDR: this PC's LAN or VPN address the phone can reach (docs\windows.md, `"Using it from your phone`")." }
+if ($LanHost -and $LanHost -notmatch '^[A-Za-z0-9.-]+$') { Fail "-LanHost takes an address or a host name, not '$LanHost'" }
+
 if ($Down) { Run "docker compose down" { docker compose down }; exit $LASTEXITCODE }
 
 # ---------- .env, kept in memory and written once ----------
@@ -241,6 +263,9 @@ function Read-Lines($path) {
 }
 $EnvLines = @()
 $NewEnv = $true
+# -Force writes a new .env, but an install that is already on a channel stays on it unless -Channel says otherwise
+$OldChannel = ""
+if ($Force -and -not $Channel -and (Test-Path $EnvPath)) { try { foreach ($l in [System.IO.File]::ReadAllLines($EnvPath)) { if ($l -match '^UPDATE_CHANNEL=(stable|edge)\s*$') { $OldChannel = $Matches[1] } } } catch { } }
 if ((Test-Path $EnvPath) -and -not $Force) { $EnvLines = Read-Lines $EnvPath; $NewEnv = $false; if (-not $EnvLines.Count) { Fail ".env is empty: restore it from .env.bak, or run with -Force" } }
 elseif (Test-Path (Join-Path $Here ".env.example")) { $EnvLines = Read-Lines (Join-Path $Here ".env.example") }
 else { Fail ".env.example is missing next to this script: use the whole download" }
@@ -277,7 +302,88 @@ function Save-Env {
 function Has-File($f) { $cf = Get-Var "COMPOSE_FILE"; return ($cf -and (($cf -split ';') -contains $f)) }
 function Set-Files($list) { Set-Var "COMPOSE_FILE" ($list -join ';') }
 function Get-Files() { $cf = Get-Var "COMPOSE_FILE"; if ($cf) { return @($cf -split ';' | Where-Object { $_ }) } else { return @() } }
+function Get-CertFingerprint($path) {   # SHA-256 of a PEM certificate's DER bytes, as AA:BB:..., the way phones and browsers show it
+  try {
+    $b64 = ([System.IO.File]::ReadAllText($path) -replace '-----[A-Z ]+-----', '' -replace '\s', '')
+    $h = [System.Security.Cryptography.SHA256]::Create().ComputeHash([Convert]::FromBase64String($b64))
+    return (($h | ForEach-Object { $_.ToString("X2") }) -join ":")
+  } catch { return "(could not read it)" }
+}
 function Win($p) { return ($p -replace '\\', '/') }
+
+# ---------- remote access in .env: -Bind and -Access lan ----------
+function Set-Profile([string]$name, [bool]$on) {   # COMPOSE_PROFILES keeps its other entries
+  $pr = @((Get-Var "COMPOSE_PROFILES") -split ',' | Where-Object { $_ -and $_ -ne $name })
+  if ($on) { $pr += $name }
+  Set-Var "COMPOSE_PROFILES" ($pr -join ',')
+}
+function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what was asked for, so a re-run with no flags keeps everything
+  $rport = Get-Var "BUILD_REMOTE_PORT"; if (-not $rport) { $rport = "3011" }
+  $bport = Get-Var "BUILD_PORT"; if (-not $bport) { $bport = "3009" }
+  if ($rport -notmatch '^\d+$') { Fail "BUILD_REMOTE_PORT in .env must be a port number, not '$rport'" }
+  if ($rport -eq $bport) { Fail "BUILD_REMOTE_PORT and BUILD_PORT are both ${rport}: the remote port needs its own number (default 3011)" }
+  $oldBind = Get-Var "BUILD_BIND"; $oldHost = Get-Var "LAN_HOST"
+  if ($Bind) { Set-Var "BUILD_BIND" $Bind }
+  $bindNow = $Bind; if (-not $bindNow) { $bindNow = Get-Var "BUILD_BIND" }; if (-not $bindNow) { $bindNow = "127.0.0.1" }
+  $lan = ($Access -eq "lan") -or ((@((Get-Var "COMPOSE_PROFILES") -split ',')) -contains "lan")
+  $files = @(Get-Files); if (-not $files.Count) { $files = @("compose.yaml") }
+  if ($lan) {
+    # a new -Bind moves the certificate's address too, unless it was set apart from the old bind by hand (or by -LanHost)
+    $h = $LanHost
+    if (-not $h -and $Bind -and (-not $oldHost -or $oldHost -eq $oldBind)) { $h = $Bind }
+    if (-not $h) { $h = $oldHost }; if (-not $h) { $h = $Bind }; if (-not $h) { $h = $oldBind }
+    if (-not $h) { Fail "-Access lan needs -Bind <this PC's LAN or VPN address>: the address the phone can reach (docs\windows.md, `"Using it from your phone`")" }
+    if ($h -eq "0.0.0.0") { Fail "-Access lan with -Bind 0.0.0.0 needs -LanHost: the address or name the phone will open" }
+    Set-Profile "lan" $true
+    if ($files -contains "compose.remote.yaml") { Set-Files @($files | Where-Object { $_ -ne "compose.remote.yaml" }) }
+    Set-Var "LAN_HOST" $h; Set-Var "REMOTE_TRUSTED_PROXY" "172.29.88.250"; Set-Var "REMOTE_URLS" "https://${h}:$rport"
+  } elseif ($Bind) {
+    if ($files -notcontains "compose.remote.yaml") { Set-Files ($files + @("compose.remote.yaml")) }
+    if ($Bind -eq "0.0.0.0") { Note "-Bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." }
+    else { Set-Var "REMOTE_URLS" "http://${Bind}:$rport" }
+  }
+  if ($Bind -or $lan) {
+    if ($bindNow -notmatch '^127\.') { Note "the remote port is published on ${bindNow}:$rport. It serves only the pairing page to a device that has not paired; pair from Settings -> Phones and other devices on this PC." }
+    if ($Bind -and (Has-File "compose.host-windows.yaml")) { Warn "host mode: a paired phone can run commands on this PC as $env:USERNAME. Pair only your own devices." }
+  }
+}
+
+# ---------- port 3009 must not be published wider than this PC ----------
+# 3009 has no login of its own (only a client address list); Docker Desktop hands it every network client as the gateway. An earlier
+# install may have had its compose ports line (or BUILD_PORT) edited by hand to reach it from a phone. Read what compose will publish
+# (`docker compose config`), not the file: an overlay or .env can change it too. The remote port (3011) is the supported way.
+function Get-Exposed3009([string[]]$cfg) {   # the lines of `docker compose config`; returns what makes the app (service build) reachable beyond this PC other than its login-only port, else ""
+  $svc = ""; $inp = $false; $h = ""; $t = ""; $p = ""; $found = ""
+  $lines = @($cfg) + @("x")   # a last non-indented line flushes the final entry
+  foreach ($l in $lines) {
+    $end = ($l -match '^[a-z]' -or $l -match '^  [a-z]' -or $l -match '^      - mode:' -or $l -eq "x")
+    if ($end -and $inp) { if ($t -ne "3011" -and $h -ne "127.0.0.1" -and $h -ne "::1" -and -not $found) { $found = $(if ($h) { $h } else { "all interfaces" }) + ":" + $p + " -> " + $t }; $inp = $false; $h = ""; $t = ""; $p = "" }
+    if ($l -match '^[a-z]') { $svc = ""; continue }
+    if ($l -match '^  ([a-z][A-Za-z0-9_-]*):\s*$') { $svc = $Matches[1]; continue }
+    if ($svc -ne "build") { continue }
+    if ($l -match '^    network_mode:\s*host' -and -not $found) { $found = "network_mode: host" }
+    elseif ($l -match '^      - mode:') { $inp = $true }
+    elseif ($inp -and $l -match '^\s+host_ip:\s*(\S+)') { $h = $Matches[1] }
+    elseif ($inp -and $l -match '^\s+target:\s*(\S+)') { $t = $Matches[1] }
+    elseif ($inp -and $l -match '^\s+published:\s*"?([^"\s]+)"?') { $p = $Matches[1] }
+  }
+  return $found
+}
+function Test-Exposed {
+  $bp = Get-Var "BUILD_PORT"
+  if ($bp -and $bp -notmatch '^\d+$') { $wide = "BUILD_PORT=$bp in .env" }
+  else {
+    $cfg = @(docker compose config 2>&1)
+    if ($LASTEXITCODE -ne 0) { Fail ("the compose files do not load, so what they publish cannot be checked (nothing was started):`n" + (($cfg | Select-Object -First 5) -join "`n")) }
+    $wide = Get-Exposed3009 ($cfg | ForEach-Object { "$_" })
+  }
+  if ($wide) {
+    Fail ("build would be published beyond this PC ($wide). The app's own port (3009) has no login: anyone on that network who reaches it controls this PC.`n" +
+      "  Put compose.yaml's line back to  `"127.0.0.1:`${BUILD_PORT:-3009}:3009`"  (no network_mode: host, BUILD_PORT a plain number, no PORT in .env), then reach build from a phone the supported way:`n" +
+      "    .\install.ps1 -Access lan -Bind <this PC's LAN address>     (local TLS)    or    .\install.ps1 -Bind <that address>     (plain http)`n" +
+      "  Both use a separate login-only port (3011): pair the phone from Settings -> Phones and other devices. docs\windows.md, `"Using it from your phone`"")
+  }
+}
 
 $PortGiven = $Port -gt 0
 if (-not $PortGiven) { $Port = 3009 }
@@ -289,30 +395,40 @@ if (-not $NewEnv) {   # a kept .env keeps its port and address, as install.sh do
 }
 
 if ($NewEnv) {
-  if ($Access -ne "local" -and -not $Domain) { Fail "-Access $Access needs -Domain (the hostname people will open)" }
+  if (($Access -eq "caddy" -or $Access -eq "proxy") -and -not $Domain) { Fail "-Access $Access needs -Domain (the hostname people will open)" }
   Set-Var "BUILD_PORT" "$Port"; Set-Var "BUILD_TAG" $(if ($Tag) { $Tag } else { $DefaultTag })
-  Set-Var "UPDATE_CHANNEL" $(if ($Channel) { $Channel } else { "stable" })
+  Set-Var "UPDATE_CHANNEL" $(if ($Channel) { $Channel } elseif ($OldChannel) { $OldChannel } else { "stable" })
   if ($Owner) { Set-Var "GHCR_OWNER" $Owner.ToLower() }
   Set-Var "BUILD_UID" "1000"; Set-Var "BUILD_GID" "1000"   # the app's user inside the container; named volumes need no Windows owner
   Set-Var "HOST_LABEL" $env:COMPUTERNAME                   # the meters name this PC, not the container's random id
   if ($Name) { Set-Var "USER_NAME" $Name }
   switch ($Access) {
-    "local" { Set-Var "PUBLIC_ORIGIN" "http://localhost:$Port"; Set-Var "DIRECT_ALLOW" "172.29.88.1"; Set-Var "TRUSTED_PROXY" ""; Set-Var "ALLOW_IPS" "" }
+    { $_ -eq "local" -or $_ -eq "lan" } { Set-Var "PUBLIC_ORIGIN" "http://localhost:$Port"; Set-Var "DIRECT_ALLOW" "172.29.88.1"; Set-Var "TRUSTED_PROXY" ""; Set-Var "ALLOW_IPS" "" }
     "caddy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DOMAIN" $Domain; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.251"; Set-Var "ALLOW_IPS" $Allow }
     "proxy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.1"; Set-Var "ALLOW_IPS" $Allow }
   }
-  if ($Access -ne "local" -and -not $Allow) { Warn "ALLOW_IPS is empty, so the proxy will be refused until you set it in .env" }
+  if (($Access -eq "caddy" -or $Access -eq "proxy") -and -not $Allow) { Warn "ALLOW_IPS is empty, so the proxy will be refused until you set it in .env" }
   $profiles = @(); if ($Access -eq "caddy") { $profiles += "https" }
   if ($profiles.Count) { Set-Var "COMPOSE_PROFILES" ($profiles -join ',') }
   Set-Files @("compose.yaml", "compose.windows.yaml")
 } else {
   Say "Keeping the existing .env (-Force writes a new one)."
-  foreach ($o in @(@("Name", $Name), @("Access", $(if ($Access -ne "local") { $Access } else { "" })), @("Domain", $Domain), @("Allow", $Allow))) {
+  foreach ($o in @(@("Name", $Name), @("Access", $(if ($Access -ne "local" -and $Access -ne "lan") { $Access } else { "" })), @("Domain", $Domain), @("Allow", $Allow))) {
     if ($o[1]) { Warn "-$($o[0]) is only applied to a new .env (-Force), or by hand in .env" }
   }
   if ($Tag) { Set-Var "BUILD_TAG" $Tag }
   if ($Owner) { Set-Var "GHCR_OWNER" $Owner.ToLower() }   # -Owner always wins, as -Tag does
+  # A .env from the old hand-made kit has no GHCR_OWNER line at all: take the bundle's owner (an explicit GHCR_OWNER=owner keeps the refusal below)
+  if (-not $Owner -and $null -eq (Get-Var "GHCR_OWNER")) {
+    $exf = Join-Path $Here ".env.example"
+    if (Test-Path $exf) {
+      $eo = $null; foreach ($l in (Read-Lines $exf)) { if ($l -match '^GHCR_OWNER=(.+)$') { $eo = $Matches[1].Trim() } }
+      if ($eo -and $eo -ne "owner") { Set-Var "GHCR_OWNER" $eo; Note "GHCR_OWNER: not in this .env; taking $eo from the bundle's .env.example" }
+    }
+  }
   if ($Channel) { Set-Var "UPDATE_CHANNEL" $Channel }      # an explicit -Channel is applied; otherwise the install keeps its own
+  # the bundled Caddy (https profile) moved from 172.29.88.2 to .251: an older .env that trusts the old address would refuse every client
+  if ((Get-Var "TRUSTED_PROXY") -eq "172.29.88.2" -and ((Get-Var "COMPOSE_PROFILES") -split ',') -contains "https") { Set-Var "TRUSTED_PROXY" "172.29.88.251"; Note "TRUSTED_PROXY: 172.29.88.2 -> 172.29.88.251 (the bundled Caddy moved)" }
   # an update from a newer bundle: a version-pinned BUILD_TAG moves to the bundle's version (a tag chosen by hand is left alone), as install.sh does
   $curTag = Get-Var "BUILD_TAG"
   if (-not $Tag -and $DefaultTag -match '^\d{4}\.\d{2}\.\d{2}-\d+$' -and $curTag -match '^\d{4}\.\d{2}\.\d{2}-\d+$' -and $curTag -ne $DefaultTag) {
@@ -331,6 +447,7 @@ if ($NewEnv) {
   if (-not $Tag -and $cur -match '^test-\d+$') { Warn "this .env pins BUILD_TAG=$cur (an old test image): switching it to $DefaultTag"; Set-Var "BUILD_TAG" $DefaultTag }
 }
 
+if (-not $NewEnv) { Test-Exposed }   # before anything is changed
 # ---------- the updater sidecar's settings (compose.yaml "updater"; docs/features/packaging.md "Updates") ----------
 # BUILD_INSTALL_DIR is this folder; BUILD_INSTALL_MOUNT is where the updater container mounts it: Docker Desktop shows the C: drive to Linux
 # containers under /run/desktop/mnt/host/c/, and the docker CLI in the updater hands relative paths to the daemon in that form.
@@ -400,6 +517,7 @@ if ($hostOn) {
   if (-not (Get-Command git -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\Git\bin\bash.exe")) { Warn "Git for Windows not found: Claude Code on Windows needs its Git Bash (winget install Git.Git)" }
 }
 
+if ($Bind -or $Access -eq "lan") { Apply-Remote }   # after the mode and history blocks: they set COMPOSE_FILE, this adds to it
 Save-Env
 if (-not $DryRun -and $NewEnv) { Say "Wrote .env" }
 
@@ -411,6 +529,7 @@ if (-not $Build -and -not $LocalImages -and ((-not $owner) -or $owner -eq "owner
 if (-not $DryRun) {
   docker compose config -q 2>$null
   if ($LASTEXITCODE -ne 0) { Write-Host "install: the compose files in COMPOSE_FILE do not load:" -ForegroundColor Red; docker compose config -q; exit 1 }
+  Test-Exposed   # again with the .env that was just written (new or changed), before anything is pulled or started
 }
 if ($LocalImages) { Say "Using the images already on this PC (no pull, no build)." }
 elseif ($Build) {
@@ -577,6 +696,22 @@ Write-Host "Next:"
 if ($hostOn) { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (it signs in the Windows Claude Code, the one chats use)." }
 else { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (or: docker compose exec -it build claude, then /login)." }
 Write-Host "  2. Read SECURITY.md: whoever can open this page can run commands as $(if ($hostOn) { $env:USERNAME + ' on this PC' } else { 'the container user, in the mounted folders' })."
+$ru = Get-Var "REMOTE_URLS"
+if ($ru -and ((Get-Var "BUILD_BIND") -or (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan"))) {
+  Write-Host ""
+  Write-Host "Phone or other device on your network: $ru"
+  Write-Host "  Pair it from Settings -> Phones and other devices (open build on THIS PC); the phone opens that address and types the code."
+  if (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan") {
+    $ca = Join-Path $Here "build-local-ca.crt"; $ok = $false
+    if (-not $DryRun) { for ($i = 0; $i -lt 15 -and -not $ok; $i++) { docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt $ca *> $null; if ($LASTEXITCODE -eq 0 -and (Test-Path $ca)) { $ok = $true } else { Start-Sleep -Seconds 2 } } }
+    if ($ok) {
+      Write-Host "  The phone must trust Caddy's local certificate authority once. It is saved here: $ca (a public certificate: safe to AirDrop or email)."
+      Write-Host "    fingerprint: $(Get-CertFingerprint $ca)"
+    } else { Write-Host "  Export the local CA yourself:  docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt" }
+    Write-Host "  iPhone: open the file, Settings -> Profile Downloaded -> Install; then Settings -> General -> About -> Certificate Trust Settings -> switch it on."
+    Write-Host "  Android: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate. Chrome on Android uses it; some apps ignore user CAs."
+  } else { Write-Host "  This is plain http: anyone on the network can read it. -Access lan adds a certificate." }
+}
 Write-Host "Manage: docker compose ps | logs -f build | down (or .\install.ps1 -Down)"
 Write-Host "Update: extract the new bundle into this folder (it has one top folder, so strip it):"
 Write-Host "          tar -xzf build-<version>.tar.gz --strip-components=1 -C $Here"

@@ -6,12 +6,18 @@
 #   --mode sandboxed|host  sandboxed (default): Claude runs inside the container and sees only the mounted projects folder.
 #                          host: everything runs in Docker except claude, which a small runner starts on this machine
 #                          (full access as your user, like a terminal). Needs systemd --user and python3.
-#   --access local|caddy|proxy
+#   --access local|caddy|proxy|lan
 #                          local (default): only this machine's browser, http://localhost:PORT.
+#                          lan: local, plus a phone or computer on your network through Caddy with its own certificate
+#                          (needs --bind). Every device must be paired first (Settings -> Phones and other devices).
 #                          caddy: the bundled Caddy gets a TLS certificate for --domain (ports 80/443 must reach it).
 #                          proxy: your own reverse proxy on this machine forwards to 127.0.0.1:PORT.
 #   --domain NAME          hostname for --access caddy/proxy (build.example.com)
 #   --allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
+#   --bind ADDR            publish build's login-only remote port (3011) on this machine's address ADDR (its LAN or VPN address) so a
+#                          phone can reach it. Port 3009 stays on 127.0.0.1 whatever this says. Without --access lan the remote port
+#                          is plain http: fine on a network you trust, not on public Wi-Fi. Applies to a kept .env too.
+#   --lan-host HOST        --access lan: the address or name the phone opens (default: the --bind address; needed for 0.0.0.0)
 #   --projects DIR         folder chats may work in (default: ./workspace sandboxed, ~/projects host)
 #   --data DIR             host mode: where build keeps its state (default ~/.local/state/build)
 #   --name NAME            your name, as prompts refer to you (default "the user")
@@ -76,17 +82,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 HERE=$PWD INSTALL_DIR=$(pwd -P)
 REL_BASE=${BUILD_RELEASE_BASE:-https://github.com/xbenng/build-harness/releases} REL_RAW=${BUILD_RELEASE_RAW:-https://raw.githubusercontent.com/xbenng/build-harness/main}   # where the updater looks for releases (written to .env)
 
-MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
-die() { echo "install: $*" >&2; exit 1; }
+BIND= LANHOST= MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
+die() { echo "install: $*" >&2; rm -f .env.new .env.tmp; exit 1; }
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 run() { if ((DRY)); then echo "+ $*"; else "$@"; fi; }
-usage() { sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,/^set -euo pipefail/{/^set -euo pipefail/!p}' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while (($#)); do
 	case $1 in
 		--mode) MODE=${2:?}; shift 2 ;;
 		--access) ACCESS=${2:?}; shift 2 ;;
 		--domain) DOMAIN=${2:?}; shift 2 ;;
 		--allow) ALLOW=${2:?}; shift 2 ;;
+		--bind) BIND=${2:?}; shift 2 ;;
+		--lan-host) LANHOST=${2:?}; shift 2 ;;
 		--projects) PROJECTS=${2:?}; shift 2 ;;
 		--data) DATA=${2:?}; shift 2 ;;
 		--name) NAME=${2:?}; shift 2 ;;
@@ -128,7 +136,18 @@ cv=$(docker compose version --short 2>/dev/null | sed 's/^v//')
 [[ $(printf '%s\n2.24.0\n' "$cv" | sort -V | head -1) == 2.24.0 ]] || die "Docker Compose $cv is too old; 2.24 or newer is needed."
 docker info >/dev/null 2>&1 || die "Can't talk to the Docker daemon as $(id -un) (add yourself to the docker group, or start Docker)."
 case $MODE in sandboxed|host) ;; *) die "--mode must be sandboxed or host" ;; esac
-case $ACCESS in local|caddy|proxy) ;; *) die "--access must be local, caddy or proxy" ;; esac
+case $ACCESS in local|caddy|proxy|lan) ;; *) die "--access must be local, caddy, proxy or lan" ;; esac
+# ---------- remote access: what is checked before anything is written ----------
+is_ipv4() { local IFS=.; local -a o=($1); [[ $1 =~ ^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$ ]] || return 1; local x; for x in "${o[@]}"; do ((10#$x <= 255)) || return 1; done; }
+is_loopback() { [[ $1 == 127.* ]]; }
+if [[ -n $BIND ]]; then
+	is_ipv4 "$BIND" || die "--bind takes one IPv4 address of this machine (for example 192.168.1.20), not '$BIND'. 0.0.0.0 means every interface."
+	[[ $ACCESS == caddy || $ACCESS == proxy ]] && die "--bind is for the remote port (--access local or lan). --access $ACCESS already puts a proxy in front of port 3009; leave --bind out."
+	# a re-run over a kept https (Caddy) install defaults to local: a plain-http remote port beside the https one would be a mixed setup
+	[[ $ACCESS == local && -e .env ]] && grep -qE '^COMPOSE_PROFILES=([^#]*,)?https(,|$|[[:space:]])' .env && die "--bind: this install uses the https profile (Caddy in front of port 3009). Leave --bind out, or add a phone with --access lan --bind ADDR."
+fi
+if [[ $ACCESS == lan && -z $BIND && ! -e .env ]]; then die "--access lan needs --bind ADDR: this machine's LAN or VPN address the phone can reach (see the README, \"A phone on your network\")."; fi
+[[ -z $LANHOST || $LANHOST =~ ^[A-Za-z0-9.-]+$ ]] || die "--lan-host takes an address or a host name, not '$LANHOST'"
 if [[ $MODE == host ]]; then
 	command -v python3 >/dev/null || die "host mode needs python3 on this machine (the runner is a small Python script)."
 	systemctl --user show-environment >/dev/null 2>&1 || die "host mode needs a systemd user session (systemctl --user)."
@@ -174,11 +193,89 @@ else
 		[[ $HISTORY == shared ]] && echo "  note: --history shared ignored: $( [[ $MODE == host ]] && echo "host mode already uses this computer's Claude Code history" || echo "no Claude Code history at $HOST_PROJECTS")" >&2
 		HISTORY=none
 	fi
-	if [[ $ACCESS != local ]]; then
+	if [[ $ACCESS == caddy || $ACCESS == proxy ]]; then
 		ask DOMAIN "Hostname people will open" "${DOMAIN:-build.example.com}"
 		ask ALLOW "Client IPs/CIDRs allowed in (comma-separated; empty = nobody)" "$ALLOW"
 		[[ -n $ALLOW ]] || echo "  note: ALLOW_IPS is empty, so the proxy will be refused until you set it in .env." >&2
 	fi
+fi
+
+# ---------- remote access in .env: --bind and --access lan (works on .env.new, a copy of the real file) ----------
+envval() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }   # envval FILE KEY
+cf_list() { local v; v=$(envval .env.new COMPOSE_FILE); echo "${v:-compose.yaml}"; }
+cf_add() { local l; l=$(cf_list); [[ :$l: == *:$1:* ]] || setvar COMPOSE_FILE "$l:$1"; }
+cf_del() { local l; l=$(cf_list); [[ :$l: == *:$1:* ]] || return 0; l=:$l:; l=${l//:$1:/:}; l=${l#:}; l=${l%:}; setvar COMPOSE_FILE "$l"; }
+prof_set() { # prof_set NAME on|off: COMPOSE_PROFILES keeps its other entries
+	local cur new="" x; cur=$(envval .env.new COMPOSE_PROFILES)
+	for x in ${cur//,/ }; do [[ $x == "$1" ]] || new+=${new:+,}$x; done
+	[[ $2 == on ]] && new+=${new:+,}$1
+	setvar COMPOSE_PROFILES "$new"
+}
+apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for, so a re-run with no flags keeps everything
+	local rport bport bind lan=0 host oldbind oldhost
+	rport=$(envval .env.new BUILD_REMOTE_PORT); rport=${rport:-3011}; bport=$(envval .env.new BUILD_PORT); bport=${bport:-3009}
+	[[ $rport =~ ^[0-9]+$ ]] || die "BUILD_REMOTE_PORT in .env must be a port number, not '$rport'"
+	[[ $rport != "$bport" ]] || die "BUILD_REMOTE_PORT and BUILD_PORT are both $rport: the remote port needs its own number (default 3011)"
+	oldbind=$(envval .env.new BUILD_BIND); oldhost=$(envval .env.new LAN_HOST)
+	[[ -n $BIND ]] && setvar BUILD_BIND "$BIND"
+	bind=${BIND:-$(envval .env.new BUILD_BIND)}; bind=${bind:-127.0.0.1}
+	[[ $ACCESS == lan || ,$(envval .env.new COMPOSE_PROFILES), == *,lan,* ]] && lan=1
+	if ((lan)); then
+		# a new --bind moves the certificate's address too, unless it was set apart from the old bind by hand (or by --lan-host)
+		host=$LANHOST
+		if [[ -z $host && -n $BIND && ( -z $oldhost || $oldhost == "$oldbind" ) ]]; then host=$BIND; fi
+		host=${host:-$oldhost}; host=${host:-$BIND}; host=${host:-$oldbind}
+		[[ -n $host ]] || die "--access lan needs --bind <this machine's LAN or VPN address>: the address the phone can reach (see the README, \"A phone on your network\")"
+		[[ $host != 0.0.0.0 ]] || die "--access lan with --bind 0.0.0.0 needs --lan-host: the address or name the phone will open"
+		prof_set lan on; cf_del compose.remote.yaml
+		setvar LAN_HOST "$host"; setvar REMOTE_TRUSTED_PROXY 172.29.88.250; setvar REMOTE_URLS "https://$host:$rport"
+	elif [[ -n $BIND ]]; then
+		cf_add compose.remote.yaml
+		if [[ $BIND == 0.0.0.0 ]]; then echo "  note: --bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." >&2
+		else setvar REMOTE_URLS "http://$BIND:$rport"; fi
+	fi
+	if [[ -n $BIND || $lan == 1 ]]; then
+		is_loopback "$bind" || echo "  note: the remote port is published on $bind:$rport. It serves only the pairing page to a device that has not paired; pair from Settings -> Phones and other devices on this machine." >&2
+		[[ $(envval .env.new COMPOSE_FILE) == *compose.host.yaml* && -n $BIND ]] && echo "  warning: host mode: a paired phone can run commands on this machine as $(id -un). Pair only your own devices." >&2
+	fi
+	return 0
+}
+# ---------- port 3009 must not be published wider than this machine ----------
+# 3009 has no login of its own (only a client address list); Docker Desktop and Linux alike hand it every network client as the gateway.
+# An earlier install may have had its compose ports line (or BUILD_PORT) edited by hand to reach it from a phone. Read what compose
+# will publish, not the file: an overlay or .env can change it too. The remote port (3011) is the supported way; it has a login.
+exposed_3009() { # stdin: `docker compose config`; prints what makes the app (service build) reachable beyond this machine except its login-only port
+	awk '
+		function flush() { if (inp && t != "3011" && h != "127.0.0.1" && h != "::1") print (h == "" ? "all interfaces" : h) ":" p " -> " t; inp = 0; t = ""; h = ""; p = "" }
+		/^[a-z]/ { flush(); insvc = ($0 ~ /^services:/); next }
+		insvc && /^  [a-z]/ { flush(); svc = $1; sub(/:$/, "", svc); next }
+		svc == "build" && /^    network_mode: *host/ { print "network_mode: host" }
+		svc == "build" && /^      - mode:/ { flush(); inp = 1; next }
+		svc == "build" && inp && /^ +host_ip:/ { h = $2 } svc == "build" && inp && /^ +target:/ { t = $2 } svc == "build" && inp && /^ +published:/ { p = $2; gsub(/"/, "", p) }
+		END { flush() }'
+}
+check_exposed() {
+	[[ -e .env ]] && ((DRY == 0 || KEEP_ENV)) || return 0
+	local bp wide cfg
+	bp=$(envval .env BUILD_PORT)
+	cfg=$(docker compose config 2>&1) || die "the compose files do not load, so what they publish cannot be checked (nothing was started):
+$(head -5 <<<"$cfg")"
+	if [[ -n $bp && ! $bp =~ ^[0-9]+$ ]]; then wide="BUILD_PORT=$bp in .env"; else wide=$(exposed_3009 <<<"$cfg" | head -1 || true); fi
+	if [[ -n $wide ]]; then
+		die "build would be published beyond this machine ($wide). The app's own port (3009) has no login: anyone on that network who reaches it controls this computer.
+  Put compose.yaml's line back to  \"127.0.0.1:\${BUILD_PORT:-3009}:3009\"  (no network_mode: host, BUILD_PORT a plain number, no PORT in .env), then reach build from a phone the supported way:
+    ./install.sh --access lan --bind <this machine's LAN address>     (local TLS)    or    ./install.sh --bind <that address>     (plain http)
+  Both use a separate login-only port (3011): pair the phone from Settings -> Phones and other devices. README.md, \"A phone on your network\""
+	fi
+}
+
+((KEEP_ENV)) && check_exposed   # before anything is changed
+# a kept .env: apply --bind / --access lan to it (the way a hand-edited all-interfaces install is migrated)
+if ((KEEP_ENV)) && [[ -n $BIND || $ACCESS == lan ]]; then
+	if ((DRY)); then say "--dry-run: an existing .env would get:"; fi
+	cp .env .env.new; apply_remote
+	if ((DRY)); then diff <(grep -vE '^\s*(#|$)' .env) <(grep -vE '^\s*(#|$)' .env.new) | sed -n 's/^> /  + /p' >&2 || true; rm -f .env.new
+	else cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Updated .env (remote access)"; fi
 fi
 
 # ---------- .env ----------
@@ -193,7 +290,7 @@ if ((KEEP_ENV == 0)); then
 	setvar HOST_LABEL "$(uname -n)"   # the meters name this machine, not the container's random id
 	[[ $NAME == "the user" ]] || setvar USER_NAME "$NAME"
 	case $ACCESS in
-		local) setvar PUBLIC_ORIGIN "http://localhost:$PORT"; setvar DIRECT_ALLOW 172.29.88.1; setvar TRUSTED_PROXY ""; setvar ALLOW_IPS "" ;;
+		local|lan) setvar PUBLIC_ORIGIN "http://localhost:$PORT"; setvar DIRECT_ALLOW 172.29.88.1; setvar TRUSTED_PROXY ""; setvar ALLOW_IPS "" ;;
 		caddy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DOMAIN "$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.251; setvar ALLOW_IPS "$ALLOW"
 			setvar COMPOSE_PROFILES https ;;
 		proxy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.1; setvar ALLOW_IPS "$ALLOW" ;;
@@ -215,6 +312,7 @@ if ((KEEP_ENV == 0)); then
 			echo "  Chats whose folder is outside $PROJECTS_ABS are listed, but resume only once that folder is mounted the same way." >&2
 		fi
 	fi
+	[[ -n $BIND || $ACCESS == lan ]] && apply_remote   # after the mode and history blocks: they set COMPOSE_FILE, this adds to it
 	if ((DRY)); then echo "--- .env would be:"; grep -vE '^\s*(#|$)' .env.new; ENVFILE=.env.new; trap 'rm -f .env.new' EXIT
 	else [[ -e .env ]] && cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Wrote .env"; fi
 fi
@@ -240,6 +338,9 @@ envget() { [[ -e ${ENVFILE:-.env} ]] && sed -n "s/^$1=//p" "${ENVFILE:-.env}" | 
 if ((DRY == 0)) || [[ -e .env ]]; then
 	[[ $(envget COMPOSE_FILE) == *compose.host.yaml* ]] && MODE=host
 fi
+
+
+if ((DRY == 0)); then check_exposed; fi   # again with the .env that was just written (new or changed), before anything is pulled or started
 
 # ---------- folders (created as you, so the container can write them) ----------
 if [[ $MODE == host ]]; then
@@ -362,3 +463,19 @@ Next:
   2. Read SECURITY.md: whoever can open this page can run commands as $( [[ $MODE == host ]] && echo "$(id -un) on this machine" || echo "the container user, in the mounted folders").
 Manage: docker compose ps | logs -f build | down    Update: git pull && ./install.sh
 EOF
+if [[ -n $(envval .env REMOTE_URLS) ]] && [[ -n $(envval .env BUILD_BIND) || ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]]; then
+	echo
+	echo "Phone or other device on your network: $(envval .env REMOTE_URLS)"
+	echo "  Pair it from Settings -> Phones and other devices (open build on THIS machine); the phone opens that address and types the code."
+	if [[ ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]]; then
+		ca=build-local-ca.crt; ok=0
+		if ((DRY == 0)); then for _ in $(seq 1 15); do docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt "$ca" >/dev/null 2>&1 && { ok=1; break; }; sleep 2; done; fi
+		if ((ok)); then
+			chmod 644 "$ca"
+			echo "  The phone must trust Caddy's local certificate authority once. It is saved here: $HERE/$ca (a public certificate: safe to AirDrop or email)."
+			echo "    fingerprint: $(openssl x509 -in "$ca" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)"
+		else echo "  Export the local CA yourself:  docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt"; fi
+		echo "  iPhone: open the file, Settings -> Profile Downloaded -> Install; then Settings -> General -> About -> Certificate Trust Settings -> switch it on."
+		echo "  Android: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate. Chrome on Android uses it; some apps ignore user CAs."
+	else echo "  This is plain http: anyone on the network can read it. --access lan adds a certificate."; fi
+fi

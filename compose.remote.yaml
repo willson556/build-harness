@@ -1,0 +1,9 @@
+# Remote access over plain http (install.sh --bind ADDR without --access lan; install.ps1 -Bind ADDR): publishes build's login-only
+# remote port on BUILD_BIND. Added to COMPOSE_FILE by the installers; nothing here is used by default.
+#   COMPOSE_FILE=compose.yaml:compose.remote.yaml        (";" between files on Windows)
+# Port 3009 stays on 127.0.0.1 (compose.yaml). Only a paired device gets past the pairing page on this port. Plain http is readable
+# on the network: use --access lan (local TLS) where you can. the README ("A phone on your network").
+services:
+  build:
+    ports:
+      - "${BUILD_BIND:-127.0.0.1}:${BUILD_REMOTE_PORT:-3011}:3011"

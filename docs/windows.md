@@ -54,13 +54,69 @@ its channel. `-Version V` installs one release. A stable channel with no release
 | `-History C:\Users\you\code` | your projects folder: chats work there, and this PC's Claude Code chats under it are shared with build, both ways (`claude --resume` finds chats started in build). Without it chats work in `.\workspace` and nothing is shared |
 | `-Voice` | also run the voice service (speech recognition and synthesis). A large download and up to 3 GB of memory; off by default |
 | `-Access caddy -Domain NAME -Allow LIST` / `-Access proxy ...` | reach build from phones: bundled Caddy with a certificate, or your own reverse proxy (see the README's "Reaching it") |
+| `-Access lan -Bind ADDR` | a phone on your network, over HTTPS with a certificate Caddy makes itself (below). `ADDR` is this PC's LAN or VPN address |
+| `-Bind ADDR` | the same without the certificate: plain http on that address. Only on a network you trust |
 | `-Name`, `-Port`, `-Tag`, `-Owner` | your name for prompts, the port on 127.0.0.1, the image tag, the registry owner |
 | `-Build`, `-LocalImages` | build the images here / use the ones already on this PC |
 | `-Now`, `-Wait MIN` | on an update: do not wait for running chats / wait at most MIN minutes (default 45) |
 | `-Force` | write a new `.env` (the old one is kept as `.env.bak`, and the one before that as `.env.bak.1`; a backup is made only when `.env` actually changes) |
 
 On a new `.env` the tag is the release you downloaded. An existing `.env` is kept: `-Tag`, `-Owner`, `-History`, `-Host`, `-Sandboxed` and
-`-Voice` change it; `-Port`, `-Name`, `-Access`, `-Domain` and `-Allow` only apply to a new one (`-Force`).
+`-Voice` change it, and so do `-Bind` and `-Access lan` (they add the remote port; see below). `-Port`, `-Name`, `-Access caddy|proxy`, `-Domain`
+and `-Allow` only apply to a new one (`-Force`). Running the installer again with none of these keeps your `.env` as it is: the bind address, the
+access mode and the paired phones all stay.
+
+## Using it from your phone
+
+Port 3009 (`http://localhost:3009`) has no login. It is published on 127.0.0.1 only, and the installer will not publish it any wider: it
+refuses to run when an earlier install had its `ports:` line (or `BUILD_PORT`) edited to reach it from the network, and says how to move
+to the setup below. (Someone who reaches 3009 can run commands as the container user, or as you in host mode.)
+
+For a phone, build has a second port, 3011, that needs a login:
+
+```powershell
+.\install.ps1 -Access lan -Bind 192.168.1.20      # this PC's LAN address (ipconfig), or its VPN/tailnet address
+```
+
+1. Find the address: `ipconfig` (the "IPv4 Address" of your Wi-Fi or Ethernet adapter), or your VPN's address for the phone's tunnel. A fixed
+   address (a DHCP reservation in your router) keeps the pairing link and the certificate valid.
+2. The installer starts Caddy beside build. Caddy makes its own certificate authority and a certificate for that address, and answers on
+   `https://<address>:3011`. Nothing on that port answers before a device has paired, except the pairing page.
+3. Open build **on this PC** -> **Settings -> Notifications & security -> Phones and other devices -> Pair a device**. It shows a QR code and
+   an 8-character code.
+4. Trust Caddy's certificate on the phone, once. The installer saves it next to `install.ps1` as `build-local-ca.crt` (a public certificate: safe
+   to AirDrop, email or copy over USB) and prints its fingerprint; compare it with what the phone shows. To get it out yourself:
+   ```powershell
+   docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt
+   ```
+   - iPhone: open the file (Files, AirDrop or Mail) -> **Settings -> Profile Downloaded -> Install**; then **Settings -> General -> About ->
+     Certificate Trust Settings** and switch the certificate on. Safari and Home Screen apps then trust the address.
+   - Android: **Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate**. Chrome on Android trusts user
+     certificates for web pages; some apps (and Firefox, unless told otherwise) ignore them, and Android shows a standing warning that the
+     network may be monitored.
+5. On the phone, scan the QR code, or open `https://<address>:3011` and type the code. The phone stays paired until you remove it (**Settings ->
+   Phones and other devices -> Remove**), which ends its open pages at once. A phone can only forget itself; only this PC pairs new devices.
+
+`-Bind ADDR` without `-Access lan` publishes the same login-only port over plain http (nothing to trust, but anyone on the network can read the
+traffic, and a plain-http page has no push notifications, microphone or clipboard). `-Bind 0.0.0.0` listens on every adapter; with `-Access lan`
+it also needs `-LanHost <the address or name the phone opens>`.
+
+**Windows Firewall.** The installer does not change it. Docker Desktop's published ports are reachable from the network once a rule allows them;
+if the phone cannot connect, allow inbound TCP on 3011 for your private network profile, and leave Public networks blocked.
+
+**Host mode.** A paired phone has everything the page has: chats there run commands as you on this PC (`-Host`), or as the container user in
+the mounted folders (sandboxed). Pair only devices that are yours, and remove a lost phone from Settings at once. Danger-list approvals from a
+remote device over plain http are refused (approve them on the PC); over HTTPS they ask for the Face ID check as usual.
+
+**Removing Caddy's certificate authority.** Stop Caddy and delete only its volume (not `docker compose down -v`: that also deletes `build-data` and `build-home`, which hold your Claude login, all chats' state and the paired devices):
+
+```powershell
+docker compose --profile lan stop caddy-lan
+docker compose --profile lan rm -f caddy-lan
+docker volume rm build_caddy-data
+```
+
+The volume is shared with the `-Access caddy` certificates, which are simply issued again. Delete the profile on the phone too.
 
 ## Storage
 
