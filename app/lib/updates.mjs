@@ -22,8 +22,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export class Updates {
 	// cfg: updatesConfig(); version/channel: what this install runs and follows (BUILD_VERSION, UPDATE_CHANNEL); busy() -> [{why}] chats and jobs
 	// working now; notify(title, body, {kind}) -> push/toast through lib/notify.mjs; fetch: injectable for tests
-	constructor({ file, dataDir, cfg, version, channel, busy = () => [], notify = async () => 0, fetch: f = globalThis.fetch, now = () => Date.now(), log = (m) => console.log(m), waitStepMs = 5000 } = {}) {
-		Object.assign(this, { file, dataDir, cfg, version: version || '', envChannel: CHANNELS.includes(channel) ? channel : 'stable', busy, notifyFn: notify, fetch: f, now, log, waitStepMs });
+	constructor({ file, dataDir, cfg, version, channel, busy = () => [], hostClaude = () => null, voiceSvc = async () => null, notify = async () => 0, fetch: f = globalThis.fetch, now = () => Date.now(), log = (m) => console.log(m), waitStepMs = 5000 } = {}) {
+		Object.assign(this, { file, dataDir, cfg, version: version || '', envChannel: CHANNELS.includes(channel) ? channel : 'stable', busy, hostClaude, voiceSvc, notifyFn: notify, fetch: f, now, log, waitStepMs });
 		this.state = newState(); this.loaded = null; this.saving = Promise.resolve(); this.timers = []; this.flight = null; this.lastBusyAt = now(); this.lastTick = 0; this.index = null; this.updater = null; this.cancel = false;
 	}
 	get supported() { return Boolean(this.cfg.token && validVersion(this.version) && this.cfg.mode !== 'off'); }
@@ -50,7 +50,16 @@ export class Updates {
 		return j;
 	}
 	// the updater's state for the page, at most every 10 s
-	async refreshStatus() { if (this.supported && this.now() - (this.statusAt || 0) > 10_000) { this.statusAt = this.now(); await this.updaterStatus(); } }
+	// the speech service's /health (lib/voice.mjs engines()): its release version beside the app's, at most every 30 s
+	async refreshVoice() {
+		if (this.now() - (this.voiceAt || 0) < 30_000) return this.voicePending;
+		this.voiceAt = this.now();
+		this.voicePending = Promise.resolve().then(() => this.voiceSvc()).catch(() => null);
+		const h = await this.voicePending;
+		this.voicePending = null;
+		this.voiceSeen = h ? { version: typeof h.version === 'string' ? h.version.slice(0, 40) : null, stt: h.stt_model || null, tts: h.tts_engine || null, turn: Boolean(h.turn_model) } : null;
+	}
+	async refreshStatus() { const v = this.refreshVoice(); if (this.voiceSeen === undefined) await (this.voicePending || v); /* until the first answer every caller waits for it; later calls show the last answer and refresh behind it */ if (this.supported && this.now() - (this.statusAt || 0) > 10_000) { this.statusAt = this.now(); await this.updaterStatus(); } }
 	async updaterStatus() { try { return (this.updater = await this.call('GET', '/status')); } catch { return (this.updater = null); } }
 
 	/* ----- the release list ----- */
@@ -205,12 +214,20 @@ export class Updates {
 	/* ----- what the page shows ----- */
 	view() {
 		const s = this.state, t = new Date(this.now()), w = this.cfg.window;
-		const base = { supported: this.supported, version: this.version || null, channel: this.channel, mode: this.cfg.mode };
+		const base = { supported: this.supported, version: this.version || null, channel: this.channel, mode: this.cfg.mode, claude: this.hostClaude() || null, voice: this.voiceView() }; // claude: host mode's claude vs the SDK's (lib/claude-version.mjs)
 		if (!this.supported) return { ...base, reason: !this.cfg.token ? 'no updater here' : this.cfg.mode === 'off' ? 'updates are off' : 'not a release build' };
 		const next = nextWindowStart(t, w);
 		return { ...base, paused: s.paused, lastCheck: s.lastCheck, lastCheckError: s.lastCheckError, available: s.available, phase: s.phase, target: s.target, window: parseWindow(w) ? w : null, inWindow: Boolean(next && next.getTime() === t.getTime()),
 			nextWindow: next && next.getTime() !== t.getTime() ? next.getTime() : null, idleMin: this.cfg.idleMin, history: s.history, whatsNew: s.whatsNew && !s.whatsNew.seen ? s.whatsNew : null,
 			runnerNotice: s.notices?.runner ? { ...s.notices.runner, text: runnerNotice(s.notices.runner.files, { windows: Boolean(s.notices.runner.windows) }) } : null, updaterOk: this.updater ? this.updater.setupOk !== false : null, bad: s.bad };
+	}
+
+	// voice: null = no speech service answered (voice off or down); state 'differs' when both are release versions and not the same
+	voiceView() {
+		const v = this.voiceSeen;
+		if (!v) return null;
+		const state = !validVersion(v.version) || !validVersion(this.version) ? 'unknown' : v.version === this.version ? 'same' : 'differs';
+		return { ...v, state };
 	}
 
 	/* ----- timers ----- */

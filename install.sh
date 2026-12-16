@@ -437,7 +437,8 @@ if [[ $MODE == host ]]; then
 	img=$(docker compose config --images 2>/dev/null | grep -- '-app:' | head -1)
 	[[ -n $img ]] || die "could not work out the app image name (docker compose config --images)"
 	say "Installing the host runner (claude pinned from $img)…"
-	run "$HERE/runner/install-runner.sh" "$img"
+	# the pinned claude lives in the install folder, so the updater can replace it with each new image's claude (and put it back on a rollback)
+	run "$HERE/runner/install-runner.sh" --bin-dir "$INSTALL_DIR/runner/bin" "$img"
 	if [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null) != yes ]]; then
 		echo "  tip: 'loginctl enable-linger $(id -un)' keeps the runner (and so build) working while you are logged out." >&2
 	fi
@@ -459,7 +460,7 @@ cat <<EOF
 
 build is running: $origin
 Next:
-  1. Open it and sign Claude in: Settings → Claude account (or in a terminal: $( [[ $MODE == host ]] && echo "~/.local/share/build/claude, then /login" || echo "docker compose exec build claude, then /login")).
+  1. Open it and sign Claude in: Settings → Claude account (or in a terminal: $( [[ $MODE == host ]] && echo "$INSTALL_DIR/runner/bin/claude, then /login" || echo "docker compose exec build claude, then /login")).
   2. Read SECURITY.md: whoever can open this page can run commands as $( [[ $MODE == host ]] && echo "$(id -un) on this machine" || echo "the container user, in the mounted folders").
 Manage: docker compose ps | logs -f build | down    Update: git pull && ./install.sh
 EOF

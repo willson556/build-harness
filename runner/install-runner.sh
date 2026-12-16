@@ -8,17 +8,20 @@
 #   <path>   instead: a claude binary, an app/node_modules dir, or an app dir that has node_modules.
 #
 #   --prefix DIR      where build-runner and claude go          (default ~/.local/share/build)
+#   --bin-dir DIR     where the pinned claude goes instead       (default: PREFIX; install.sh passes <install>/runner/bin,
+#                     where the updater replaces it with each new image's claude: docs/features/packaging.md "Claude Code version")
 #   --socket PATH     the socket the unit serves                (default $XDG_RUNTIME_DIR/build-runner/sock)
 #   --unit-name NAME  systemd user unit name, without .service  (default build-runner)
 #   --no-systemd      only copy the files (no unit, no daemon-reload/enable)
 #   --bin-path P      in-image path of claude, if not the usual one
 #
-# Writes PREFIX/build-runner, PREFIX/claude and ~/.config/systemd/user/NAME.service, then
+# Writes PREFIX/build-runner, BIN_DIR/claude and ~/.config/systemd/user/NAME.service, then
 # `systemctl --user daemon-reload && systemctl --user enable --now NAME` (restart if it was running).
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PREFIX=$HOME/.local/share/build
 SOCKET=
+BIN_DIR=
 UNIT=build-runner
 SYSTEMD=1
 BIN_PATH=
@@ -26,11 +29,12 @@ SRC=
 APP_DIR=/opt/build/app   # docker/Dockerfile WORKDIR
 
 die() { echo "install-runner: $*" >&2; exit 1; }
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 while (($#)); do
 	case $1 in
 		--prefix) PREFIX=${2:?}; shift 2 ;;
 		--socket) SOCKET=${2:?}; shift 2 ;;
+		--bin-dir) BIN_DIR=${2:?}; shift 2 ;;
 		--unit-name) UNIT=${2:?}; shift 2 ;;
 		--no-systemd) SYSTEMD=0; shift ;;
 		--bin-path) BIN_PATH=${2:?}; shift 2 ;;
@@ -43,13 +47,14 @@ done
 [[ $UNIT =~ ^[A-Za-z0-9@_.-]+$ ]] || die "bad unit name: $UNIT"
 command -v python3 >/dev/null || die "python3 is needed on the host (the runner is stdlib-only Python 3)"
 PREFIX=$(realpath -m "$PREFIX")
+BIN_DIR=$(realpath -m "${BIN_DIR:-$PREFIX}")
 [[ -z $SOCKET ]] || SOCKET=$(realpath -m "$SOCKET")
 
 case $(uname -m) in x86_64|amd64) ARCH=x64 ;; aarch64|arm64) ARCH=arm64 ;; *) die "unsupported CPU $(uname -m)" ;; esac
 PKG=@anthropic-ai/claude-agent-sdk-linux-$ARCH
 
-mkdir -p "$PREFIX"
-tmp=$(mktemp "$PREFIX/.claude.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+mkdir -p "$PREFIX" "$BIN_DIR"
+tmp=$(mktemp "$BIN_DIR/.claude.XXXXXX"); trap 'rm -f "$tmp"' EXIT
 
 # 1. the pinned claude
 if [[ -e $SRC ]]; then
@@ -73,8 +78,8 @@ else
 fi
 chmod 755 "$tmp"
 ver=$("$tmp" --version 2>/dev/null) || die "the copied claude does not run on this host"
-mv -f "$tmp" "$PREFIX/claude"
-echo "pinned $PREFIX/claude ($ver)"
+mv -f "$tmp" "$BIN_DIR/claude"
+echo "pinned $BIN_DIR/claude ($ver)"
 
 # 2. the runner
 install -m 755 "$HERE/build-runner" "$PREFIX/build-runner"
@@ -84,7 +89,7 @@ echo "runner $PREFIX/build-runner"
 if ((SYSTEMD)); then
 	command -v systemctl >/dev/null || die "no systemctl: use --no-systemd and start $PREFIX/build-runner yourself"
 	dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user; mkdir -p "$dir"
-	exec_start="$PREFIX/build-runner --socket ${SOCKET:-%t/build-runner/sock} --claude-bin $PREFIX/claude"
+	exec_start="$PREFIX/build-runner --socket ${SOCKET:-%t/build-runner/sock} --claude-bin $BIN_DIR/claude"
 	sed -e "s|^ExecStart=.*|ExecStart=$exec_start|" -e "s|^Documentation=.*|Documentation=file://$PREFIX/build-runner|" \
 		"$HERE/build-runner.service" >"$dir/$UNIT.service"
 	echo "unit $dir/$UNIT.service"
@@ -96,6 +101,8 @@ if ((SYSTEMD)); then
 	for _ in $(seq 50); do [[ -S $sock ]] && break; sleep 0.1; done
 	[[ -S $sock ]] || die "$UNIT started but $sock did not appear (journalctl --user -u $UNIT)"
 	echo "running: CLAUDE_RUNNER=$sock"
+	# only now that the unit runs the copy in BIN_DIR: an older unit may still have pointed at this one
+	[[ $BIN_DIR == "$PREFIX" || ! -e $PREFIX/claude ]] || { rm -f "$PREFIX/claude"; echo "removed the old copy at $PREFIX/claude"; }
 else
-	echo "files only; start it with: $PREFIX/build-runner --claude-bin $PREFIX/claude${SOCKET:+ --socket $SOCKET}"
+	echo "files only; start it with: $PREFIX/build-runner --claude-bin $BIN_DIR/claude${SOCKET:+ --socket $SOCKET}"
 fi

@@ -244,3 +244,27 @@ test('boot: an apply job that failed early ends the update (history, hold, back-
 	r.u.loaded = null; r.u.bootP = null; await r.u.tick(); await r.u.flight;
 	assert.equal(r.u.state.applying, null); assert.equal(r.u.state.history[0].type, 'failed'); assert.ok(r.u.state.retryAfter > Date.now()); assert.equal(existsSync(path.join(r.D, 'restart-pending.json')), false); r.done();
 });
+
+test('voice service version beside the app: same, differs, dev, down; refreshed at most every 30 s', async () => {
+	let health = { version: '2026.12.16-1', stt_model: 'parakeet-tdt-0.6b-v2-int8', tts_engine: 'pocket', turn_model: 'smart-turn-v3.2-cpu.onnx' }, calls = 0, t = 1_000_000;
+	const u = new Updates({ cfg: { token: '', mode: 'auto' }, version: '2026.12.16-1', voiceSvc: async () => { calls++; return health; }, now: () => t });
+	assert.equal(u.view().voice, null, 'nothing asked yet');
+	await u.refreshStatus();
+	assert.deepEqual(u.view().voice, { version: '2026.12.16-1', stt: 'parakeet-tdt-0.6b-v2-int8', tts: 'pocket', turn: true, state: 'same' });
+	health = { ...health, version: '2026.12.15-5' };
+	await u.refreshStatus();
+	assert.equal(calls, 1, 'cached for 30 s');
+	t += 31_000; await u.refreshVoice();
+	assert.equal(u.view().voice.state, 'differs');
+	health = { ...health, version: 'dev' }; t += 31_000; await u.refreshVoice();
+	assert.equal(u.view().voice.state, 'unknown', 'a tree run has no release version');
+	health = null; t += 31_000; await u.refreshVoice();
+	assert.equal(u.view().voice, null, 'voice off or down');
+	let release; const slow = new Updates({ cfg: { token: '', mode: 'auto' }, version: '2026.12.16-1', voiceSvc: () => new Promise((r) => { release = () => r({ version: '2026.12.16-1' }); }) });
+	const first = slow.refreshStatus(), second = slow.refreshStatus();
+	await new Promise((r) => setImmediate(r)); release(); await second;
+	assert.equal(slow.view().voice?.state, 'same', 'a second caller during the first probe waits for its answer instead of showing "not running"'); await first;
+	const broken = new Updates({ cfg: { token: '', mode: 'auto' }, version: 'dev', voiceSvc: () => { throw new Error('boom'); } });
+	await broken.refreshStatus();
+	assert.equal(broken.view().voice, null, 'a failing probe is "not running", never an error');
+});

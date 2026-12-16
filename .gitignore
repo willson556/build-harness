@@ -4,3 +4,4 @@ scratch/
 app/restart-check.sh
 __pycache__/
 demo/
+runner/bin/

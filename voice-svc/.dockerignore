@@ -1,0 +1,4 @@
+# the local Chatterbox add-on never goes into the image (and scripts/export-public.sh leaves it out of the public repo)
+addons
+tests
+**/__pycache__

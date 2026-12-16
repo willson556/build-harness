@@ -16,6 +16,7 @@ const ALL = [/^app\/public\/(app\.js|app\.css|index\.html|sw\.js|js\/core\.js)$/
 // page files -> the checks that cover them (beyond CORE)
 const SMOKE_MAP = [
 	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-row-menu-key']],
+	[/^app\/public\/js\/updates\.js$/, ['updates-voice-stub']], // Settings → Updates (opened from Address and version)
 	[/^app\/public\/js\/keys\.js$/, ['e2e-keys-platform', 'shell-*', 'stash-stub', 'sheets-stub']], // keys on every platform, layout and IME
 	[/^app\/public\/js\/row-menu-key\.js$/, ['e2e-row-menu-key', 'e2e-shortcuts', 'sidebar-stub']], // a sidebar row's menu from the keyboard
 	[/^app\/public\/js\/(shortcuts|chat-sheets|tabkeys)\.js$/, ['e2e-shortcuts', 'e2e-link-rclick', 'sheets-stub']], // the shortcut list and the keys it adds (docs/features/keyboard-shortcuts.md)

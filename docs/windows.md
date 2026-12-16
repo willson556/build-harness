@@ -52,7 +52,7 @@ its channel. `-Version V` installs one release. A stable channel with no release
 | `-Host` | host mode (below); needs `-History` |
 | `-Sandboxed` | back from host mode: Claude inside the container again; removes the runner's scheduled task |
 | `-History C:\Users\you\code` | your projects folder: chats work there, and this PC's Claude Code chats under it are shared with build, both ways (`claude --resume` finds chats started in build). Without it chats work in `.\workspace` and nothing is shared |
-| `-Voice` | also run the voice service (speech recognition and synthesis). A large download and up to 3 GB of memory; off by default |
+| `-Voice` | not needed any more: voice (speech recognition and synthesis) runs by default, up to 3 GB of memory and about 1 GB of models downloaded on first start. `VOICE_ON=0` in `.env` turns it off |
 | `-Access caddy -Domain NAME -Allow LIST` / `-Access proxy ...` | reach build from phones: bundled Caddy with a certificate, or your own reverse proxy (see the README's "Reaching it") |
 | `-Access lan -Bind ADDR` | a phone on your network, over HTTPS with a certificate Caddy makes itself (below). `ADDR` is this PC's LAN or VPN address |
 | `-Bind ADDR` | the same without the certificate: plain http on that address. Only on a network you trust |

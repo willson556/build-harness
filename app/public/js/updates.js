@@ -1,6 +1,7 @@
 // Updates (stage B of the packaged build's continuous deployment; lib/updates.mjs, routes/updates.mjs, docs/features/packaging.md "Updates").
 // Settings → This device → Address and version shows one summary line and opens this sheet: version, channel (stable/edge), last check,
 // the next update window, "Update now", "Pause updates", what's new after an update, a persistent notice when a host-mode runner changed,
+// in host mode the host's Claude Code version (a warning when it is older than the SDK's, lib/claude-version.mjs),
 // and the history (updated / rolled back and why). Only where the install has an updater sidecar: elsewhere GET /api/updates says
 // `supported: false` and the summary stays empty. Loaded when App Settings opens (settings.js updMod()); nothing runs at load.
 import { h, api, ago, toast, fail } from '/js/core.js';
@@ -17,12 +18,21 @@ const line = (v) => {
 	if (v.available) return `Update ${v.available.version} available`;
 	return v.paused ? 'Updates paused' : v.lastCheck ? 'Up to date' : 'Not checked yet';
 };
+// the speech service's version beside the app's: it updates with the app (same release, same updater run), so a difference means it did not
+function voiceRow(v) {
+	const s = v.voice;
+	if (!s) return [h('div', { class: 'sub', id: 'updates-voice' }, 'Voice service: not running (voice is off, or still starting)')];
+	if (s.state === 'differs') return [h('div', { class: 'sub note bad mt-3', id: 'updates-voice' }, `The voice service runs ${s.version}, the app ${v.version}. It normally updates with the app: check the voice container (docker compose ps) or update again.`)];
+	return [h('div', { class: 'sub', id: 'updates-voice' }, `Voice service ${s.version || 'dev'}${s.stt ? ` · ${s.stt}` : ''}${s.turn ? ' · Smart Turn' : ''}`)];
+}
+
 /* The summary row inside Address and version: empty (nothing at all) without an updater. */
 function updatesSummary(box) {
 	api('GET', '/api/updates').then((v) => {
 		if (!v.supported) return;
 		box.replaceChildren(h('div', { class: 'sub' }, `Updates: ${line(v)} · ${v.channel}${v.mode !== 'auto' ? ` · ${v.mode}` : ''}`),
 			v.runnerNotice ? h('div', { class: 'sub note bad' }, v.runnerNotice.text) : null,
+			v.claude?.state === 'older' ? h('div', { class: 'sub note bad', id: 'updates-claude-old' }, v.claude.text) : null,
 			h('button', { class: 'pill-btn mt-2', id: 'updates-open', type: 'button', onclick: () => updatesSheet() }, v.whatsNew ? 'Updates · what is new' : 'Updates'));
 	}, () => {});
 	return box;
@@ -37,12 +47,14 @@ function updatesSheet() {
 	const stop = () => clearTimeout(timer);
 	const paint = (v) => {
 		if (!root.isConnected) return stop();
-		if (!v.supported) { body.replaceChildren(h('div', { class: 'sub' }, `Version ${v.version || 'dev'}. Nothing updates this install from here (${v.reason || 'no updater'}).`)); return; }
+		if (!v.supported) { body.replaceChildren(h('div', { class: 'sub' }, `Version ${v.version || 'dev'}. Nothing updates this install from here (${v.reason || 'no updater'}).`), ...voiceRow(v)); return; }
 		const busy = Boolean(PHASE[v.phase]) || v.updaterOk === false;
 		const rows = [];
 		if (v.updaterOk === false) rows.push(h('div', { class: 'sub note bad', id: 'updates-setup' }, 'The updater is not set up for this folder yet: run install.sh (install.ps1 on Windows) once, then reload.'));
 		rows.push(h('div', { class: 'sub' }, `Version ${v.version}${v.mode !== 'auto' ? ` · updates: ${v.mode === 'notify' ? 'tell only' : 'off'} (UPDATE_MODE in .env)` : ''}`));
+		rows.push(...voiceRow(v));
 		if (v.runnerNotice) rows.push(h('div', { class: 'sub note bad mt-3', id: 'updates-runner' }, v.runnerNotice.text), h('button', { class: 'pill-btn mt-2', type: 'button', onclick: async () => { const r = await post('/api/updates/dismiss', { what: 'runner' }); if (r) paint(r); } }, 'Done, hide this'));
+		if (v.claude?.have) rows.push(h('div', { class: v.claude.state === 'older' ? 'sub note bad mt-3' : 'sub', id: 'updates-claude' }, v.claude.state === 'older' ? v.claude.text : `Claude Code ${v.claude.have} on this computer${v.claude.expect && v.claude.state !== 'same' ? ` (this build ships ${v.claude.expect}; newer is fine)` : ''}`));
 		if (v.whatsNew) rows.push(h('h3', { class: 'mt-3' }, `What's new in ${v.whatsNew.version}`), h('ul', { id: 'updates-new' }, ...v.whatsNew.changes.map((c) => h('li', null, c))),
 			h('button', { class: 'pill-btn mt-2', type: 'button', onclick: async () => { const r = await post('/api/updates/dismiss', { what: 'whatsnew' }); if (r) paint(r); } }, 'Got it'));
 		rows.push(h('h3', { class: 'mt-3' }, 'Channel'),

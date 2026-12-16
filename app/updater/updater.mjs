@@ -3,7 +3,8 @@
 //   - download a release bundle (only a version listed in the channel's releases.json, only from the configured release address),
 //     check its sha256, unpack it to a staging folder, `docker compose pull`                        POST /prepare {version}
 //   - back up the files the bundle replaces, lay the bundle over the install folder (never .env), move BUILD_TAG, `docker compose up -d`
-//     for every service except itself, check /healthz and `claude --version` in the new app, and put the old files and tag back if that
+//     for every service except itself, check /healthz, `claude --version` and the SDK handshake (tools/sdk-handshake.mjs) in the new app,
+//     in Linux host mode put the new image's claude in <install>/runner/bin (lib/host-claude-swap.mjs), and put the old files, tag and claude back if that
 //     fails within UPDATE_HEALTH_TIMEOUT_S (3 min)                                                   POST /apply {version}
 //   - change UPDATE_CHANNEL in .env                                                                  POST /channel {channel}
 //   - report what it is doing and the last result                                                    GET /status
@@ -16,6 +17,7 @@ import { promises as fs } from 'node:fs';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { swapHostClaude, restoreHostClaude } from '../lib/host-claude-swap.mjs';
 import { validVersion, cmpVersion, tagMoves, envGet, envSet, composeFiles, hostModeOf, windowsOf, runnerChanged, RUNNER_FILES, parseSha, indexUrl, bundleUrl, CHANNELS } from '../lib/updates-core.mjs';
 
 const E = process.env;
@@ -136,9 +138,20 @@ async function buildCid() { const r = await compose(['ps', '-q', 'build']); retu
 async function claudeVersion(cid) { if (!cid) return null; const r = await run('docker', ['exec', cid, 'claude', '--version'], { timeoutMs: 30_000 }); return r.code ? null : r.out.split('\n').pop().trim(); }
 async function services() { const r = await compose(['config', '--services']); return r.code ? [] : r.out.split('\n').map((x) => x.trim()).filter((x) => x && x !== 'updater'); }
 async function upAll() { const sv = await services(); if (!sv.length) return { code: 1, out: 'no services to start (docker compose config --services)' }; return compose(['up', '-d', ...sv], { timeoutMs: 10 * 60_000 }); }
-// the new app answers /healthz AND runs claude, and (for a version-pinned tag) is the release we asked for
-async function healthy(version, pinned, timeoutS = HEALTH_S) {
-	const end = Date.now() + timeoutS * 1000; let why = 'the app did not start';
+// the SDK handshake (app/tools/sdk-handshake.mjs): claude started the way chats start it (through the host runner in host mode) answers the
+// SDK's initialize, no model call; an older app without the tool (a rollback to a release from before it) is not asked
+async function handshake(cid, timeoutS) {
+	const has = await run('docker', ['exec', cid, 'sh', '-c', 'test -f tools/sdk-handshake.mjs && echo yes || echo no'], { timeoutMs: 20_000 });
+	if (has.code || !/^(yes|no)$/m.test(has.out)) return { ok: false, error: `could not look inside the app: ${has.out.slice(-200)}` }; // the container is down, not a missing tool
+	if (/^no$/m.test(has.out)) return { ok: true, skipped: true };
+	const r = await run('docker', ['exec', cid, 'node', 'tools/sdk-handshake.mjs', '--timeout-s', String(timeoutS)], { timeoutMs: (timeoutS + 15) * 1000 });
+	let j = null; try { j = JSON.parse(r.out.split('\n').filter((l) => l.startsWith('{')).pop() || ''); } catch {}
+	return j?.ok ? j : { ok: false, error: j?.error || r.out.slice(-200) || `exit ${r.code}` };
+}
+// the new app answers /healthz AND runs claude, and (for a version-pinned tag) is the release we asked for; then onReady (Linux host mode: the
+// host's claude follows the image; a failure there fails the check at once), then the SDK handshake, all inside the same window
+async function healthy(version, pinned, timeoutS = HEALTH_S, { onReady = null } = {}) {
+	const end = Date.now() + timeoutS * 1000; let why = 'the app did not start', ready = false;
 	while (Date.now() < end) {
 		const cid = await buildCid();
 		if (cid) {
@@ -151,7 +164,13 @@ async function healthy(version, pinned, timeoutS = HEALTH_S) {
 					const v = pinned ? (await run('docker', ['exec', cid, 'printenv', 'BUILD_VERSION'], { timeoutMs: 20_000 })).out : version;
 					if (!c) why = 'claude --version fails in the app';
 					else if (v !== version) why = `the app runs ${v || 'no version'}, not ${version}`;
-					else return { ok: true, claude: c };
+					else {
+						if (onReady && !ready) { try { await onReady(cid, c); } catch (e) { return { ok: false, reason: e.message }; } ready = true; }
+						const left = Math.floor((end - Date.now()) / 1000);
+						const hs = left >= 5 ? await handshake(cid, Math.min(45, left)) : { ok: false, error: 'no time left in the health window' };
+						if (hs.ok) return { ok: true, claude: c, handshake: hs.skipped ? 'skipped' : `${hs.ms} ms` };
+						why = `the SDK handshake failed: ${hs.error}`;
+					}
 				}
 			} else why = 'the app container is not running';
 		}
@@ -185,9 +204,11 @@ async function apply(version) {
 		for (const f of replaced) { const dst = path.join(MOUNT, f); await fs.mkdir(path.dirname(dst), { recursive: true }); await fs.copyFile(path.join(backup, f), dst).catch(() => {}); }
 		for (const f of created) await fs.rm(path.join(MOUNT, f), { force: true }).catch(() => {});
 		await fs.copyFile(path.join(backup, '.env'), envFile()).catch(() => {});
+		if (result.hostClaude?.replaced) result.hostClaude.restored = await restoreHostClaude({ mount: MOUNT, backup, own: own_ }).catch(() => false);
 		const up = await upAll();
 		const h = up.code ? { ok: false, reason: up.out.slice(-200) } : await healthy(fromVersion, false, HEALTH_S);
 		await clearHold();
+		if (result.hostClaude?.replaced && !result.hostClaude.restored) reason += ' (and the previous claude could not be put back on the host: run install.sh again)';
 		return { ...result, ok: false, rolledBack: true, rollbackHealthy: h.ok, reason, finishedAt: Date.now() };
 	};
 	let fin;
@@ -207,9 +228,18 @@ async function apply(version) {
 		if (up.code) fin = await rollback(`docker compose up failed: ${up.out.slice(-200)}`);
 		else {
 			setStep('checking that it works');
-			const h = await healthy(version, tagMoves(s.tag));
+			// Linux host mode: once the new app runs, its claude goes to the host runner (lib/host-claude-swap.mjs); never on Windows
+			const onReady = s.hostMode && !s.windows ? async (cid, c) => {
+				setStep('putting the new claude on the host');
+				result.hostClaude = await swapHostClaude({ mount: MOUNT, backup, expect: c, own: own_,
+					copyOut: async (dst) => { const r = await run('docker', ['cp', '-L', `${cid}:/usr/local/bin/claude`, dst], { timeoutMs: 120_000 }); if (r.code) throw new Error(`docker cp failed: ${r.out.slice(-200)}`); },
+					versionOf: async (f) => { const r = await run(f, ['--version'], { timeoutMs: 30_000 }); if (r.code) throw new Error(`${path.basename(f)} --version failed: ${r.out.slice(-200)}`); return r.out.split('\n').pop().trim(); } });
+				if (result.hostClaude.skipped) log(`host claude: ${result.hostClaude.skipped}`);
+				setStep('checking that it works');
+			} : null;
+			const h = await healthy(version, tagMoves(s.tag), HEALTH_S, { onReady });
 			if (!h.ok) fin = await rollback(h.reason);
-			else { await clearHold(); fin = { ...result, ok: true, claudeChanged: Boolean(claudeBefore && h.claude && claudeBefore !== h.claude), finishedAt: Date.now() }; }
+			else { await clearHold(); fin = { ...result, ok: true, claudeChanged: Boolean(claudeBefore && h.claude && claudeBefore !== h.claude), handshake: h.handshake || null, finishedAt: Date.now() }; }
 		}
 	} catch (e) { fin = await rollback(`the update stopped: ${e.message}`); }
 	last = fin; await writeJson(lastFile, fin);
@@ -219,8 +249,12 @@ async function apply(version) {
 	if (fin.ok) selfUpdate().catch((e) => log('self update:', e.message));
 	return fin;
 }
-async function prune() { // keep the three newest backups
-	try { const d = path.join(WORK, 'backup'); const l = (await fs.readdir(d)).sort(); for (const x of l.slice(0, Math.max(0, l.length - 3))) await fs.rm(path.join(d, x), { recursive: true, force: true }); } catch {}
+async function prune() { // keep the three newest backups; the host claude (a few hundred MB) only in the newest, the one a rollback would use
+	try {
+		const d = path.join(WORK, 'backup'); const l = (await fs.readdir(d)).sort();
+		for (const x of l.slice(0, Math.max(0, l.length - 3))) await fs.rm(path.join(d, x), { recursive: true, force: true });
+		for (const x of l.slice(Math.max(0, l.length - 3), -1)) await fs.rm(path.join(d, x, 'runner', 'bin'), { recursive: true, force: true });
+	} catch {}
 }
 async function selfUpdate() {
 	const o = await own(); if (!o.image) return;

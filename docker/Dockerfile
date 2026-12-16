@@ -48,10 +48,12 @@ ENV BUILD_VERSION=$BUILD_VERSION
 ENV HOST=0.0.0.0 PORT=3009 DATA_DIR=/data PROJECTS_DIR=/workspace SCRATCH_DIR=/data/scratch \
     CHAT_SCOPE=0 TERM_SCOPE=0 VOICE_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
     XDG_RUNTIME_DIR=/run/build BUILD_CTL_SOCKET=/run/build/build-ctl.sock \
-    DESKTOP_FIREFOX=firefox-esr
+    DESKTOP_FIREFOX=firefox-esr DISABLE_AUTOUPDATER=1
 # The login-only remote listener (lib/remote-access.mjs): compose publishes it only when asked (BUILD_BIND, compose.remote.yaml, or the lan
 # profile). BUILD_IN_DOCKER turns on the Docker-only checks (a request to 3009 by a non-loopback IP is refused; boot-log warning on a wide DIRECT_ALLOW).
 ENV REMOTE_PORT=3011 BUILD_IN_DOCKER=1
+# DISABLE_AUTOUPDATER: claude moves only with a release (the SDK in package-lock.json), never by updating itself inside the container, so an
+# image is what its release tested and the updater's rollback puts back exactly that (docs/research/2026-12-15-claude-version-currency.md).
 # XDG_RUNTIME_DIR: the runtime folder a systemd login would give (compose mounts a RAM-only tmpfs there): build's control socket
 # (buildctl tools in every chat, new_chat/dispatch, the concierge, build-wake), RAM-only secret forms and desktop sockets live in it.
 # BUILD_CTL_SOCKET is set too because build-wake (tools/build-wake) falls back to /run/user/$UID, not to XDG_RUNTIME_DIR.

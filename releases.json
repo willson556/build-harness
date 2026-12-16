@@ -1,9 +1,47 @@
 {
   "channels": {
-    "edge": "2026.12.15-5",
+    "edge": "2026.12.15-6",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.15-6",
+      "date": "2026-12-16",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.15-6",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:8e6e894bb59fd12ba3fd3779899cda12f72752eb43e97f618633575720eb0a91",
+          "sizeBytes": 4094990867
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.15-6",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:37ac7d4e0ecdc9d1d70d746512d0bdfed41145ba2ade6a03669958c8196a3a03",
+          "sizeBytes": 2668640729
+        }
+      },
+      "changes": [
+        "Voice-pkg second look: swap survives a missing Pipecat Silero file, killed downloads' .part files cleaned after 10 min, a deploy landing while a waiter is...",
+        "Voice-pkg review fixes: per-file model locks and unique download names, Pocket voices not held up by other downloads, Kokoro files pinned one by one, one...",
+        "Voice: live's speech service moves into build-harness (voice-svc/speech), Chatterbox as a local add-on, voice on everywhere, voice round trip in pkg-check",
+        "Claude Code version stays current on every platform: nightly bump chat, real-claude e2e, host claude check, Linux host claude follows the image, updater SDK..."
+      ]
+    },
     {
       "version": "2026.12.15-5",
       "date": "2026-12-16",

@@ -18,7 +18,7 @@ export function voiceRoutes({ voice, voiceView, mics, chat, UUID, ORIGINS }) {
 	return [
 		['GET', '/api/voice/state', exact('/api/voice/state', async ({ req, res }) => {
 			const eng = await voice.engines();
-			return json(res, 200, { engines: Boolean(eng), voices: eng?.voices || [], voice: voice.cfg.voice || eng?.voice || null, speed: voice.speed, echo: voice.echoLevel, chatterboxKnobs: voice.cfg.chatterboxKnobs || {}, token: voice.token, askUrl: `${[...ORIGINS][0]}/api/voice/ask`, kept: await voice.audio.usage() });
+			return json(res, 200, { engines: Boolean(eng), voices: eng?.voices || [], voice: voice.cfg.voice || eng?.voice || null, speed: voice.speed, echo: voice.echoLevel, chatterboxKnobs: voice.cfg.chatterboxKnobs || {}, service: eng ? { version: eng.version || null, stt: eng.stt_model || null, turn: Boolean(eng.turn_model) } : null, token: voice.token, askUrl: `${[...ORIGINS][0]}/api/voice/ask`, kept: await voice.audio.usage() });
 		})],
 		['GET', '/api/voice/events', exact('/api/voice/events', async ({ req, res, url }) => {
 			const v = await voiceView(url.searchParams.get('session'));

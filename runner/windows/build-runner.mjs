@@ -251,6 +251,14 @@ function parseArgs(argv) {
 	return o;
 }
 
+// -1, 0, 1 for two x.y.z versions; 0 when either is missing
+export function cmpVer(a, b) {
+	const x = (/^(\d+)\.(\d+)\.(\d+)/.exec(String(a || '')) || []).slice(1).map(Number), y = (/^(\d+)\.(\d+)\.(\d+)/.exec(String(b || '')) || []).slice(1).map(Number);
+	if (x.length !== 3 || y.length !== 3) return 0;
+	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+	return 0;
+}
+
 async function main() {
 	const o = parseArgs(process.argv.slice(2));
 	if (o.log) try { if (fs.statSync(o.log).size > 5 << 20) fs.renameSync(o.log, o.log + '.old'); } catch {} // one old log kept
@@ -262,7 +270,11 @@ async function main() {
 		if (e) return log(`warning: ${o.claudeBin} --version failed: ${e.message}`);
 		const have = (/\d+\.\d+\.\d+/.exec(out) || [''])[0];
 		log(`claude ${have} at ${o.claudeBin}`);
-		if (o.expectVersion && have && have !== o.expectVersion) log(`warning: build's image expects claude ${o.expectVersion}; this PC has ${have} (a mismatch usually works; if chats fail to start, install ${o.expectVersion})`);
+		// --expect-version is the image's claude at install time (install.ps1). Newer here is fine: claude.exe updates itself and keeps old flags
+		// working. Older is the risky pairing (the SDK may pass a flag it does not know). build itself checks again on every boot (lib/claude-version.mjs).
+		const c = cmpVer(have, o.expectVersion);
+		if (c > 0) log(`claude ${have} is newer than the ${o.expectVersion} build's image ships: fine`);
+		else if (c < 0) log(`warning: claude ${have} is older than the ${o.expectVersion} build's image expects; chats may fail to start. Run "claude update" in PowerShell.`);
 	});
 	const server = net.createServer((s) => runner.handle(s));
 	server.on('error', (e) => { log(`cannot listen on ${o.bind}:${o.port}: ${e.message}`); process.exit(1); });
