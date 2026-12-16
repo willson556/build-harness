@@ -1,0 +1,565 @@
+# build installer for Windows (Docker Desktop): the counterpart of install.sh. Writes .env, gets the images and starts the stack.
+# Run it again, from a newer download, to update: it waits for running chats first and checks the new version is healthy.
+#
+# One line (this file on its own, not inside a release bundle: it downloads the bundle, checks it, unpacks it and runs the
+# install.ps1 inside; running it again is an update). Mirrors install.sh's bootstrap.
+#   irm https://github.com/xbenng/build-harness/releases/latest/download/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/xbenng/build-harness/main/install.ps1))) -Channel edge -Dir C:\build
+# (the second form takes options and is the one to use for edge, the newest release; the first needs a stable release, which
+# does not exist until one is promoted. Both need the SHA-256 file published next to the bundle: without it nothing is installed.)
+# The bundle (build-<version>.tar.gz) has one top folder: extract it into the install folder with
+#   tar -xzf build-<version>.tar.gz --strip-components=1 -C <install folder>      (the folder must exist; .env and workspace are not in it)
+#
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 [options]
+#
+#   -Host                 host mode: every chat's Claude runs as a Windows process on this PC (full access as you, like a
+#                         terminal); everything else stays in Docker. Needs Claude Code for Windows, Git for Windows, Node.js 18+.
+#                         Needs -History (your projects folder). See docs\windows.md.
+#   -Sandboxed            back from host mode: Claude runs inside the container again (removes the runner's scheduled task)
+#   -History FOLDER       share this PC's Claude Code chats under FOLDER (your projects folder) with build, both ways; FOLDER is
+#                         also where chats work. Without it, chats work in .\workspace and no history is shared. (-Projects: same)
+#   -Access local|caddy|proxy
+#                         local (default): only this PC's browser, http://localhost:PORT.
+#                         caddy: the bundled Caddy gets a TLS certificate for -Domain (ports 80/443 must reach this PC).
+#                         proxy: your own reverse proxy on this PC forwards to 127.0.0.1:PORT.
+#   -Domain NAME          hostname for -Access caddy/proxy (build.example.com)
+#   -Allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
+#   -Voice                also run the voice service (speech recognition and synthesis; a large image, up to 3 GB of memory)
+#   -Name NAME            your name, as prompts refer to you (default "the user")
+#   -Port N               port on 127.0.0.1 (default 3009)
+#   -Owner OWNER          GHCR owner to pull the images from (a new .env takes the one in .env.example; "owner" is a placeholder)
+#   -Tag TAG              image tag (default: the release this download is, or latest)
+#   -Build                build the images here instead of pulling them
+#   -LocalImages          use the images already on this PC: no pull, no build
+#   -ClaudeBin PATH       host mode: claude.exe to use (default %USERPROFILE%\.local\bin\claude.exe)
+#   -Force                write a new .env even if one exists (the old one is kept as .env.bak)
+#   -Now                  an update: do not wait for running chats (they are cut short)
+#   -Wait MIN             an update: wait at most MIN minutes for running chats and jobs to finish (default 45), then give up
+#   -DryRun               print what would be written and done; change nothing
+#   -Down                 stop build (its data stays; the host runner, if any, keeps running)
+#   -Channel stable|edge  update channel written to .env as UPDATE_CHANNEL. Without it a new install is stable and an existing one
+#                         keeps its channel. On its own (the one-liner) the script downloads the matching bundle: stable = the
+#                         latest release, edge = the newest including pre-releases.
+#   -Version V            one-liner only: install release V (overrides -Channel for the download)
+#   -Dir FOLDER           one-liner only: where the bundle is unpacked (default %USERPROFILE%\build)
+#
+# Storage: the app's state and home are Docker named volumes (compose.windows.yaml), your projects a normal folder.
+param(
+  [Alias("Host")][switch]$HostMode, [switch]$Sandboxed,
+  [Alias("Projects")][string]$History = "",
+  [ValidateSet("local", "caddy", "proxy")][string]$Access = "local",
+  [string]$Domain = "", [string]$Allow = "", [switch]$Voice, [string]$Name = "",
+  [int]$Port = 0, [string]$Owner = "", [string]$Tag = "", [switch]$Build, [switch]$LocalImages,
+  [string]$ClaudeBin = "", [switch]$Force, [switch]$Now, [int]$Wait = 45, [switch]$DryRun, [switch]$Down,
+  [string]$Channel = "", [string]$Version = "", [string]$Dir = ""
+)
+# ---------- one-line install: when this file is not inside a release bundle (irm | iex, or the file on its own) ----------
+# $PSScriptRoot is empty when the text comes from iex or a script block, and a bundle has compose.yaml next to install.ps1.
+# Nothing here touches an existing install until the new bundle is downloaded and its checksum has matched; then the bundle's
+# own install.ps1 does the update (it waits for busy chats). Written as a function that returns a code, not exit: under iex, exit
+# would close the user's PowerShell window. Under iex the param() block above is plain assignments in the user's session, so no
+# [Validate*] attribute may reject its own default (the values are checked by hand), and the variables are removed again below.
+# BUILD_RELEASE_BASE / BUILD_RELEASE_RAW override the addresses (tests, mirrors).
+function Invoke-Bootstrap($bound) {
+  $ErrorActionPreference = "Continue"   # local to this function
+  $base = $env:BUILD_RELEASE_BASE; if (-not $base) { $base = "https://github.com/xbenng/build-harness/releases" }
+  $raw = $env:BUILD_RELEASE_RAW; if (-not $raw) { $raw = "https://raw.githubusercontent.com/xbenng/build-harness/main" }
+  $base = $base.TrimEnd('/'); $raw = $raw.TrimEnd('/')
+  $tmp = $null
+  function Http-Status($ex) { while ($ex) { if ($ex -is [System.Net.WebException] -and $ex.Response) { return [int]$ex.Response.StatusCode }; $ex = $ex.InnerException }; return 0 }
+  function Q($v) { return "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent([string]$v) + "'" }   # also the curly quotes PowerShell treats as single quotes
+  try {
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }   # TLS 1.2 on Windows PowerShell 5.1
+    $Channel = $bound["Channel"]; $Version = $bound["Version"]; $Dir = $bound["Dir"]
+    if ($Channel -and $Channel -ne "stable" -and $Channel -ne "edge") { throw "-Channel must be stable or edge" }
+    $dir = $Dir
+    if ($dir) { $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir) }
+    else {
+      $dir = Join-Path $env:USERPROFILE "build"
+      if (-not (Test-Path (Join-Path $dir ".env")) -and (Get-Command docker -ErrorAction SilentlyContinue)) {
+        # every install folder is the same compose project ("build"): one made by hand elsewhere must be updated, not duplicated
+        $ids = @(docker ps -a -q --filter "label=com.docker.compose.project=build" 2>$null | Where-Object { $_ })
+        if ($LASTEXITCODE -eq 0 -and $ids.Count) {
+          # (a --format with quotes inside would lose them on the way to docker.exe in Windows PowerShell 5.1: read the JSON instead)
+          $dirs = @()
+          try {
+            $info = @(docker inspect @ids 2>$null | Out-String | ConvertFrom-Json)
+            $dirs = @($info | ForEach-Object { $_.Config.Labels.'com.docker.compose.project.working_dir' } | Where-Object { $_ } | Sort-Object -Unique)
+          } catch { }
+          $ok = $dirs.Count -eq 1 -and (Test-Path -LiteralPath $dirs[0]) -and ((Test-Path -LiteralPath (Join-Path $dirs[0] "install.ps1")) -or (Test-Path -LiteralPath (Join-Path $dirs[0] "deploy.ps1"))) -and
+            (@("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml") | Where-Object { Test-Path -LiteralPath (Join-Path $dirs[0] $_) })
+          if ($ok) { $dir = $dirs[0]; Write-Host "install: build is already installed in ${dir}: updating that folder (pass -Dir to choose another)" }
+          elseif ($dirs.Count -eq 1 -and -not (Test-Path -LiteralPath $dirs[0])) { throw "build containers exist, labelled with the folder $($dirs[0]), which no longer exists; pass -Dir <folder>" }
+          else { throw "build containers already exist but their install folder could not be told (found: $($dirs -join ', ')); pass -Dir <folder>" }
+        }
+      }
+    }
+    $envFile = Join-Path $dir ".env"
+    $envCh = ""
+    if (Test-Path $envFile) {
+      foreach ($l in [System.IO.File]::ReadAllLines($envFile)) { if ($l -match '^UPDATE_CHANNEL=(.*)$') { $envCh = $Matches[1].Trim() } }
+    }
+    # the installer inside the bundle (or the one already there, for -Down) gets the user's other options; -Dir and -Version are only for this step
+    $fwd = @()
+    foreach ($k in $bound.Keys) {
+      if ($k -eq "Dir" -or $k -eq "Version") { continue }
+      $v = $bound[$k]
+      if ($k -eq "History" -or $k -eq "ClaudeBin") { if ($v) { $v = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($v) } }   # relative to where the user is
+      if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v.IsPresent) { $fwd += "-$k" } }
+      elseif ("$v" -ne "") { $fwd += "-$k"; $fwd += "$v" }
+    }
+    $exe = Join-Path $PSHOME "powershell.exe"; if (-not (Test-Path $exe)) { $exe = Join-Path $PSHOME "pwsh.exe" }   # not $PID's own path: that is powershell_ise.exe under the ISE
+    function Run-Inner($inner, $list) {
+      # -EncodedCommand with every value single-quoted: -File would mangle a value ending in a backslash or holding a double quote
+      $cmd = "& " + (Q $inner); $i = 0
+      while ($i -lt $list.Count) {
+        $item = [string]$list[$i]
+        if ($sw -contains $item) { $cmd += " $item"; $i++ }
+        else { $cmd += " $item " + (Q ([string]$list[$i + 1])); $i += 2 }
+      }
+      # the installer's own exit code; a script that does not even parse gives no code, only a failed $?
+      $cmd = "`$global:LASTEXITCODE = 0; " + $cmd + "; `$ok = `$?; `$c = `$LASTEXITCODE; if (`$c) { exit `$c }; if (-not `$ok) { exit 1 }; exit 0"
+      $b64 = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($cmd))
+      & $exe -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand $b64 2>&1 | Out-Host   # Out-Host: the output goes to the screen, not into this function's result
+      return [int]$LASTEXITCODE
+    }
+    $sw = @("-HostMode", "-Sandboxed", "-Voice", "-Build", "-LocalImages", "-Force", "-Now", "-DryRun", "-Down")
+    if ($bound["Down"]) {   # stopping needs no download: the installer that is already there does it
+      $inner = Join-Path $dir "install.ps1"
+      if (-not (Test-Path $inner)) { throw "-Down: no install found in $dir (pass -Dir <folder>)" }
+      return (Run-Inner $inner @("-Down"))
+    }
+    # no -Channel: an existing install keeps the channel in its .env, a new one is stable
+    $ch = $Channel; if (-not $ch) { $ch = $envCh }; if (-not $ch) { $ch = "stable" }
+    if ($ch -ne "stable" -and $ch -ne "edge") { throw "-Channel must be stable or edge (.env has '$ch')" }
+    if (-not $Channel -and $envCh -and $bound["Force"]) { $fwd += "-Channel"; $fwd += $envCh }   # -Force writes a new .env: keep the channel this install is on
+    $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"   # Windows' own tar: Git's GNU tar would read C: as a host name
+    if (-not (Test-Path $tarExe)) { $c = Get-Command tar -ErrorAction SilentlyContinue; if ($c) { $tarExe = $c.Source } else { throw "tar is needed (Windows 10 build 17063 or newer has it)" } }
+    $wc = New-Object System.Net.WebClient
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    $ver = $Version
+    if (-not $ver) {
+      $idx = $null
+      if ($ch -eq "stable") {
+        try { $idx = $wc.DownloadString("$base/latest/download/releases.json") }
+        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no stable release yet at $base (try -Channel edge)" } else { throw "network error reading $base/latest/download/releases.json: $($_.Exception.Message)" } }
+      } else {
+        try { $idx = $wc.DownloadString("$raw/releases.json") }
+        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no release list at $raw/releases.json" } else { throw "network error reading $raw/releases.json: $($_.Exception.Message)" } }
+      }
+      try { $j = ($idx.TrimStart([char]0xFEFF) | ConvertFrom-Json) } catch { throw "the release list is not readable: $($_.Exception.Message)" }
+      if ($j -and $j.channels) { $ver = [string]$j.channels.$ch }
+      if (-not $ver) {
+        if ($ch -eq "stable") { throw "the stable channel has no release yet (try -Channel edge)" } else { throw "the $ch channel has no release yet" }
+      }
+    }
+    if ($ver -notmatch '^\d{4}\.\d{2}\.\d{2}-\d+$') { throw "odd version '$ver'" }
+    $n = "build-$ver.tar.gz"; $url = "$base/download/v$ver"
+    Write-Host "install: downloading build $ver ($ch) into $dir"
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("build-install-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    $tgz = Join-Path $tmp $n
+    try { $wc.DownloadFile("$url/$n", $tgz) } catch { throw "could not download $url/$n ($($_.Exception.Message))" }
+    $want = $null
+    try { $want = ($wc.DownloadString("$url/$n.sha256").Trim() -split '\s+')[0] } catch { }
+    if (-not $want) { throw "no checksum published for $ver ($url/$n.sha256): not installing an unchecked download" }
+    $have = (Get-FileHash -Algorithm SHA256 -Path $tgz).Hash
+    if ($have -ne $want) { throw "the download does not match its checksum" }
+    Write-Host "install: checksum ok"
+    if ($bound["DryRun"]) {
+      Write-Host "install: -DryRun: would unpack build $ver into $dir (keeping .env and your data) and run its install.ps1 $($fwd -join ' ')"
+      return 0
+    }
+    # verified: only now is the install folder touched
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    & $tarExe -xzf $tgz --strip-components=1 -C $dir 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "could not unpack into $dir" }
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue; $tmp = $null
+    $inner = Join-Path $dir "install.ps1"
+    if (-not (Test-Path $inner)) { throw "the bundle has no install.ps1" }
+    return (Run-Inner $inner $fwd)
+  } catch {
+    Write-Host "install: $($_.Exception.Message)" -ForegroundColor Red
+    return 1
+  } finally {
+    if ($tmp) { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+  }
+}
+if (-not $PSScriptRoot -or -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "compose.yaml"))) {
+  $global:LASTEXITCODE = @(Invoke-Bootstrap $PSBoundParameters)[-1]
+  Remove-Item function:Invoke-Bootstrap -ErrorAction SilentlyContinue
+  # under iex the param() variables are in the user's session: take them out again (some are typed)
+  foreach ($__n in @("HostMode", "Sandboxed", "History", "Access", "Domain", "Allow", "Voice", "Name", "Port", "Owner", "Tag", "Build", "LocalImages", "ClaudeBin", "Force", "Now", "Wait", "DryRun", "Down", "Channel", "Version", "Dir")) { Remove-Variable -Name $__n -Scope 0 -ErrorAction SilentlyContinue }
+  if ($PSScriptRoot) { exit $global:LASTEXITCODE }   # run as a file: the exit code says how it went; never exit under iex or a script block
+  Remove-Variable -Name __n -ErrorAction SilentlyContinue
+  return
+}
+
+# Native commands (docker) write to stderr as they like; their exit codes are checked by hand below.
+$ErrorActionPreference = "Continue"
+# Where the user ran this from: a relative -History or -ClaudeBin means that folder, not the script's, and "~" means the home folder.
+# Resolved before Set-Location; the path need not exist yet (the checks below say so).
+foreach ($n in @("History", "ClaudeBin")) {
+  $v = Get-Variable -Name $n -ValueOnly
+  if ($v) { Set-Variable -Name $n -Value $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($v) }
+}
+
+Set-Location -Path $PSScriptRoot
+$Here = $PSScriptRoot
+# Set-Location does not move .NET's idea of the current folder: every .NET file call below uses an absolute path, and this too
+[Environment]::CurrentDirectory = $Here
+$EnvPath = Join-Path $Here ".env"
+
+# The image tag a new install uses. release.sh rewrites this line to the release's version in the bundle, as it does for install.sh.
+$DefaultTag = "latest"
+
+function Say($m) { Write-Host $m -ForegroundColor White }
+function Note($m) { Write-Host "  $m" }
+function Warn($m) { Write-Host "install: $m" -ForegroundColor Yellow }
+function Fail($m) {
+  Write-Host "install: $m" -ForegroundColor Red
+  if ($script:pendingSet) { Pending-Clear }   # never leave the restart hold behind (install.sh does it in an EXIT trap)
+  exit 1
+}
+function Run($label, [scriptblock]$cmd) { if ($DryRun) { Write-Host "+ $label" } else { & $cmd } }
+
+# ---------- checks ----------
+if ($Channel -and $Channel -ne "stable" -and $Channel -ne "edge") { Fail "-Channel must be stable or edge" }
+if ($HostMode -and $Sandboxed) { Fail "-Host and -Sandboxed together make no sense: pick one" }
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail "docker not found: install Docker Desktop (https://www.docker.com/products/docker-desktop/) and start it" }
+docker info *> $null; if ($LASTEXITCODE -ne 0) { Fail "Docker Desktop is not running: start it and wait until it says 'Engine running'" }
+$cv = (docker compose version --short 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $cv) { Fail "docker compose v2 is missing: update Docker Desktop" }
+try { if ([version](($cv -replace '^v', '') -replace '[^\d\.].*$', '') -lt [version]"2.24.0") { Fail "Docker Compose $cv is too old; 2.24 or newer is needed: update Docker Desktop" } } catch { }
+
+if ($Down) { Run "docker compose down" { docker compose down }; exit $LASTEXITCODE }
+
+# ---------- .env, kept in memory and written once ----------
+function Read-Lines($path) {
+  try { return @([System.IO.File]::ReadAllLines($path, (New-Object System.Text.UTF8Encoding($false)))) }
+  catch { Fail "cannot read ${path}: $($_.Exception.Message) (.env is left as it is)" }
+}
+$EnvLines = @()
+$NewEnv = $true
+if ((Test-Path $EnvPath) -and -not $Force) { $EnvLines = Read-Lines $EnvPath; $NewEnv = $false; if (-not $EnvLines.Count) { Fail ".env is empty: restore it from .env.bak, or run with -Force" } }
+elseif (Test-Path (Join-Path $Here ".env.example")) { $EnvLines = Read-Lines (Join-Path $Here ".env.example") }
+else { Fail ".env.example is missing next to this script: use the whole download" }
+function Get-Var($key) {
+  $v = $null
+  foreach ($l in $script:EnvLines) { if ($l -match "^$key=(.*)$") { $v = $Matches[1] } }
+  return $v
+}
+function Set-Var($key, $value) {  # replace the first KEY= (or commented #KEY=) line, else append
+  $out = New-Object System.Collections.ArrayList; $done = $false
+  foreach ($l in $script:EnvLines) {
+    if (-not $done -and ($l -match "^$key=" -or $l -match "^#$key=")) { [void]$out.Add("$key=$value"); $done = $true } else { [void]$out.Add($l) }
+  }
+  if (-not $done) { [void]$out.Add("$key=$value") }
+  $script:EnvLines = @($out)
+}
+function Save-Env {
+  if ($DryRun) {
+    Write-Host "--- .env would be:"
+    $script:EnvLines | Where-Object { $_ -notmatch '^\s*(#|$)' } | ForEach-Object { if ($_ -match '^BUILD_RUNNER_TOKEN=') { "BUILD_RUNNER_TOKEN=(hidden)" } else { $_ } }
+    return
+  }
+  # a backup only when .env really changes: .env.bak is the one before this change, .env.bak.1 the one before that (two at most:
+  # the file can hold the runner token, so they are not piled up, and a repeat run does not push the last good one out)
+  if (Test-Path $EnvPath) {
+    $old = @([System.IO.File]::ReadAllLines($EnvPath, (New-Object System.Text.UTF8Encoding($false))))
+    if (($old -join "`n") -eq (($script:EnvLines) -join "`n")) { return }
+    $bak = Join-Path $Here ".env.bak"
+    if (Test-Path $bak) { Copy-Item $bak ($bak + ".1") -Force }
+    Copy-Item $EnvPath $bak -Force
+  }
+  [System.IO.File]::WriteAllLines($EnvPath, [string[]]$script:EnvLines, (New-Object System.Text.UTF8Encoding($false)))
+}
+function Has-File($f) { $cf = Get-Var "COMPOSE_FILE"; return ($cf -and (($cf -split ';') -contains $f)) }
+function Set-Files($list) { Set-Var "COMPOSE_FILE" ($list -join ';') }
+function Get-Files() { $cf = Get-Var "COMPOSE_FILE"; if ($cf) { return @($cf -split ';' | Where-Object { $_ }) } else { return @() } }
+function Win($p) { return ($p -replace '\\', '/') }
+
+$PortGiven = $Port -gt 0
+if (-not $PortGiven) { $Port = 3009 }
+if (-not $NewEnv) {   # a kept .env keeps its port and address, as install.sh does
+  $p = Get-Var "BUILD_PORT"
+  $eff = 3009; if ($p -match '^\d+$') { $eff = [int]$p }   # the port in effect: .env's BUILD_PORT, else compose.yaml's default
+  if ($PortGiven -and $eff -ne $Port) { Warn "-Port is only applied to a new .env (-Force), or by hand: BUILD_PORT and PUBLIC_ORIGIN in .env" }
+  $Port = $eff
+}
+
+if ($NewEnv) {
+  if ($Access -ne "local" -and -not $Domain) { Fail "-Access $Access needs -Domain (the hostname people will open)" }
+  Set-Var "BUILD_PORT" "$Port"; Set-Var "BUILD_TAG" $(if ($Tag) { $Tag } else { $DefaultTag })
+  Set-Var "UPDATE_CHANNEL" $(if ($Channel) { $Channel } else { "stable" })
+  if ($Owner) { Set-Var "GHCR_OWNER" $Owner.ToLower() }
+  Set-Var "BUILD_UID" "1000"; Set-Var "BUILD_GID" "1000"   # the app's user inside the container; named volumes need no Windows owner
+  Set-Var "HOST_LABEL" $env:COMPUTERNAME                   # the meters name this PC, not the container's random id
+  if ($Name) { Set-Var "USER_NAME" $Name }
+  switch ($Access) {
+    "local" { Set-Var "PUBLIC_ORIGIN" "http://localhost:$Port"; Set-Var "DIRECT_ALLOW" "172.29.88.1"; Set-Var "TRUSTED_PROXY" ""; Set-Var "ALLOW_IPS" "" }
+    "caddy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DOMAIN" $Domain; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.2"; Set-Var "ALLOW_IPS" $Allow }
+    "proxy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.1"; Set-Var "ALLOW_IPS" $Allow }
+  }
+  if ($Access -ne "local" -and -not $Allow) { Warn "ALLOW_IPS is empty, so the proxy will be refused until you set it in .env" }
+  $profiles = @(); if ($Access -eq "caddy") { $profiles += "https" }
+  if ($profiles.Count) { Set-Var "COMPOSE_PROFILES" ($profiles -join ',') }
+  Set-Files @("compose.yaml", "compose.windows.yaml")
+} else {
+  Say "Keeping the existing .env (-Force writes a new one)."
+  foreach ($o in @(@("Name", $Name), @("Access", $(if ($Access -ne "local") { $Access } else { "" })), @("Domain", $Domain), @("Allow", $Allow))) {
+    if ($o[1]) { Warn "-$($o[0]) is only applied to a new .env (-Force), or by hand in .env" }
+  }
+  if ($Tag) { Set-Var "BUILD_TAG" $Tag }
+  if ($Owner) { Set-Var "GHCR_OWNER" $Owner.ToLower() }   # -Owner always wins, as -Tag does
+  if ($Channel) { Set-Var "UPDATE_CHANNEL" $Channel }      # an explicit -Channel is applied; otherwise the install keeps its own
+  # an update from a newer bundle: a version-pinned BUILD_TAG moves to the bundle's version (a tag chosen by hand is left alone), as install.sh does
+  $curTag = Get-Var "BUILD_TAG"
+  if (-not $Tag -and $DefaultTag -match '^\d{4}\.\d{2}\.\d{2}-\d+$' -and $curTag -match '^\d{4}\.\d{2}\.\d{2}-\d+$' -and $curTag -ne $DefaultTag) {
+    Note "BUILD_TAG: $curTag -> $DefaultTag"; Set-Var "BUILD_TAG" $DefaultTag
+  }
+  # A .env written by an earlier hand-made kit: no COMPOSE_FILE or GHCR_OWNER, BUILD_TAG pinned to a test-N image. Bring it
+  # to this install: the Windows overlay (named volumes build-data / build-home, the same ones the kit used, so nothing is lost),
+  # and the default tag instead of the old pin. An explicit -Tag wins.
+  if (-not (Has-File "compose.windows.yaml")) {
+    $f = Get-Files; if (-not $f.Count) { $f = @("compose.yaml") }
+    $rest = @($f | Where-Object { $_ -ne "compose.yaml" })
+    Set-Files (@("compose.yaml", "compose.windows.yaml") + $rest)
+    Note "added compose.windows.yaml to COMPOSE_FILE (state and home stay in Docker volumes)"
+  }
+  $cur = Get-Var "BUILD_TAG"
+  if (-not $Tag -and $cur -match '^test-\d+$') { Warn "this .env pins BUILD_TAG=$cur (an old test image): switching it to $DefaultTag"; Set-Var "BUILD_TAG" $DefaultTag }
+}
+
+# ---------- mode, history, voice ----------
+$hostOn = $HostMode -or ((Has-File "compose.host-windows.yaml") -and -not $Sandboxed)
+$projDir = $null
+if ($hostOn -and -not $History) {
+  $History = Get-Var "BUILD_WIN_PROJECTS_DIR"
+  if (-not $History) { Fail "host mode needs your projects folder: .\install.ps1 -Host -History C:\Users\you\code" }
+}
+# The runner's token must be in .env BEFORE compose.host-windows.yaml is in COMPOSE_FILE: that file refuses to load without it, and
+# then every docker compose command (pull, config, up) fails. install-runner.ps1 keeps a token file that already exists.
+$TokenFile = Join-Path $env:USERPROFILE ".build-runner\token"
+function Ensure-Token {
+  if (Test-Path $TokenFile) { $t = Get-Content $TokenFile -Raw; if ($t -and $t.Trim()) { return $t.Trim() } }
+  if ($DryRun) { return "(made when the runner is installed)" }
+  New-Item -ItemType Directory -Force (Split-Path $TokenFile) | Out-Null
+  $b = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  $t = (($b | ForEach-Object { $_.ToString("x2") }) -join "")
+  [System.IO.File]::WriteAllText($TokenFile, $t, (New-Object System.Text.ASCIIEncoding))
+  Note "made a runner token in $TokenFile"
+  return $t
+}
+if ($History) {
+  if (-not (Test-Path $History)) { Fail "projects folder not found: $History" }
+  $projDir = (Resolve-Path $History).Path
+  $hist = Join-Path $env:USERPROFILE ".claude\projects"
+  if (-not (Test-Path $hist)) {
+    if ($hostOn) { Run "mkdir $hist" { New-Item -ItemType Directory -Force $hist | Out-Null } }
+    else { Fail "no Claude Code history at $hist (run Claude Code on this PC once, or leave out -History)" }
+  }
+  if ($hostOn) { Set-Var "BUILD_RUNNER_TOKEN" (Ensure-Token) }
+  Set-Var "HOST_CLAUDE_PROJECTS" (Win $hist); Set-Var "BUILD_WIN_PROJECTS_DIR" (Win $projDir)
+  $f = @(Get-Files | Where-Object { $_ -ne "compose.history-windows.yaml" -and $_ -ne "compose.host-windows.yaml" })
+  Set-Files ($f + @("compose.history-windows.yaml") + $(if ($hostOn) { @("compose.host-windows.yaml") } else { @() }))
+  Note "sharing Claude Code history for chats under $projDir"
+}
+if ($Sandboxed) { Set-Files @(Get-Files | Where-Object { $_ -ne "compose.host-windows.yaml" }) }
+if ($Voice) {
+  $pr = @((Get-Var "COMPOSE_PROFILES") -split ',' | Where-Object { $_ -and $_ -ne "voice" }) + "voice"
+  Set-Var "COMPOSE_PROFILES" ($pr -join ',')
+}
+if (-not $projDir -and -not (Test-Path (Join-Path $Here "workspace"))) { Run "mkdir workspace" { New-Item -ItemType Directory (Join-Path $Here "workspace") | Out-Null } }
+
+# host mode: what needs only this PC is checked before .env is written, so a failure leaves .env as it was
+if ($hostOn) {
+  if (-not $ClaudeBin) { $ClaudeBin = Join-Path $env:USERPROFILE ".local\bin\claude.exe" }
+  if (-not (Test-Path $ClaudeBin)) { Fail "host mode needs Claude Code for Windows at ${ClaudeBin}: install it with  irm https://claude.ai/install.ps1 | iex  (or pass -ClaudeBin)" }
+  if ($ClaudeBin -match '\.(cmd|bat|ps1)$') { Fail "$ClaudeBin is a shim: use the claude.exe from the native installer (irm https://claude.ai/install.ps1 | iex)" }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail "host mode needs Node.js 18 or newer for the runner: winget install OpenJS.NodeJS.LTS, then open a new PowerShell" }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\Git\bin\bash.exe")) { Warn "Git for Windows not found: Claude Code on Windows needs its Git Bash (winget install Git.Git)" }
+}
+
+Save-Env
+if (-not $DryRun -and $NewEnv) { Say "Wrote .env" }
+
+# ---------- images ----------
+$owner = Get-Var "GHCR_OWNER"
+if (-not $Build -and -not $LocalImages -and ((-not $owner) -or $owner -eq "owner") -and -not $DryRun) {
+  Fail "GHCR_OWNER in .env is still the placeholder 'owner': run again with -Owner <the account that publishes the images>, or use -Build / -LocalImages"
+}
+if (-not $DryRun) {
+  docker compose config -q 2>$null
+  if ($LASTEXITCODE -ne 0) { Write-Host "install: the compose files in COMPOSE_FILE do not load:" -ForegroundColor Red; docker compose config -q; exit 1 }
+}
+if ($LocalImages) { Say "Using the images already on this PC (no pull, no build)." }
+elseif ($Build) {
+  Say "Building the images (the voice image downloads CPU PyTorch; a few minutes)..."
+  Run "docker compose build" { docker compose build; if ($LASTEXITCODE -ne 0) { Fail "build failed" } }
+} else {
+  Say "Pulling the images (about 2.6 GB the first time)..."
+  $pulled = $true
+  Run "docker compose pull" {
+    docker compose pull
+    if ($LASTEXITCODE -ne 0) { $script:pulled = $false }
+  }
+  if (-not $pulled) {
+    Warn "pull failed: if the images are private, run  docker login ghcr.io -u <github user>  with a token that has read:packages; building locally instead"
+    Run "docker compose build" { docker compose build; if ($LASTEXITCODE -ne 0) { Fail "pull and build both failed" } }
+  }
+}
+
+# ---------- host mode: everything that can fail is checked BEFORE the wait below (it can take 45 minutes) ----------
+$have = ""; $want = ""; $rport = "7339"
+if ($hostOn) {
+  $img = (docker compose config --images 2>$null | Where-Object { $_ -match 'build-app' } | Select-Object -First 1)
+  if (-not $img) { Fail "could not work out the app image name (docker compose config --images)" }
+  if (-not $DryRun) { $want = ((docker run --rm --entrypoint claude $img --version 2>$null) -replace '^(\d+\.\d+\.\d+).*', '$1') }
+  $have = ((& $ClaudeBin --version) -replace '^(\d+\.\d+\.\d+).*', '$1')
+  if ($want -and $have -ne $want) { Warn "this PC has claude $have, build's image was made with $want. Usually fine; if chats fail to start, install it:  & ([scriptblock]::Create((irm https://claude.ai/install.ps1))) $want" }
+  $rp = Get-Var "BUILD_RUNNER_PORT"; if ($rp) { $rport = $rp }
+}
+
+# ---------- an update: wait until no chat is working (as install.sh does) ----------
+# `docker compose up -d` recreates a changed container at once, which ends every running chat. So, when build is already running,
+# first write DATA_DIR/restart-pending.json inside it (the server then starts no NEW turn; messages wait and go out by themselves
+# afterwards) and poll its /healthz busy list from inside the container until nothing is busy twice in a row. The same logic as
+# install.sh's pending() and busy() (keep them in step: a change to one is a change to the other), sent on stdin because quoting
+# JavaScript through PowerShell's argument passing is not safe. Arguments here: MODE (write|going|clear) WAIT_MINUTES BY, never empty
+# (PowerShell 5.1 drops an empty argument, 7.3+ passes it, so positions must not depend on one).
+$JsPending = @'
+const fs = require("fs"), f = require("path").join(process.env.DATA_DIR, "restart-pending.json");
+const mode = process.argv[2];
+if (mode === "clear") { try { fs.unlinkSync(f); } catch (e) {} process.exit(0); }
+if (mode !== "write" && mode !== "going") process.exit(4);
+let wait = Number(process.argv[3]); if (!(wait > 0)) wait = 45;
+const by = process.argv[4] || "install.ps1";
+const now = Date.now(), going = mode === "going";
+const until = now + (going ? 15 * 60000 : wait * 60000 + 600000);
+fs.writeFileSync(f + ".tmp", JSON.stringify({ until, since: now, by, from: "", ...(going ? { going: true } : {}) }) + "\n");
+fs.renameSync(f + ".tmp", f);
+'@
+$JsBusy = @'
+(async () => {
+  try { if (JSON.parse(require("fs").readFileSync(require("path").join(process.env.DATA_DIR, "restart-pending.json"), "utf8")).now) { console.log("NOW"); return; } } catch (e) {}
+  let j = null;
+  for (let t = 0; t < 3 && j === null; t++) { try { j = await (await fetch("http://127.0.0.1:" + (process.env.PORT || 3009) + "/healthz", { signal: AbortSignal.timeout(10000) })).text(); } catch (e) { if (t < 2) await new Promise((r) => setTimeout(r, 2000)); } }
+  if (j === null) process.exit(2);
+  let h; try { h = JSON.parse(j); } catch (e) { process.exit(3); }
+  if (!Array.isArray(h.busy)) { if (h.working) console.log(h.working + " session(s) working"); return; }
+  for (const b of h.busy) console.log((b.title || String(b.id || "").slice(0, 8)) + ": " + b.why);
+})();
+'@
+function Node-In($js, [string[]]$a) {  # runs a script in the build container (stdin); output on the pipeline, exit code in $LASTEXITCODE
+  return ($js | docker compose exec -T build node - @a 2>$null)
+}
+function Pending([string]$mode) {
+  if ($mode -eq "clear") { Node-In $JsPending @("clear") | Out-Null }
+  else { Node-In $JsPending @($mode, "$Wait", (Join-Path $Here "install.ps1")) | Out-Null }
+  return ($LASTEXITCODE -eq 0)
+}
+function Pending-Clear {
+  $script:pendingSet = $false
+  # best effort: if the container is gone or restarting the file cannot be reached from here, and the new server ignores it after
+  # its "until" time (15 minutes at most)
+  Pending "clear" | Out-Null
+}
+$pendingSet = $false
+try {
+  if (-not $DryRun -and -not $Now) {
+    $running = (docker compose ps -q --status running build 2>$null)
+    if ($running) {
+      if (Pending "write") { $pendingSet = $true } else { Warn "could not write the restart hold; new turns are not held while waiting" }
+      Say "build is running: waiting until no chat or job is busy (up to $Wait min; -Now skips this)..."
+      $t0 = Get-Date; $quiet = 0; $odd = 0; $last = ""
+      while ($true) {
+        $out = @(Node-In $JsBusy @()); $rc = $LASTEXITCODE
+        $text = (($out | Where-Object { $_ }) -join "`n")
+        if ($rc -eq 2) { Note "build is not answering (3 tries): updating now"; break }
+        if ($rc -eq 3) { Fail "cannot tell what is busy (/healthz did not answer with its JSON); run again with -Now to update anyway" }
+        if ($rc -ne 0) {
+          $quiet = 0; $odd++
+          if ($odd -ge 3) { Fail "cannot check what is busy (docker compose exec failed $odd times, exit $rc); run again, or with -Now to update anyway" }
+          Start-Sleep -Seconds 5; continue
+        }
+        $odd = 0
+        if ($text -eq "NOW") { Note "restart now asked for in the page: not waiting for the running work"; break }
+        if (-not $text) { $quiet++; if ($quiet -ge 2) { break } }
+        else {
+          $quiet = 0
+          if ($text -ne $last) { Note "waiting for:"; $text -split "`n" | ForEach-Object { Write-Host "    $_" } }
+          $last = $text
+        }
+        if (((Get-Date) - $t0).TotalMinutes -ge $Wait) {
+          Fail "gave up after $Wait min without updating; still busy: $((($text -split "`n") | Select-Object -First 3) -join '; '). Run install.ps1 again when it is quiet, or with -Now."
+        }
+        Start-Sleep -Seconds 5
+      }
+      if ($pendingSet) { Pending "going" | Out-Null }
+    }
+  }
+
+  # ---------- host mode: the runner (after the wait: restarting it ends every claude it started) ----------
+  if ($Sandboxed -and -not $DryRun) {
+    $un = Join-Path $Here "runner\windows\install-runner.ps1"
+    if (Test-Path $un) { & powershell -NoProfile -ExecutionPolicy Bypass -File $un -Uninstall }
+    Say "Host mode off: Claude runs inside the container again."
+  }
+  if ($hostOn) {
+    Say "Installing the host runner (claude $have)..."
+    $ra = @("-Port", "$rport", "-ClaudeBin", $ClaudeBin)
+    if ($want) { $ra += @("-ExpectVersion", $want) }   # never an empty value: "-ExpectVersion" with nothing after it is a binding error
+    if ($DryRun) { Write-Host "+ runner\windows\install-runner.ps1 $($ra -join ' ')" }
+    else {
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Here "runner\windows\install-runner.ps1") @ra
+      if ($LASTEXITCODE -ne 0) { Fail "the runner did not start (see above)" }
+      $token = (Get-Content $TokenFile -Raw).Trim()
+      if ($token -ne (Get-Var "BUILD_RUNNER_TOKEN")) { Set-Var "BUILD_RUNNER_TOKEN" $token; Save-Env }
+    }
+  }
+
+  # ---------- start ----------
+  Say "Starting build..."
+  Run "docker compose up -d" { docker compose up -d; if ($LASTEXITCODE -ne 0) { Fail "start failed: see 'docker compose logs build'" } }
+  if (-not $DryRun) {
+    $st = "starting"
+    for ($i = 0; $i -lt 60; $i++) {
+      $id = (docker compose ps -q build 2>$null)
+      if ($id) { $st = (docker inspect -f '{{.State.Health.Status}}' $id 2>$null) }
+      if ($st -eq "healthy") { break }
+      Start-Sleep -Seconds 2
+    }
+    if ($st -ne "healthy") { docker compose logs --tail 40 build; Fail "build did not become healthy; logs above." }
+    if ($pendingSet) { Pending-Clear }   # the new server answers: held messages go out now
+    $url = "http://localhost:$Port/"
+    $up = $false
+    for ($i = 0; $i -lt 15 -and -not $up; $i++) {
+      try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $url; if ($r.StatusCode -eq 200) { $up = $true } } catch { }
+      if (-not $up) { Start-Sleep -Seconds 2 }
+    }
+    if (-not $up -and $Access -eq "local") { Warn "the page did not answer at $url (the container is healthy: check the port, and 'docker compose logs build')" }
+    if ($hostOn) {
+      # from inside the container, through the runner, to claude.exe on Windows: the whole host-mode path
+      $js = "import('/opt/build/app/lib/runner.mjs').then(async (m) => { const r = await m.runnerExec(['--version'], { timeout: 30000 }); console.log(r.error ? 'ERROR ' + r.error.message : 'claude on Windows: ' + r.stdout.trim()); process.exit(r.error || r.status ? 1 : 0); });"
+      $js | docker compose exec -T build node --input-type=module -
+      if ($LASTEXITCODE -ne 0) { Fail "the container cannot reach the runner at host.docker.internal:$rport (log: $env:USERPROFILE\.build-runner\runner.log). docs\windows.md has what to try." }
+    }
+  }
+} finally {
+  # Ctrl+C, an error or any Fail above: the hold never stays behind
+  if ($pendingSet) { Pending-Clear }
+}
+
+$origin = Get-Var "PUBLIC_ORIGIN"; if (-not $origin) { $origin = "http://localhost:$Port" }
+Write-Host ""
+Write-Host "build is running: $origin" -ForegroundColor Green
+Write-Host "Next:"
+if ($hostOn) { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (it signs in the Windows Claude Code, the one chats use)." }
+else { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (or: docker compose exec -it build claude, then /login)." }
+Write-Host "  2. Read SECURITY.md: whoever can open this page can run commands as $(if ($hostOn) { $env:USERNAME + ' on this PC' } else { 'the container user, in the mounted folders' })."
+Write-Host "Manage: docker compose ps | logs -f build | down (or .\install.ps1 -Down)"
+Write-Host "Update: extract the new bundle into this folder (it has one top folder, so strip it):"
+Write-Host "          tar -xzf build-<version>.tar.gz --strip-components=1 -C $Here"
+Write-Host "        then run .\install.ps1 again."
+exit 0   # an explicit success: the exit code of the last docker command must not leak out

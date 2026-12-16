@@ -4,8 +4,9 @@
 // uses per file) only for new or changed files. Vanished files drop out.
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
+import { transcriptCwd } from './cwd-scan.mjs';
 
-const STAT_AT_ONCE = 64, INFO_AT_ONCE = 16;
+const STAT_AT_ONCE = 64, INFO_AT_ONCE = 16, DEEP_AT_ONCE = 2, DEEP_RETRY_MS = 60_000, FOUND_MS = 500;
 const TAIL = 65536, SCAN_MAX = 16 << 20, SCAN_CHUNK = 1 << 20; // the SDK reads 64 KB at each end of a transcript (Un), scans a successor up to 16 MB
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,7 +65,40 @@ async function hasMessage(file, size) {
 
 export class SessionIndex {
 	// dirs: account name -> config dir; infoFor(account, id) -> the SDK's row for one session (undefined when it has none)
-	constructor({ configDir, infoFor }) { this.configDir = configDir; this.infoFor = infoFor; this.files = new Map(); }
+	// deep(file) -> the folder read further into the transcript (default lib/cwd-scan.mjs; throws when a read failed); onFound() is called
+	// when deep reads gave rows their folders (the caller drops its list cache and pings the feed), at most once per foundMs
+	constructor({ configDir, infoFor, deep = transcriptCwd, onFound = () => {}, foundMs = FOUND_MS }) {
+		this.configDir = configDir; this.infoFor = infoFor; this.files = new Map(); this.deep = deep; this.onFound = onFound; this.foundMs = foundMs;
+		this.deepQueue = []; this.deepRunning = new Set(); this.foundTimer = null;
+		this.deepAt = new Map(); // file -> when a read that found nothing (or failed) may be repeated
+	}
+
+	// A row without a folder (the SDK reads 64 KB of the head, and a chat that opens with a big paste or an image has no "cwd" there) is
+	// read further in the background, a few at a time; the row gets its folder when the read finds one, and onFound() says so.
+	// Nothing waits for it: rows() returns what it has. Unchanged files are not read again (lib/cwd-scan.mjs caches by size and mtime),
+	// and a chat that only grew keeps the folder found before (a transcript's head is append-only; see rows()).
+	wantDeep(account, f, e) {
+		if (e.deepDone || e.deepQueued || (this.deepAt.get(f) || 0) > Date.now()) return;
+		e.deepQueued = true; this.deepQueue.push({ account, file: f, e }); this.pump();
+	}
+	pump() {
+		while (this.deepRunning.size < DEEP_AT_ONCE && this.deepQueue.length) {
+			const { account, file, e } = this.deepQueue.shift();
+			if (this.files.get(account)?.get(file) !== e) continue; // the file changed since it was queued: its new entry asks for itself
+			const done = (async () => {
+				let cwd = null, failed = false; try { cwd = await this.deep(file); } catch { failed = true; }
+				if (failed) { e.deepQueued = false; this.deepAt.set(file, Date.now() + DEEP_RETRY_MS); return; } // unknown, not "none": asked again after a minute
+				e.deepDone = true;
+				if (!cwd) { this.deepAt.set(file, Date.now() + DEEP_RETRY_MS); return; }
+				e.deepCwd = cwd; e.row.cwd = cwd; // the row is the one rows() hands out
+				if (this.files.get(account)?.get(file) === e) this.found();
+			})().finally(() => { this.deepRunning.delete(done); this.pump(); });
+			this.deepRunning.add(done);
+		}
+	}
+	found() { if (!this.foundTimer) { this.foundTimer = setTimeout(() => this.flush(), this.foundMs); this.foundTimer.unref?.(); } }
+	flush() { if (!this.foundTimer) return; clearTimeout(this.foundTimer); this.foundTimer = null; this.onFound(); }
+	async idle() { while (this.deepRunning.size || this.deepQueue.length) await Promise.all([...this.deepRunning]); this.flush(); } // tests
 
 	async files_(account) { // every transcript of an account: [{file, id, size, mtime}]
 		const projects = path.join(this.configDir(account), 'projects'), out = [];
@@ -94,10 +128,17 @@ export class SessionIndex {
 			for (let i = 0; i < todo.length; i += INFO_AT_ONCE) await Promise.all(todo.slice(i, i + INFO_AT_ONCE).map(async (f) => {
 				let row; try { row = await this.infoFor(account, f.id); } catch { row = undefined; }
 				let succ; if (row) try { const e = await ends(f.file, f.size); succ = continuedIn(e.tail); row.auto = autoRun(e.head); } catch {}
-				next.set(f.file, { size: f.size, mtime: f.mtime, row, succ, retryAt: row ? 0 : Date.now() + 60_000 });
+				const ent = { size: f.size, mtime: f.mtime, row, succ, retryAt: row ? 0 : Date.now() + 60_000 };
+				// a chat that only grew keeps the folder a deep read found: the head of a transcript does not change when lines are appended,
+				// so it stays listed meanwhile (the SDK's new row has no cwd again) and is not read again
+				const old = mem.get(f.file);
+				if (row && !row.cwd && old?.deepCwd && f.size >= old.size) { row.cwd = ent.deepCwd = old.deepCwd; ent.deepDone = true; }
+				next.set(f.file, ent);
 			}));
 		});
 		this.files.set(account, next);
+		const t = Date.now(); for (const [f, at] of this.deepAt) if (at <= t) this.deepAt.delete(f);
+		for (const [file, e] of next) if (e.row && !e.row.cwd) this.wantDeep(account, file, e);
 		const byId = new Map();
 		for (const [file, e] of next) {
 			if (!e.row) continue;

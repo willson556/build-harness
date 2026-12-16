@@ -1,0 +1,25 @@
+# Windows (Docker Desktop) base overlay: install.ps1 puts it in COMPOSE_FILE right after compose.yaml.
+#   COMPOSE_FILE=compose.yaml;compose.windows.yaml        (";" between files on Windows)
+# Two differences from compose.yaml, both for Docker Desktop:
+#  - Storage. The app's state (/data) and its home (/home/build: the Claude login and sessions) are Docker named volumes
+#    (build-data, build-home), not folders next to this file. A folder on an NTFS drive is shared into the Linux container
+#    through Docker Desktop's file sharing, which cannot give a Linux user ownership of its files (the app would fail to
+#    write its state, or be slow doing it). A named volume lives inside Docker's own Linux disk: no ownership trouble, and
+#    quicker. Your projects stay a normal Windows folder (./workspace, or the folder you give install.ps1 -History).
+#    To look inside: docker compose exec build sh. Remove everything, login included: docker compose down -v.
+#  - Voice. The voice service (speech recognition and synthesis; a 3 GB memory cap and a large image) is off unless
+#    COMPOSE_PROFILES contains "voice" (install.ps1 -Voice). The app works without it; only voice mode and read aloud need it.
+services:
+  build:
+    # compose.yaml makes build wait for voice; with voice off there is nothing to wait for
+    depends_on: !reset []
+    volumes:
+      # the same container paths as compose.yaml's bind mounts: these replace them
+      - build-data:/data
+      - build-home:/home/build
+  voice:
+    profiles: ["voice"]
+
+volumes:
+  build-data:
+  build-home:

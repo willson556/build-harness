@@ -1,0 +1,15 @@
+# Host mode on Windows: every chat's Claude runs as a normal Windows process (your claude.exe, started by
+# runner\windows\build-runner.mjs), with full access as you, like a terminal. The app itself stays in this container.
+# docs/windows.md explains it; install.ps1 -Host sets it up: the runner as a scheduled task, its token in .env, and this file
+# in COMPOSE_FILE after compose.history-windows.yaml, which maps your projects folder (a chat in /workspace/x runs in
+# <your projects folder>\x on Windows).
+#   COMPOSE_FILE=compose.yaml;compose.windows.yaml;compose.history-windows.yaml;compose.host-windows.yaml
+services:
+  build:
+    environment:
+      CLAUDE_RUNNER: tcp://host.docker.internal:${BUILD_RUNNER_PORT:-7339}
+      CLAUDE_RUNNER_TOKEN: ${BUILD_RUNNER_TOKEN:?run install.ps1 -Host (it puts the runner token in .env)}
+      # Scratch chats need a Windows side too, so Scratch lives in your projects folder
+      SCRATCH_DIR: /workspace/.build-scratch
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

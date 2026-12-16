@@ -1,13 +1,16 @@
 # Shared Claude Code history on WINDOWS (sandboxed mode, Docker Desktop): the chats Claude Code already has on this PC show up in
 # build, chats started in build show up in `claude --resume` here, and memory (projects\<key>\memory\) is shared both ways.
-#   in .env:  COMPOSE_FILE=compose.yaml;compose.history-windows.yaml        (";" between files on Windows)
+#   in .env:  COMPOSE_FILE=compose.yaml;compose.windows.yaml;compose.history-windows.yaml        (";" between files on Windows)
+#             (install.ps1 -History FOLDER writes all of this for you; compose.windows.yaml keeps the app's home in a Docker volume)
 #             HOST_CLAUDE_PROJECTS=C:/Users/you/.claude/projects
 #             BUILD_WIN_PROJECTS_DIR=C:/Users/you/code
 #   then:     docker compose up -d
-# (or without COMPOSE_FILE: docker compose -f compose.yaml -f compose.history-windows.yaml up -d). Use forward slashes in .env: they
+# (or without COMPOSE_FILE: docker compose -f compose.yaml -f compose.windows.yaml -f compose.history-windows.yaml up -d). Use forward slashes in .env: they
 # need no quoting (build reads C:/... and C:\... alike).
-# Before the first `up`, make the .claude folder in build's home folder yourself (mkdir home\.claude, or HOME_HOST_DIR\.claude):
-# otherwise Docker makes it, as root, to hold the volume below, and the Claude login cannot be saved there.
+# With compose.windows.yaml (the Windows install) the app's home is a Docker volume and the image already has its .claude folder
+# there, owned by the app's user: nothing to prepare. Without it (home as a folder on this PC, HOME_HOST_DIR), make the .claude
+# folder yourself before the first `up` (mkdir home\.claude): otherwise Docker makes it, as root, to hold the volume below, and
+# the Claude login cannot be saved there.
 # Why this is not compose.history.yaml: Claude Code files each chat under .claude\projects\<its working folder, every non-letter/digit
 # turned into ->\ (C:\Users\you\code\app -> C--Users-you-code-app) and resumes a chat only from that folder. A Linux container cannot
 # have a C:\ folder, so build maps paths instead (lib/host-history.mjs):

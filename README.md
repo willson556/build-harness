@@ -41,8 +41,8 @@ pulls the images; add `--build` to build them here).
 **Mac:** Docker Desktop runs the stack in a VM, and the installer is still Linux-only, so use the bundle by hand: download
 `build-<version>.tar.gz` from the [latest release](https://github.com/xbenng/build-harness/releases/latest), unpack it, copy
 `.env.example` to `.env`, set `PUBLIC_ORIGIN`, and run `docker compose up -d`.
-**Windows:** Docker Desktop, then the same by hand in PowerShell; the shared-history and host-mode compose files are
-`compose.history-windows.yaml` and `runner/windows/` (a one-line `install.ps1` is planned).
+**Windows:** Docker Desktop, then `install.ps1` from the bundle in PowerShell: see [Windows](#windows) below and
+[docs/windows.md](docs/windows.md), which also covers shared history and host mode (chats as Windows processes).
 
 Then open the address it prints and sign Claude in from **Settings → Claude account**.
 
@@ -58,6 +58,34 @@ In host mode, everything except `claude` still runs in Docker: a small runner (`
 with no dependencies) listens on a Unix socket in `$XDG_RUNTIME_DIR` and starts the exact `claude` binary copied out of the
 image, each chat in its own systemd scope. Re-run `./install.sh` after updating the images so the two stay in step.
 The in-app terminal, file search and PDF previews still run in the container in host mode.
+
+### Windows
+
+Docker Desktop on Windows is supported with `install.ps1`, the counterpart of `install.sh` (same safe updates: it waits for
+running chats, then checks the new version is healthy). One line in PowerShell downloads the release, checks it and installs
+into `%USERPROFILE%\build`; run it again to update:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/xbenng/build-harness/main/install.ps1))) -Channel edge
+```
+
+This installs the newest release (edge), and the same form takes options (`-Channel`, `-Version V`, `-Dir FOLDER`, and every
+installer option below). Once a release has been promoted to stable, the short form installs that one instead:
+
+```powershell
+irm https://github.com/xbenng/build-harness/releases/latest/download/install.ps1 | iex
+```
+
+Or extract the release bundle yourself, then:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Owner <registry owner>
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Host -History C:\Users\you\code   # host mode
+```
+
+Host mode runs each chat's Claude as a Windows process (your `claude.exe`, full access as you) through a small Node runner,
+while the app stays in Docker; `-History` shares this PC's Claude Code chats with build. Everything, including storage and
+troubleshooting, is in [docs/windows.md](docs/windows.md).
 
 ### Reaching it
 

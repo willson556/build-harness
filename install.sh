@@ -248,6 +248,7 @@ fi
 # caller, so the list is shown) until nothing is busy twice in a row. "Halt everything and restart now" in the page stops the wait.
 # The file stays through the recreate, so the new server starts no turn either until it answers; then it is removed.
 PENDING_SET=0
+# NOTE: install.ps1 has the same hold and busy logic in PowerShell (its $JsPending and $JsBusy): keep the two in step.
 pending() { # pending write [going] | pending clear: the restart-hold file, written by node inside the container (its own DATA_DIR)
 	docker compose exec -T build node -e '
 		const fs = require("fs"), f = require("path").join(process.env.DATA_DIR, "restart-pending.json");

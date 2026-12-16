@@ -14,6 +14,7 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { hostHistoryConfig, winRunner } from './config.mjs';
+import { transcriptCwd } from './cwd-scan.mjs';
 
 export const claudeKey = (p) => String(p || '').replace(/[^a-zA-Z0-9]/g, '-');
 const HEAD = 65536, FILES_TRIED = 4, RETRIES = 3;
@@ -68,21 +69,24 @@ const defaultMap = () => (defMap ??= parseMap(hostHistoryConfig().map));
 export function hostCwd(cwd, map = defaultMap()) { return map.length ? toHost(cwd, map) : null; }
 export function mapCwd(cwd, map = defaultMap()) { return (map.length && toContainer(cwd, map)) || cwd; }
 
-// the first "cwd" in a transcript's head (lines that do not parse are skipped), or null
+// the first "cwd" in a transcript (lines that do not parse are skipped), or null. The first 64 KB is read at once; a chat with none
+// there is read further, up to 8 MB (lib/cwd-scan.mjs, cached by size and mtime).
 export async function headCwd(file) {
-	let fh; try { fh = await fsp.open(file, 'r'); } catch { return null; }
+	let fh, full = false; try { fh = await fsp.open(file, 'r'); } catch { return null; }
 	try {
 		const b = Buffer.allocUnsafe(HEAD), r = await fh.read(b, 0, HEAD, 0), text = b.toString('utf8', 0, r.bytesRead);
-		const lines = text.split('\n'); if (r.bytesRead === HEAD) lines.pop(); // the last one may be cut short
+		full = r.bytesRead === HEAD;
+		const lines = text.split('\n'); if (full) lines.pop(); // the last one may be cut short
 		for (const line of lines) {
 			if (!line.includes('"cwd"')) continue;
 			try { const o = JSON.parse(line); if (typeof o?.cwd === 'string' && o.cwd) return o.cwd; } catch {}
 		}
 		// a first line longer than the head (a big pasted prompt): its "cwd" key may still be in what was read
 		const m = /"cwd":("(?:[^"\\]|\\.)*")/.exec(text);
-		if (m) try { return JSON.parse(m[1]) || null; } catch {}
-		return null;
+		if (m) try { const c = JSON.parse(m[1]); if (c) return c; } catch {}
 	} catch { return null; } finally { await fh.close(); }
+	if (!full) return null; // the whole file was read
+	try { return await transcriptCwd(file); } catch { return null; }
 }
 
 export class HostHistory {

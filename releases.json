@@ -1,42 +1,50 @@
 {
   "channels": {
-    "edge": "2026.12.15-1",
+    "edge": "2026.12.15-2",
     "stable": null
   },
   "releases": [
     {
-      "version": "2026.12.15-1",
-      "date": "2026-12-15",
+      "version": "2026.12.15-2",
+      "date": "2026-12-16",
       "images": {
         "app": {
           "repo": "ghcr.io/xbenng/build-harness-app",
           "tags": [
-            "2026.12.15-1",
+            "2026.12.15-2",
             "edge"
           ],
           "platforms": [
             "linux/amd64",
             "linux/arm64"
           ],
-          "digest": "sha256:9968ee3e3174131c5ff28eae81320b23d3c4348aaacecb9c99fbc7468b4dfc1b",
-          "sizeBytes": 3940995754
+          "digest": "sha256:d69e50607787ea069add76a686bac3f844266d1d68b879154c895c510958d0cd",
+          "sizeBytes": 3941007318
         },
         "voice": {
           "repo": "ghcr.io/xbenng/build-harness-voice",
           "tags": [
-            "2026.12.15-1",
+            "2026.12.15-2",
             "edge"
           ],
           "platforms": [
             "linux/amd64",
             "linux/arm64"
           ],
-          "digest": "sha256:fc2d559bea6a4c2d57e3c8a2da12a76025d1d83e0977a3d2afa13d8e366926bc",
+          "digest": "sha256:8c16d665c8baf3f3a7e0f2136c55866b40a3f92238426c5dcf8541b5d3748af4",
           "sizeBytes": 2865673905
         }
       },
       "changes": [
-        "First release"
+        "Install.ps1: find an existing install through docker inspect JSON, exit codes, curly quotes",
+        "Install.ps1 review fixes",
+        "Install.ps1: one-line bootstrap and update channels (mirrors install.sh)",
+        "Cwd read-further: review fixes (grown chats keep folder, failed reads retried, coalesced ping)",
+        "Sidebar and host history: read further when a transcript's first 64 KB has no cwd",
+        "Release.sh: retry each image push 3 times (GHCR refuses the first push to a new package name), upload install.ps1 as a release asset",
+        "Install.ps1: ~ and relative -History/-ClaudeBin, backups only on change (.env.bak, .env.bak.1), host checks before .env is saved, page check on the port in...",
+        "Install.ps1 review fixes: runner token before the host overlay, absolute .env paths, owner and port handling, tar --strip-components docs, hold cleared in...",
+        "Windows install in the product: install.ps1, compose.windows.yaml, compose.host-windows.yaml, docs/windows.md, in the release bundle"
       ]
     }
   ]
