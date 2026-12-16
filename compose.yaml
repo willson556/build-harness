@@ -1,10 +1,11 @@
 # build, sandboxed mode: claude runs inside the container and sees only the mounted folders.
 #   cp .env.example .env && $EDITOR .env && docker compose up -d
-# With automatic HTTPS:  docker compose --profile https up -d   (needs DOMAIN, TRUSTED_PROXY=172.29.88.2)
+# With automatic HTTPS:  docker compose --profile https up -d   (needs DOMAIN, TRUSTED_PROXY=172.29.88.251)
 # Host mode (claude on the host through the runner): add  -f compose.host.yaml
 #
 # Network: fixed subnet so TRUSTED_PROXY can be set to a known address.
-#   - with the caddy profile the app sees Caddy at 172.29.88.2          -> TRUSTED_PROXY=172.29.88.2
+#   - with the caddy profile the app sees Caddy at 172.29.88.251        -> TRUSTED_PROXY=172.29.88.251
+#     (a HIGH fixed address: Docker gives build and voice the lowest free ones, .2 and .3, in whatever order they start)
 #   - with your own proxy on the host, connections to the published port arrive from the bridge gateway
 #                                                                         -> TRUSTED_PROXY=172.29.88.1
 #     (your proxy must overwrite X-Forwarded-For with the real client address, and ALLOW_IPS lists who may sign in.)
@@ -83,7 +84,7 @@ services:
       - build
     networks:
       default:
-        ipv4_address: 172.29.88.2
+        ipv4_address: 172.29.88.251
 
 networks:
   default:

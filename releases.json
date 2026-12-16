@@ -1,9 +1,45 @@
 {
   "channels": {
-    "edge": "2026.12.15-2",
+    "edge": "2026.12.15-3",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.15-3",
+      "date": "2026-12-16",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.15-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:e5db235d8a0848d986991202f808a490708f5c88d9877ba1c88a8b2ce57ba358",
+          "sizeBytes": 3941007318
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.15-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:86d16b934441835c77a426ad1616adffa1bafb45371fbb237c7ca508a4bd0372",
+          "sizeBytes": 2865673905
+        }
+      },
+      "changes": [
+        "Install.ps1 host mode: find the app image by its -app: suffix, as install.sh does",
+        "Installers: Caddy (https profile) at 172.29.88.251 instead of .2, which Docker hands to build or voice when they start first ('Address already in use');..."
+      ]
+    },
     {
       "version": "2026.12.15-2",
       "date": "2026-12-16",

@@ -298,7 +298,7 @@ if ($NewEnv) {
   if ($Name) { Set-Var "USER_NAME" $Name }
   switch ($Access) {
     "local" { Set-Var "PUBLIC_ORIGIN" "http://localhost:$Port"; Set-Var "DIRECT_ALLOW" "172.29.88.1"; Set-Var "TRUSTED_PROXY" ""; Set-Var "ALLOW_IPS" "" }
-    "caddy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DOMAIN" $Domain; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.2"; Set-Var "ALLOW_IPS" $Allow }
+    "caddy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DOMAIN" $Domain; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.251"; Set-Var "ALLOW_IPS" $Allow }
     "proxy" { Set-Var "PUBLIC_ORIGIN" "https://$Domain"; Set-Var "DIRECT_ALLOW" ""; Set-Var "TRUSTED_PROXY" "172.29.88.1"; Set-Var "ALLOW_IPS" $Allow }
   }
   if ($Access -ne "local" -and -not $Allow) { Warn "ALLOW_IPS is empty, so the proxy will be refused until you set it in .env" }
@@ -413,7 +413,7 @@ elseif ($Build) {
 # ---------- host mode: everything that can fail is checked BEFORE the wait below (it can take 45 minutes) ----------
 $have = ""; $want = ""; $rport = "7339"
 if ($hostOn) {
-  $img = (docker compose config --images 2>$null | Where-Object { $_ -match 'build-app' } | Select-Object -First 1)
+  $img = (docker compose config --images 2>$null | Where-Object { $_ -match '-app:' } | Select-Object -First 1)
   if (-not $img) { Fail "could not work out the app image name (docker compose config --images)" }
   if (-not $DryRun) { $want = ((docker run --rm --entrypoint claude $img --version 2>$null) -replace '^(\d+\.\d+\.\d+).*', '$1') }
   $have = ((& $ClaudeBin --version) -replace '^(\d+\.\d+\.\d+).*', '$1')

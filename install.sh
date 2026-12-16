@@ -149,6 +149,13 @@ if [[ -e .env && $FORCE == 0 ]]; then
 			mv .env.new .env; chmod 600 .env
 		fi
 	fi
+	# Caddy (the https profile) moved from 172.29.88.2 to .251 (12-15: .2 is handed to build or voice when they start first)
+	if ((DRY == 0)) && grep -q '^TRUSTED_PROXY=172\.29\.88\.2$' .env; then
+		cp -p .env ".env.bak.proxy.$(date +%Y%m%d-%H%M%S)"; sed -i 's/^TRUSTED_PROXY=172\.29\.88\.2$/TRUSTED_PROXY=172.29.88.251/' .env
+		echo "  TRUSTED_PROXY: 172.29.88.2 -> 172.29.88.251 (Caddy's new address)" >&2
+	elif grep -qE '^TRUSTED_PROXY=.*172\.29\.88\.2([^0-9]|$)' .env; then
+		echo "  note: TRUSTED_PROXY in .env names 172.29.88.2; the bundled Caddy is now at 172.29.88.251: change it by hand" >&2
+	fi
 else
 	KEEP_ENV=0
 	ask NAME "Your name, as Claude's prompts refer to you" "${NAME:-the user}"
@@ -175,6 +182,8 @@ fi
 
 # ---------- .env ----------
 if ((KEEP_ENV == 0)); then
+	# --force over an existing install: keep its channel unless --channel says otherwise (an edge install stays edge)
+	if ((CHANNEL_SET == 0)) && [[ -f .env ]]; then old=$(sed -n 's/^UPDATE_CHANNEL=//p' .env | tail -1); [[ $old == stable || $old == edge ]] && CHANNEL=$old; fi
 	cp .env.example .env.new
 	setvar BUILD_PORT "$PORT"; setvar BUILD_TAG "$TAG"; setvar UPDATE_CHANNEL "$CHANNEL"; [[ -n $OWNER ]] && setvar GHCR_OWNER "${OWNER,,}"
 	setvar BUILD_UID "$(id -u)"; setvar BUILD_GID "$(id -g)"
@@ -184,7 +193,7 @@ if ((KEEP_ENV == 0)); then
 	[[ $NAME == "the user" ]] || setvar USER_NAME "$NAME"
 	case $ACCESS in
 		local) setvar PUBLIC_ORIGIN "http://localhost:$PORT"; setvar DIRECT_ALLOW 172.29.88.1; setvar TRUSTED_PROXY ""; setvar ALLOW_IPS "" ;;
-		caddy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DOMAIN "$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.2; setvar ALLOW_IPS "$ALLOW"
+		caddy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DOMAIN "$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.251; setvar ALLOW_IPS "$ALLOW"
 			setvar COMPOSE_PROFILES https ;;
 		proxy) setvar PUBLIC_ORIGIN "https://$DOMAIN"; setvar DIRECT_ALLOW ""; setvar TRUSTED_PROXY 172.29.88.1; setvar ALLOW_IPS "$ALLOW" ;;
 	esac
