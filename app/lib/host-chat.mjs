@@ -4,8 +4,9 @@
 // runner does this: with the Unix-socket runner the host and the container share paths and ~/.claude, and nothing changes there.
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
-import { runnerOn, claudeExec } from './runner.mjs';
-import { winRunner } from './config.mjs';
+import { runnerOn, claudeExec, runnerProto } from './runner.mjs';
+import { winRunner, ctlTcp, PUBLIC_ORIGIN, USER_NAME } from './config.mjs';
+import { ctlTokens, doorStatus } from './ctl-tokens.mjs';
 import { resumeCwd as resumeCwdOf } from './host-history.mjs';
 
 // The environment a chat's claude gets, from the profile's: the login a chat really runs on. ONE place for it (lib/chat.mjs Live and the
@@ -86,9 +87,48 @@ export async function hostResume(v, onDisk, find, { resume = resumeCwdOf } = {})
 	return onDisk || Boolean(file);
 }
 
+// Control tools for a chat on the Windows host (Ben, 2026-12-15, "Build the bridge"): build-mcp.mjs runs on Windows, beside the runner, and talks
+// to the control socket's TCP door (server.mjs, lib/ctl-tokens.mjs) with this chat's own token. Only when the door is on (CTL_TCP_PORT) and the
+// runner says it is level 2 (it then sets BUILD_RUNNER_DIR for the child): an older runner gets no buildctl, as before, never a broken entry.
+// The probe runs `claude --version` through the runner; cached 10 min when it answered, 30 s when it did not.
+let protoFn = runnerProto, protoAt = 0, protoVal = 0, protoP = null;
+export const setProtoProbe = (fn) => { protoFn = fn || runnerProto; protoAt = 0; protoVal = 0; protoP = null; }; // tests
+async function runnerLevel(now = Date.now()) {
+	if (protoAt && now - protoAt < (protoVal >= 2 ? 600_000 : 30_000)) return protoVal;
+	protoP ||= Promise.resolve().then(() => protoFn()).catch(() => 0).then((n) => { protoVal = Number(n) || 0; protoAt = Date.now(); protoP = null; return protoVal; });
+	return protoP;
+}
+// Before the chat's process starts: gives v.hostCtl = { token, url } (a fresh token, bound to the chat) or null. The token is revoked when that process ends (Live.closed).
+export async function hostCtlStart(v) {
+	const door = ctlTcp();
+	v.hostCtl = null;
+	if (!door.on || doorStatus.failed || !winRunner() || !onHost(v)) return null; // failed: the listener could not open the port (lib/ctl-tokens.mjs)
+	if ((await runnerLevel()) < 2) { if (!said.has('ctl-old')) { said.add('ctl-old'); console.error('[host mode] The Windows runner is older than this build (no protocol level 2): host chats start without the control tools. Update it: run install.ps1 (or runner\\windows\\install-runner.ps1) again.'); } return null; }
+	v.hostCtl = { token: ctlTokens.mint(v.id), url: `tcp://127.0.0.1:${door.hostPort}` };
+	return v.hostCtl;
+}
+// What a host chat's claude gets for it: the mcpServers entry (no secret in it: Claude Code expands ${...} from the chat's own environment,
+// which is where the token goes) and the environment variable. null = no control tools.
+export function hostCtlEntry(v) {
+	const c = v.hostCtl; if (!c) return null;
+	return {
+		entry: { type: 'stdio', command: 'node', args: ['${BUILD_RUNNER_DIR}\\build-mcp.mjs'], env: { BUILD_CTL_URL: c.url, BUILD_CTL_TOKEN: '${BUILD_CTL_TOKEN}', CLAUDE_CODE_SESSION_ID: v.id, PUBLIC_ORIGIN, USER_NAME } },
+		env: { BUILD_CTL_TOKEN: c.token }
+	};
+}
+
+// Live's options: the buildctl entry for a host chat (or none), its token put in the chat's env and kept on the Live so closed() can revoke it
+export function hostBuildctl(v, env, live) {
+	const h = hostCtlEntry(v); if (!h) return {};
+	Object.assign(env, h.env); live.ctlToken = h.env.BUILD_CTL_TOKEN;
+	return { buildctl: h.entry };
+}
+export function hostCtlEnd(live) { if (live.ctlToken) ctlTokens.revoke(live.view.id, live.ctlToken); } // a newer process of the same chat has its own token
+
 // wake(): everything host mode decides before a chat's process starts. found: the folder-keyed transcript lookup's answer; returns onDisk.
 export async function hostStart(v, meta, found, { fresh, env, configDir, find, upsert }) {
 	await resolveHostRun(v, meta, { env, configDir, payToken: v.pay?.token, upsert });
+	await hostCtlStart(v);
 	if (fresh) { v.hostCwd = undefined; return false; } // a new session: no transcript's folder spelling to keep (ask_chat reads hostCwd too)
 	return hostResume(v, found, find);
 }

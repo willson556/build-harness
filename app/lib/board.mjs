@@ -27,7 +27,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import { runnerSpawner } from './runner.mjs'; // host mode: claude on the host (undefined otherwise)
 import { randomUUID } from 'node:crypto';
 import { ProjectsFile } from './projects-file.mjs';
-import { notifyPhone, PUBLIC_ORIGIN, USER_NAME } from './config.mjs';
+import { PUBLIC_ORIGIN, USER_NAME } from './config.mjs';
 import { accountHint, USER_S, cap } from './site.mjs';
 import fs from 'node:fs/promises';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -315,7 +315,7 @@ export class Board {
 		this.chat = chat; this.file = path.join(dataDir, 'board.json'); this.dir = path.join(dataDir, 'dispatch'); this.projects = projects;
 		this.onChange = onChange || (() => {}); this.origin = origin || PUBLIC_ORIGIN;
 		this.data = null; this.writing = Promise.resolve(); this.timers = new Map(); this.sorting = new Map(); this.answering = new Set(); this.dispatching = new Set(); this.syncTimer = null;
-		this.pushes = []; this.pushTimer = null; this.send = (args) => { notifyPhone(args, { why: 'board push', switch: 'BOARD_NOTIFY' }); }; /* only the live service reaches his phone (lib/config.mjs; board-ship's fake "a"/"b" cards once did, every run) */
+		this.pushes = []; this.pushTimer = null; this.send = () => {}; /* server.mjs points this at the notification router; a bare Board (tests, board-ship's fake "a"/"b" cards) pushes nothing */
 		this.drop = process.env.BOARD_DROP || path.join(dataDir, 'board-inbox');
 		this.sumFile = path.join(this.dir, 'summaries.json'); this.sums = null; this.warming = false;
 		mkdirSync(this.dir, { recursive: true }); mkdirSync(this.drop, { recursive: true });

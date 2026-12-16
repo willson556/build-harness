@@ -25,7 +25,7 @@ app/server.mjs ── access checks (allowlist, origin, optional passkey lock)
 | Path | What |
 |---|---|
 | `app/server.mjs` | Start-up: reads settings, builds the managers, mounts the route tables, serves `public/`, the access checks |
-| `app/lib/config.mjs` | **Every** environment setting, with its default and a one-line comment. Also `LIVE`/`TEST` and `notifyPhone()` |
+| `app/lib/config.mjs` | **Every** environment setting, with its default and a one-line comment. Also `LIVE`/`TEST` and `PUSH_SUBJECT` |
 | `app/lib/http.mjs` | `json()`, `file()`, `sse()`, `body()`, `HttpError`, the CSP, and the `Routes` table class |
 | `app/routes/<group>.mjs` | The endpoints, one file per area, each a list of rows (below) |
 | `app/lib/chat.mjs` | `ChatManager`: one live view per chat, starting and resuming Claude Code sessions, the message queue |
@@ -82,8 +82,8 @@ passkeys, push subscriptions, uploads) lives in `DATA_DIR`, one owner module per
 
 Every environment variable is read in `lib/config.mjs`, exported with its default and a comment, and imported where it is
 used. Per-install values (the public URL, the user's name, host labels, folders) have a generic default, often empty,
-which makes the feature hide itself. Anything that leaves the machine (a phone push) goes through `notifyPhone()`, which
-does nothing unless the process is the real service (`LIVE`), so tests and throwaway instances never push. The user-facing
+which makes the feature hide itself. Anything that leaves the machine (a phone push) goes through the notification router (`lib/notify.mjs`),
+whose senders (APNs, UnifiedPush) work only for the real service (`LIVE`), so tests and throwaway instances never push. The user-facing
 list of settings is `.env.example`; keep the two in step.
 
 Text that Claude or the user reads refers to the person through `USER_NAME` (with they/them), never a hard-coded name.

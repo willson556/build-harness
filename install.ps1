@@ -331,6 +331,19 @@ if ($NewEnv) {
   if (-not $Tag -and $cur -match '^test-\d+$') { Warn "this .env pins BUILD_TAG=$cur (an old test image): switching it to $DefaultTag"; Set-Var "BUILD_TAG" $DefaultTag }
 }
 
+# ---------- the updater sidecar's settings (compose.yaml "updater"; docs/features/packaging.md "Updates") ----------
+# BUILD_INSTALL_DIR is this folder; BUILD_INSTALL_MOUNT is where the updater container mounts it: Docker Desktop shows the C: drive to Linux
+# containers under /run/desktop/mnt/host/c/, and the docker CLI in the updater hands relative paths to the daemon in that form.
+# UPDATE_MODE: auto (default) | notify (only tell) | off (nothing). Filled in where missing, so an update from an older bundle gets them too.
+$rootHere = (Resolve-Path -LiteralPath $Here).Path
+$mountHere = if ($rootHere -match '^([A-Za-z]):\\(.*)$') { "/run/desktop/mnt/host/" + $Matches[1].ToLower() + "/" + ($Matches[2] -replace '\\', '/') } else { ($rootHere -replace '\\', '/') }
+if (-not (Get-Var "UPDATER_TOKEN")) { $tb = New-Object byte[] 24; (New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($tb); Set-Var "UPDATER_TOKEN" (($tb | ForEach-Object { $_.ToString("x2") }) -join "") }
+if ((Get-Var "BUILD_INSTALL_DIR") -ne $rootHere) { Set-Var "BUILD_INSTALL_DIR" $rootHere }
+if ((Get-Var "BUILD_INSTALL_MOUNT") -ne $mountHere) { Set-Var "BUILD_INSTALL_MOUNT" $mountHere }
+if (-not (Get-Var "UPDATE_MODE")) { Set-Var "UPDATE_MODE" "auto" }
+if (-not (Get-Var "BUILD_RELEASE_BASE")) { Set-Var "BUILD_RELEASE_BASE" $(if ($env:BUILD_RELEASE_BASE) { $env:BUILD_RELEASE_BASE } else { "https://github.com/xbenng/build-harness/releases" }) }
+if (-not (Get-Var "BUILD_RELEASE_RAW")) { Set-Var "BUILD_RELEASE_RAW" $(if ($env:BUILD_RELEASE_RAW) { $env:BUILD_RELEASE_RAW } else { "https://raw.githubusercontent.com/xbenng/build-harness/main" }) }
+
 # ---------- mode, history, voice ----------
 $hostOn = $HostMode -or ((Has-File "compose.host-windows.yaml") -and -not $Sandboxed)
 $projDir = $null
@@ -360,6 +373,12 @@ if ($History) {
     else { Fail "no Claude Code history at $hist (run Claude Code on this PC once, or leave out -History)" }
   }
   if ($hostOn) { Set-Var "BUILD_RUNNER_TOKEN" (Ensure-Token) }
+  if ($hostOn -and -not (Get-Var "BUILD_CTL_PORT")) {   # the door for host chats' control tools (compose.host-windows.yaml publishes it on 127.0.0.1): a fixed port something else holds would stop the container, so take the first free one from 3012
+    $cp = 3012
+    while ($cp -lt 3040) { try { $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $cp); $l.Start(); $l.Stop(); break } catch { $cp++ } }
+    if ($cp -ne 3012) { Warn "port 3012 is in use on this PC: build's control door for chats on this PC uses $cp (BUILD_CTL_PORT in .env)" }
+    Set-Var "BUILD_CTL_PORT" "$cp"
+  }
   Set-Var "HOST_CLAUDE_PROJECTS" (Win $hist); Set-Var "BUILD_WIN_PROJECTS_DIR" (Win $projDir)
   $f = @(Get-Files | Where-Object { $_ -ne "compose.history-windows.yaml" -and $_ -ne "compose.host-windows.yaml" })
   Set-Files ($f + @("compose.history-windows.yaml") + $(if ($hostOn) { @("compose.host-windows.yaml") } else { @() }))

@@ -1,24 +1,38 @@
 #!/usr/bin/env node
 // Stdio MCP server that lets a Claude session drive build (see docs/features/build-control-and-concierge.md "Driving build from a session").
 // Talks to the running server over its local control socket ($XDG_RUNTIME_DIR/build-ctl.sock, or BUILD_CTL_SOCKET);
-// no cookies, no tokens: the socket's file mode is the credential. "This chat" = $CLAUDE_CODE_SESSION_ID, which build
+// no cookies, no tokens: the socket's file mode is the credential. Windows host mode (docs/features/packaging.md): a copy of this file sits
+// beside the Windows runner (runner/windows/build-mcp.mjs; a unit test keeps them identical) and talks to the server's TCP door instead:
+// BUILD_CTL_URL=tcp://127.0.0.1:PORT plus BUILD_CTL_TOKEN (this chat's own token, sent as a Bearer header; lib/ctl-tokens.mjs). "This chat" = $CLAUDE_CODE_SESSION_ID, which build
 // passes to every session it starts. No dependencies: the MCP handshake is a few JSON-RPC methods.
 import http from 'node:http';
-import { USER_NAME, USER_S, cap } from '../lib/site.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// the app's site settings when this runs from the app; the copy beside the Windows runner has no ../lib, and takes the same from its environment
+const { USER_NAME, USER_S, cap } = await import('../lib/site.mjs').catch((e) => {
+	if (e?.code !== 'ERR_MODULE_NOT_FOUND' || !/lib[\\/]site\.mjs/.test(e.message)) throw e; // only "the app is not here"; a real error in site.mjs or its imports still shows
+	const USER_NAME = process.env.USER_NAME || 'the user';
+	return { USER_NAME, USER_S: `${USER_NAME}'s`, cap: (s) => s.charAt(0).toUpperCase() + s.slice(1) };
+});
+// BUILD_CTL_URL=tcp://HOST:PORT -> { host, port, token } (the TCP door), else null (the Unix socket)
+export const ctlTcpTarget = (env = process.env) => {
+	const m = /^tcp:\/\/(\[[^\]]+\]|[^:/]+):(\d+)\/?$/.exec(String(env.BUILD_CTL_URL || ''));
+	return m ? { host: m[1].replace(/^\[|\]$/g, ''), port: Number(m[2]), token: env.BUILD_CTL_TOKEN || '' } : null;
+};
 export const sockPath = () => process.env.BUILD_CTL_SOCKET || path.join(process.env.XDG_RUNTIME_DIR || '', 'build-ctl.sock');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function api(method, p, body, socketPath = sockPath(), timeoutMs = 30_000) {
 	return new Promise((resolve, reject) => {
 		const data = body === undefined ? null : JSON.stringify(body);
-		const req = http.request({ socketPath, path: p, method, headers: data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {} }, (res) => {
+		const tcp = ctlTcpTarget();
+		const headers = { ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}), ...(tcp ? { authorization: `Bearer ${tcp.token}` } : {}) };
+		const req = http.request({ ...(tcp ? { host: tcp.host, port: tcp.port } : { socketPath }), path: p, method, headers }, (res) => {
 			let s = ''; res.setEncoding('utf8'); res.on('data', (c) => (s += c));
-			res.on('end', () => { let j; try { j = JSON.parse(s); } catch { j = { raw: s }; } res.statusCode >= 400 ? reject(new Error(j.error || `HTTP ${res.statusCode}`)) : resolve(j); });
+			res.on('end', () => { let j; try { j = JSON.parse(s); } catch { j = { raw: s }; } res.statusCode >= 400 ? reject(new Error(j.error || (typeof j.raw === 'string' && j.raw.trim().slice(0, 200)) || `HTTP ${res.statusCode}`)) : resolve(j); });
 		});
-		req.on('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED' ? `build is not listening on ${socketPath} (not deployed with the control socket, or restarting)` : e.message)));
+		req.on('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED' ? `build is not listening on ${ctlTcpTarget() ? `${ctlTcpTarget().host}:${ctlTcpTarget().port}` : socketPath} (not deployed with the control socket, or restarting)` : e.message)));
 		req.setTimeout(timeoutMs, () => req.destroy(new Error('timed out')));
 		if (data) req.write(data);
 		req.end();

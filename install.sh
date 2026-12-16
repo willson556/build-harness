@@ -73,7 +73,8 @@ bootstrap() {
 _self=${BASH_SOURCE[0]:-}
 if [[ -z $_self || ! -f $_self || ! -f $(dirname "$_self")/compose.yaml ]]; then bootstrap "$@"; fi
 cd "$(dirname "${BASH_SOURCE[0]}")"
-HERE=$PWD
+HERE=$PWD INSTALL_DIR=$(pwd -P)
+REL_BASE=${BUILD_RELEASE_BASE:-https://github.com/xbenng/build-harness/releases} REL_RAW=${BUILD_RELEASE_RAW:-https://raw.githubusercontent.com/xbenng/build-harness/main}   # where the updater looks for releases (written to .env)
 
 MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
 die() { echo "install: $*" >&2; exit 1; }
@@ -216,6 +217,22 @@ if ((KEEP_ENV == 0)); then
 	fi
 	if ((DRY)); then echo "--- .env would be:"; grep -vE '^\s*(#|$)' .env.new; ENVFILE=.env.new; trap 'rm -f .env.new' EXIT
 	else [[ -e .env ]] && cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Wrote .env"; fi
+fi
+
+# ---------- the updater sidecar's settings (compose.yaml "updater"; docs/features/packaging.md "Updates") ----------
+# A new .env gets them; an existing one is filled in where they are missing (BUILD_INSTALL_DIR follows the folder if it moved). The token is
+# shared by the app and the updater and never leaves .env. UPDATE_MODE: auto (default) | notify (only tell) | off (nothing).
+if ((DRY == 0)) && [[ -e .env ]]; then
+	cp .env .env.new; chg=0
+	have() { [[ -n $(sed -n "s/^$1=//p" .env | tail -1) ]]; }
+	put() { setvar "$1" "$2"; chg=1; }
+	have UPDATER_TOKEN || put UPDATER_TOKEN "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+	[[ $(sed -n 's/^BUILD_INSTALL_DIR=//p' .env | tail -1) == "$INSTALL_DIR" ]] || put BUILD_INSTALL_DIR "$INSTALL_DIR"
+	[[ $(sed -n 's/^BUILD_INSTALL_MOUNT=//p' .env | tail -1) == "$INSTALL_DIR" ]] || put BUILD_INSTALL_MOUNT "$INSTALL_DIR"
+	have UPDATE_MODE || put UPDATE_MODE auto
+	have BUILD_RELEASE_BASE || put BUILD_RELEASE_BASE "$REL_BASE"
+	have BUILD_RELEASE_RAW || put BUILD_RELEASE_RAW "$REL_RAW"
+	if ((chg)); then cp -p .env ".env.bak.upd.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; else rm -f .env.new; fi
 fi
 
 # read back what compose will use

@@ -59,6 +59,7 @@ export async function api(method, url, body) {
 	catch { throw new Error('Cannot reach the server right now. Check the connection and try again.'); }
 	const data = await res.json().catch(() => ({}));
 	if (res.status === 401 && data.error === 'locked') { hooks.locked(); throw new Error('Locked'); }
+	if (res.status === 401 && data.pair === '/pair/') { location.assign('/pair/'); throw new Error('Not paired'); } // remote access: this device was removed (lib/remote-access.mjs)
 	if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 	return data;
 }

@@ -1,8 +1,9 @@
-// lib/jobs-parity.mjs + tools/jobs-parity.mjs: overdue, healthy, re-arm and double-run, with a fake `notify` on PATH.
+// lib/jobs-parity.mjs + tools/jobs-parity.mjs: overdue, healthy, re-arm and double-run, with a stand-in for the running build's control socket (POST /api/jobs/push), which records each push.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, appendFileSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync, chmodSync } from 'node:fs';
 import { execFile } from 'node:child_process';
+import http from 'node:http';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import os from 'node:os';
@@ -14,14 +15,16 @@ const HOUR = 36e5;
 function setup() {
 	const root = mkdtempSync(path.join(os.tmpdir(), 'jobs-parity-test-')), jobs = path.join(root, 'jobs'), state = path.join(root, 'data/jobs-state'), cjob = path.join(root, 'cjob'), bin = path.join(root, 'bin');
 	mkdirSync(jobs, { recursive: true }); mkdirSync(bin, { recursive: true });
-	writeFileSync(path.join(bin, 'notify'), `#!/bin/sh\nprintf '%s\\n' "$*" >> "${root}/pushes.txt"\n`); chmodSync(path.join(bin, 'notify'), 0o755);
+	const sock = path.join(root, 'ctl.sock'); let up = true;
+	const server = http.createServer((req, res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { const j = JSON.parse(b || '{}'); if (req.url !== '/api/jobs/push' || !up) { res.writeHead(500); return res.end('{}'); } appendFileSync(path.join(root, 'pushes.txt'), j.args.join(' ') + '\n'); res.end('{"ok":true}'); }); });
+	const ready = new Promise((r) => server.listen(sock, r));
 	const job = (name, toml, ageMs = 5 * HOUR) => { mkdirSync(path.join(jobs, name), { recursive: true }); const f = path.join(jobs, name, 'job.toml'); writeFileSync(f, toml); const t = new Date(Date.now() - ageMs); utimesSync(f, t, t); };
 	const record = (dir, id, rec, log = true) => { mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(rec)); if (log) writeFileSync(path.join(dir, `${id}.log`), ''); };
 	const build = (name, ms, extra = {}) => { record(path.join(state, name, 'runs'), stamp(ms), { ok: true, start: ms / 1000, ...extra }); const d = new Date(ms); utimesSync(path.join(state, name, 'runs', `${stamp(ms)}.log`), d, d); }; // the log's mtime is the run's own time
 	const cjobRun = (name, ms) => record(path.join(cjob, name, 'runs'), stamp(ms), { ok: true, start: ms / 1000 }); // id form is irrelevant to the check
 	const pushes = () => (existsSync(path.join(root, 'pushes.txt')) ? readFileSync(path.join(root, 'pushes.txt'), 'utf8').trim().split('\n').filter(Boolean) : []);
-	const tool = (...a) => run(process.execPath, [TOOL, ...a, '--data', path.join(root, 'data'), '--jobs', jobs, '--cjob', cjob], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-	return { root, jobs, state, cjob, job, build, cjobRun, pushes, tool, done: () => rmSync(root, { recursive: true, force: true }) };
+	const tool = async (...a) => { await ready; return run(process.execPath, [TOOL, ...a, '--data', path.join(root, 'data'), '--jobs', jobs, '--cjob', cjob], { env: { ...process.env, BUILD_CTL_SOCKET: sock } }); };
+	return { root, jobs, state, cjob, job, build, cjobRun, pushes, tool, down: () => { up = false; }, done: () => { server.close(); rmSync(root, { recursive: true, force: true }); } };
 }
 const failing = (t) => { const f = path.join(t.root, 'probe-fail'); writeFileSync(f, '#!/bin/sh\nexit 1\n'); chmodSync(f, 0o755); return f; };
 const BUILD = (extra = '') => `type = "cmd"\ncommand = "true"\nrunner = "build"\nneeds_nas = false\n${extra}`;
@@ -87,13 +90,13 @@ test('the tool: one push per episode, re-armed when healthy, dry run pushes noth
 	} finally { t.done(); }
 });
 
-test('the tool pushes a double run once and exits 0; a failing notify is retried, not recorded', async () => {
+test('the tool pushes a double run once and exits 0; a push that fails (build down) is retried, not recorded', async () => {
 	const t = setup();
 	try {
 		t.job('m', BUILD()); t.build('m', Date.now() - 4 * HOUR); t.cjobRun('m', Date.now() - 60e3);
 		await t.tool(); await t.tool();
 		assert.equal(t.pushes().length, 1); assert.match(t.pushes()[0], /m also ran under cjob/);
-		writeFileSync(path.join(t.root, 'bin/notify'), '#!/bin/sh\nexit 3\n');
+		t.down(); // build answers 500: nothing was sent
 		rmSync(path.join(t.root, 'data/jobs-state/jobs-parity'), { recursive: true });
 		const r = await t.tool(); assert.match(r.stderr, /notify failed/);
 		assert.deepEqual(JSON.parse(readFileSync(path.join(t.root, 'data/jobs-state/jobs-parity/state.json'), 'utf8')).alerted, {});

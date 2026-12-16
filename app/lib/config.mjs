@@ -3,14 +3,12 @@
 //
 //   LIVE  the real service: the unit sets BUILD_LIVE=1. Never true inside `node --test` or in a marked test instance, whatever else the env says.
 //   TEST  a throwaway instance (test/instance.sh sets BUILD_TEST_INSTANCE; RESTRICT_CWD also marks one).
-//   notifyPhone(args, {why, switch})  the only way build reaches the user's phone: when LIVE, posts to NTFY_URL (NTFY_TOKEN) or runs NOTIFY_CMD
-//   (argv `-t TITLE --click URL TEXT`); neither set = nothing is sent (said once). Not live = says it skipped.
+//   Pushes to the user's devices go through lib/notify.mjs (Web Push, APNs, UnifiedPush, toasts); there is no other channel (ntfy removed 2026-12-15).
 //
 // baseEnv() (lib/bootenv.mjs) strips BUILD_LIVE, so chats and their children never inherit it; only the server the unit starts is live.
 // Anything that reaches outside the box (a push) must go through here, so a test or a throwaway instance can never do it by default.
 // RESTRICT_CWD (which folders a chat may run in) and SHARED_PROMPT_LINK (which DATA_DIR may link profiles) stay their own settings.
 import { isIP } from 'node:net';
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { hostname, homedir } from 'node:os';
 import { makeGate } from './gate.mjs';
@@ -20,42 +18,6 @@ export const isTest = (env = process.env) => Boolean(env.BUILD_TEST_INSTANCE || 
 export const isLive = (env = process.env) => env.BUILD_LIVE === '1' && !env.NODE_TEST_CONTEXT && !isTest(env);
 export const LIVE = isLive();
 export const TEST = isTest();
-
-const said = new Set(); // one "skipped" / "failed" line per call site, not per push
-const once = (key, msg) => { if (said.has(key)) return; said.add(key); console.log(msg); };
-
-// args: notify's argv (e.g. ['-t', title, '--click', url, body]); why: names the call site in the log;
-// switch: the feature's env switch (BOARD_NOTIFY, VOICE_NOTIFY, SHARE_NOTIFY), '0' turns the push off.
-// Delivery: NTFY_URL (topic URL, NTFY_TOKEN optional; title and click go as ntfy's title= / click= query parameters) or NOTIFY_CMD
-// (a command run with the same argv). Returns true when a push was started. `env`, `run` (spawn) and `post` (fetch) are for tests.
-export function notifyPhone(args, { why = 'push', switch: sw, env = process.env, run = spawn, post = (...a) => fetch(...a) } = {}) {
-	if (sw && env[sw] === '0') return false;
-	if (!isLive(env)) { once(`skip:${why}`, `[notify skipped: not live] ${why}`); return false; }
-	const ntfy = (env.NTFY_URL || '').trim(), cmd = (env.NOTIFY_CMD || '').trim();
-	if (!ntfy && !cmd) { once('none', '[notify] neither NTFY_URL nor NOTIFY_CMD is set: no phone pushes are sent (Web Push still works)'); return false; }
-	try {
-		if (ntfy) {
-			let title = '', click = '', prio = ''; const rest = [];
-			for (let i = 0; i < args.length; i++) {
-				if (args[i] === '-t' || args[i] === '--title') title = String(args[++i] ?? '');
-				else if (args[i] === '--click') click = String(args[++i] ?? '');
-				else if (args[i] === '-p' || args[i] === '--priority') prio = String(args[++i] ?? '');
-				else if (/^-/.test(args[i]) && i + 1 < args.length) i++;
-				else rest.push(String(args[i]));
-			}
-			const u = new URL(ntfy); if (title) u.searchParams.set('title', title); if (click) u.searchParams.set('click', click); if (prio) u.searchParams.set('priority', prio);
-			const headers = env.NTFY_TOKEN ? { Authorization: `Bearer ${env.NTFY_TOKEN.trim()}` } : {};
-			Promise.resolve(post(u, { method: 'POST', headers, body: rest.join(' '), signal: AbortSignal.timeout(10000) }))
-				.then((r) => { if (r && r.ok === false) once(`err:${why}`, `[notify failed] ${why}: ntfy answered ${r.status}`); })
-				.catch((e) => once(`err:${why}`, `[notify failed] ${why}: ${e.message}`));
-			return true;
-		}
-		const p = run(cmd, args, { stdio: 'ignore', detached: true });
-		p.on('error', (e) => once(`err:${why}`, `[notify failed] ${why}: ${e.message}`));
-		p.unref?.();
-		return true;
-	} catch (e) { once(`err:${why}`, `[notify failed] ${why}: ${e.message}`); return false; }
-}
 
 // The memory explorer (lib/memory.mjs): memory-dream's folder (its per-folder run logs: runs/ for the first profile, runs-<name>/ for
 // the others; default <PROJECTS_DIR>/memory-dream), and how many days a note deleted from the page can be brought back.
@@ -216,6 +178,10 @@ const envOr = (k, d = '') => { const v = process.env[k]; return v === undefined 
 // the URL people open (no trailing slash); origins, push subject, share and chat links default to it
 export const PUBLIC_ORIGIN = envOr('PUBLIC_ORIGIN', `http://localhost:${Number(process.env.PORT || 3009)}`).replace(/\/+$/, '');
 // the site's own domain (build.example.com -> example.com; a two-label host stays itself; localhost or an IP -> ''): hosts under it count as private (meeting-insights webGuard)
+// The VAPID subject Web Push is signed with (web-push throws unless it is an https: or mailto: URL, and Apple checks it): PUSH_SUBJECT as set,
+// else PUBLIC_ORIGIN when that is https and not localhost, else a generic mailto: contact (a default Docker install is http://localhost:3009).
+export const pushSubject = (env = process.env, origin = PUBLIC_ORIGIN) => { const set = (env.PUSH_SUBJECT || '').trim(); if (set) return set; try { const u = new URL(origin); if (u.protocol === 'https:' && u.hostname !== 'localhost') return u.origin; } catch {} return 'mailto:admin@example.com'; };
+export const PUSH_SUBJECT = pushSubject();
 export const SITE_DOMAIN = ((h) => { if (!h || isIP(h) || !h.includes('.')) return ''; const parent = h.split('.').slice(1).join('.'); return h.split('.').length > 2 && !/^(co|com|org|net|ac|gov|edu)\.[a-z]{2}$/.test(parent) ? parent : h; })((() => { try { return new URL(PUBLIC_ORIGIN).hostname.replace(/^\[|\]$/g, '').toLowerCase(); } catch { return ''; } })());
 export const USER_NAME = envOr('USER_NAME', 'the user'); // how prompts name the person ("From Ben's task board"); they/them for any name
 export const HOST_LABEL = envOr('HOST_LABEL', hostname()); // the machine's name in the page (meters, terminal, voice)
@@ -225,10 +191,47 @@ export const HOSTMON_VM = envOr('HOSTMON_VM'); // this machine's VM id in that f
 export const VSCODE_TUNNEL = envOr('VSCODE_TUNNEL'); // `code tunnel` name for "Open in VS Code"; empty = no local VS Code button
 export const SHARE_ORIGIN = process.env.SHARE_ORIGIN ?? PUBLIC_ORIGIN; // public site for /s/<token> links; set but empty = off
 export const BUILD_VERSION = envOr('BUILD_VERSION'); // the release this image was built as (YYYY.MM.DD-N, baked in by scripts/release.sh); empty on a native install
-export const UPDATE_CHANNEL = envOr('UPDATE_CHANNEL'); // edge | stable | pinned; shown in Settings (nothing updates by itself yet)
+export const UPDATE_CHANNEL = envOr('UPDATE_CHANNEL'); // edge | stable | pinned; shown in Settings (the updater, lib/updates.mjs, follows it)
+// The in-app updater (docs/features/packaging.md "Updates"; lib/updates.mjs). It only runs in the Docker install, where the compose project has
+// an `updater` sidecar: UPDATER_TOKEN (written to .env by the installers) says one is there. A native install has neither: nothing runs.
+//   UPDATE_MODE auto (default: update by itself) | notify (only tell) | off (nothing). UPDATE_WINDOW "01:00-06:00" local time, or "any".
+//   UPDATE_IDLE_MIN: with nothing busy this long, update outside the window too. BUILD_RELEASE_BASE / BUILD_RELEASE_RAW: the release
+//   addresses (as install.sh), UPDATE_CHECK_MS: how often releases.json is read.
+const UPDATER_TOKEN = envOr('UPDATER_TOKEN'); delete process.env.UPDATER_TOKEN; // read once and dropped from the env (like CLAUDE_RUNNER_TOKEN): no chat's shell may hold the key to the updater
+export const updatesConfig = (env = process.env) => {
+	const n = (v, d) => { const x = Number(v); return v !== undefined && v !== '' && Number.isFinite(x) && x >= 0 ? x : d; };
+	const mode = ['auto', 'notify', 'off'].includes(env.UPDATE_MODE) ? env.UPDATE_MODE : 'auto';
+	return { mode, token: env.UPDATER_TOKEN || (env === process.env ? UPDATER_TOKEN : ''), url: (env.UPDATER_URL || 'http://updater:3010').replace(/\/+$/, ''), window: env.UPDATE_WINDOW === undefined ? '01:00-06:00' : env.UPDATE_WINDOW,
+		idleMin: n(env.UPDATE_IDLE_MIN, 30), checkMs: Math.max(1000, n(env.UPDATE_CHECK_MS, 3600_000)), tickMs: Math.max(200, n(env.UPDATE_TICK_MS, 60_000)), firstMs: n(env.UPDATE_FIRST_MS, 90_000),
+		holdMaxMin: n(env.UPDATE_WAIT_MIN, 45), base: env.BUILD_RELEASE_BASE || '', raw: env.BUILD_RELEASE_RAW || '', notify: env.UPDATE_NOTIFY !== '0' };
+};
 export const ACCOUNT_HINTS_RAW = envOr('ACCOUNT_HINTS'); // "account:regex,…": a project's account guessed from its path
 // peers that may connect with no proxy in between (the Docker bridge gateway, or a LAN range when published on a LAN address)
 export const DIRECT_ALLOW = envOr('DIRECT_ALLOW').split(',').map((s) => s.trim()).filter(Boolean);
+/* ----- remote access (docs/features/remote-access.md, Ben 2026-12-15): a second listener for phones and other devices that always needs a
+   paired device (lib/remote-access.mjs, lib/devices.mjs), and the Host check on every listener (lib/host-check.mjs) ----- */
+const csv = (k) => envOr(k).split(',').map((s) => s.trim()).filter(Boolean);
+// an origin as a browser shows it (scheme://host[:port], default port dropped), only http/https, no user or path; '' = not one
+export const normOrigin = (s) => { try { const u = new URL(String(s).trim()); return /^https?:$/.test(u.protocol) && u.hostname && !u.username && !u.password ? `${u.protocol}//${u.host}`.toLowerCase() : ''; } catch { return ''; } };
+// the remote listener's port (the Docker image will set 3011, published as ${BUILD_BIND}:${BUILD_REMOTE_PORT}:3011); 0 or unset = no remote listener
+export const REMOTE_PORT = ((n) => (Number.isInteger(n) && n > 0 && n < 65536 ? n : 0))(Number(envOr('REMOTE_PORT', '0')));
+// the addresses a phone opens (http://192.168.1.20:3011,...): the pairing QR codes offer them; the installer collects them (the container cannot see them)
+export const REMOTE_URLS = [...new Set(csv('REMOTE_URLS').map(normOrigin).filter(Boolean))];
+// the HOST port the remote listener is published on in Docker (compose's BUILD_REMOTE_PORT, which reaches the container through env_file .env);
+// 0 = not set (the default publishes 3011 as 3011). Only for the pairing sheet's address hints when REMOTE_URLS is empty (lib/remote-access.mjs pairReach)
+export const REMOTE_PUBLISHED_PORT = ((n) => (Number.isInteger(n) && n > 0 && n < 65536 ? n : 0))(Number(envOr('BUILD_REMOTE_PORT', '0')));
+// optional: only these client addresses (IPv4 or CIDR) may use the remote listener at all (works natively and on Linux Docker; not on Docker Desktop)
+export const REMOTE_ALLOW = csv('REMOTE_ALLOW');
+// the local TLS proxy in front of the remote port (Caddy `tls internal`: its own container address), the only peer whose X-Forwarded-For/-Proto
+// the remote listener believes; empty = none. Its own setting, not TRUSTED_PROXY: on Docker Desktop that may name the gateway every client comes from
+export const REMOTE_TRUSTED_PROXY = csv('REMOTE_TRUSTED_PROXY');
+// extra host names build answers to, besides IP addresses, localhost and the PUBLIC_ORIGIN, ORIGINS and REMOTE_URLS hosts (a LAN name, a local TLS name)
+export const ALLOWED_HOSTS = csv('ALLOWED_HOSTS');
+// set by the Docker image: the local port is for this PC only (a LAN-address Host there is refused) and DIRECT_ALLOW should name the gateway alone
+export const IN_DOCKER = envOr('BUILD_IN_DOCKER') === '1';
+// Ben's default (2026-12-15): DIRECT_ALLOW listing more than the Docker gateway is warned about at boot, and build still starts
+export const directAllowWarning = (list = DIRECT_ALLOW, inDocker = IN_DOCKER) => (inDocker && (list.length > 1 || list.some((e) => e.includes('/')))
+	? `[remote] DIRECT_ALLOW lists ${list.join(', ')}: in Docker it should name only the bridge gateway. Every address on it uses build with no login; pair phones on the remote port instead (docs/features/remote-access.md).` : '');
 // the Pi's "signed in" header secret (lib/gate.mjs); read once and dropped from the env, so nothing build starts inherits it
 export const PROXY_GATE = makeGate(envOr('PROXY_GATE_SECRET'));
 delete process.env.PROXY_GATE_SECRET;
@@ -237,6 +240,13 @@ export const CHAT_SLICE = envOr('CHAT_SLICE', 'build-chats.slice'); // systemd s
 // tcp://HOST:PORT instead = the Windows runner (runner/windows/build-runner.mjs) over TCP, which needs CLAUDE_RUNNER_TOKEN
 export const runnerSocket = (env = process.env) => env.CLAUDE_RUNNER || null;
 export const winRunner = (env = process.env) => /^tcp:\/\//.test(env.CLAUDE_RUNNER || ''); // the Windows runner (host mode over TCP): where the Windows-only handling applies (lib/host-chat.mjs)
+// The control socket's TCP door for chats on the Windows host (lib/ctl-tokens.mjs, docs/features/packaging.md): only with the Windows runner
+// and a CTL_TCP_PORT (compose.host-windows.yaml sets it). port = where the container listens (bind: CTL_TCP_BIND, default every interface of
+// the container, which the compose file publishes on the host's 127.0.0.1 only); hostPort = the port the Windows side connects to.
+export const ctlTcp = (env = process.env) => {
+	const port = Number(env.CTL_TCP_PORT) || 0;
+	return { on: winRunner(env) && port > 0 && port < 65536, port, bind: env.CTL_TCP_BIND || '0.0.0.0', hostPort: Number(env.CTL_TCP_HOST_PORT) || port };
+};
 // read once and dropped from the env (like PROXY_GATE_SECRET), so no chat, script or tool build starts inherits it
 const RUNNER_TOKEN = envOr('CLAUDE_RUNNER_TOKEN');
 delete process.env.CLAUDE_RUNNER_TOKEN;

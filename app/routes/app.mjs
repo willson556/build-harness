@@ -9,6 +9,7 @@
 import { PUBLIC_ORIGIN, HOST_LABEL } from '../lib/site.mjs';
 import { json, HttpError } from '../lib/http.mjs';
 import { LoginTokens, parseKey, encryptCookie, confirmPage, donePage, PAGE_HEADERS } from '../lib/app-login.mjs';
+import { DEVICE_COOKIE } from '../lib/devices.mjs';
 
 // the gate's token cookie goes by several names depending on the caddy-security version; the app sends it back under the same one
 export function gateCookie(req) {
@@ -25,10 +26,16 @@ const cleanState = (v) => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0
 // Contract: docs/features/native-apps-server.md. Bump `api` only for a change an app must know about.
 export const APP_API = 1;
 export const appInfo = ({ locked }) => ({ app: 'build', api: APP_API, origin: PUBLIC_ORIGIN, name: HOST_LABEL, locked: Boolean(locked), login: '/api/app/login', callback: 'buildvoice' });
+// The same probe on the remote listener (remote access, docs/features/remote-access.md): no gate, no passkey lock; a device pairs with a
+// code from the PC. `origin` is the address the app asked (PUBLIC_ORIGIN is usually localhost there), `auth: 'pair'` says how to get in,
+// `paired` whether this request carried a valid device cookie. Build's own port answers exactly as before (appInfo). `name` (HOST_LABEL)
+// only to a paired device: anyone on the network may ask this, and the PC's name is not theirs to learn (security review, 2026-12-15).
+export const remoteAppInfo = ({ origin, paired }) => ({ app: 'build', api: APP_API, origin, ...(paired ? { name: HOST_LABEL } : {}), locked: false, login: '/pair/',
+	callback: 'buildvoice', auth: 'pair', paired: Boolean(paired), pair: { page: '/pair/', api: '/api/devices/pair', cookie: DEVICE_COOKIE, codeLength: 8 } });
 
-export function appRoutes({ auth, tokens = new LoginTokens() } = {}) {
+export function appRoutes({ auth, tokens = new LoginTokens(), self = null } = {}) {
 	return [
-		['GET', '/api/app/info', ({ res }) => json(res, 200, appInfo({ locked: auth?.locked }))],
+		[['GET', 'HEAD'], '/api/app/info', ({ req, res, who }) => json(res, 200, who?.remote && self ? remoteAppInfo({ origin: self(req, who), paired: who.device }) : appInfo({ locked: auth?.locked }))],
 		['GET', '/api/app/login', ({ req, res, url }) => {
 			const { hit, jar } = gateCookie(req);
 			const state = cleanState(url.searchParams.get('state'));

@@ -260,6 +260,10 @@ for (const sfx of ['/respond', '/respond/', '/%72espond', '/secret', '/secret/']
 add('sock', 'GET', '/api/sessions/' + Z);
 // the locked-out proxy caller sees only the open paths
 for (const g of ['/', '/app.js', '/api/auth/state', '/api/jobs', '/api/sessions', '/api/host']) add('proxy', 'GET', g);
+// remote access (routes/devices.mjs, docs/features/remote-access.md; 2026-12-15, rows added, none re-recorded): no REMOTE_PORT on this instance, so the
+// list says remote: false, a pairing code is 409 for everyone (the control socket 403 first: ctl 'never'), pairing itself only happens on a remote port
+add('tcp sock proxy user', 'GET', '/api/devices'); add('tcp sock user proxyO', 'POST', '/api/devices/pair-code', {}); add('tcp user', 'DELETE', '/api/devices/pair-code'); add('tcp user', 'POST', '/api/devices/qr', { text: 'x' });
+add('tcp sock user', 'POST', '/api/devices/pair', { code: 'ZZZZ-ZZZZ' }); add('tcp sock user', 'POST', '/api/devices/AAAAAAAAAAAAAAAA/revoke', {}); add('tcp user', 'POST', '/api/devices/AAAAAAAAAAAAAAAA/rename', { name: 'x' }); add('tcp user', 'POST', '/api/devices/short/revoke', {});
 // a session for PATCH {mode}: created over the socket in the run itself
 let scrub = (x) => x.replaceAll(D, '<D>'); // random ids and the temp dir out of the labels
 const label = (c) => `${c[0].padEnd(6)} ${c[1].padEnd(6)} ${c[2]}${c[3] !== undefined ? ' ' + (Buffer.isBuffer(c[3]) ? `<${c[3].length} bytes>` : scrub(JSON.stringify(c[3])).slice(0, 40)) : ''}${c[4]?.['content-type'] ? ' (CT ' + c[4]['content-type'] + ')' : ''}${c[4]?.origin ? ' (Origin ' + c[4].origin + ')' : ''}${c[4]?.cookie ? ' (Cookie ' + c[4].cookie + ')' : ''}${c[4]?.authorization ? ' (Auth ' + (c[4].authorization === 'Bearer ' + VTOKEN ? 'right' : c[4].authorization === VTOKEN ? 'bare' : 'wrong') + ')' : ''}`;

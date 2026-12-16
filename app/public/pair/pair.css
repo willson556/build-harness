@@ -1,0 +1,21 @@
+/* The pairing page on the remote listener (docs/features/remote-access.md): the only page a device sees before it is paired. Obsidian
+   tokens from /tokens.css (the design guide's roles, type and spacing); nothing from app.css, which needs a paired device. */
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font-family: Barlow, Inter, system-ui, sans-serif; font-size: var(--fs-16); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+.pair { max-width: 420px; margin: 0 auto; padding: max(var(--sp-8), env(safe-area-inset-top)) var(--sp-5) var(--sp-8); }
+h1 { font-size: var(--fs-22); line-height: 28px; font-weight: 600; margin: 0 0 var(--sp-3); }
+.sub, .foot { color: var(--muted); font-size: var(--fs-14); line-height: 20px; margin: 0 0 var(--sp-6); }
+.sub b { color: var(--fg); font-weight: 500; }
+.foot { margin: var(--sp-8) 0 0; font-size: var(--fs-12); line-height: 16px; color: var(--muted-2); }
+form { display: flex; flex-direction: column; gap: var(--sp-2); }
+.lbl { font-size: var(--fs-11); line-height: 16px; font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted); margin-top: var(--sp-2); }
+input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); padding: var(--sp-3) var(--sp-4); min-height: 44px; box-sizing: border-box; width: 100%; }
+input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.code { font-family: var(--mono); font-size: var(--fs-22); line-height: 28px; text-transform: uppercase; text-align: center; }
+.go { font: inherit; font-weight: 600; font-size: var(--fs-16); min-height: 44px; margin-top: var(--sp-4); border: 0; border-radius: var(--radius-ctl); background: var(--accent); color: var(--accent-fg); cursor: pointer; transition: filter var(--dur-1) var(--ease-out); }
+.go:active { filter: brightness(.9); }
+.go:disabled { opacity: .5; cursor: default; }
+.go:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.msg { min-height: 20px; margin: var(--sp-2) 0 0; font-size: var(--fs-14); line-height: 20px; color: var(--muted); }
+.msg.bad { color: var(--bad); }
+.msg.ok { color: var(--ok); }

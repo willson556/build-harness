@@ -43,7 +43,7 @@ import { conciergeRoutes } from './routes/concierge.mjs';
 import { previewsRoutes } from './routes/previews.mjs';
 import { searchRoutes } from './routes/search.mjs'; import { outboxRoutes } from './routes/outbox.mjs'; // + the Quick thought search's send with Undo
 import { shareRoutes } from './routes/share.mjs'; import { shareUploadRoutes } from './routes/share-upload.mjs';
-import { restartRoutes } from './routes/restart.mjs';
+import { restartRoutes } from './routes/restart.mjs'; import { updatesRoutes } from './routes/updates.mjs'; import { startUpdates } from './lib/updates.mjs';
 import { pinsRoutes } from './routes/pins.mjs'; import { sectionsRoutes } from './routes/sections.mjs'; import { Sections } from './lib/sections.mjs';
 import { projectsRoutes } from './routes/projects.mjs';
 import { usageRoutes } from './routes/usage.mjs';
@@ -74,8 +74,8 @@ import * as SP from './lib/shared-prompt.mjs';
 import { Board } from './lib/board.mjs';
 import { Search, tokens } from './lib/search.mjs';
 import { findConcierge, updateNote, finalAnswer, sendThought } from './lib/concierge.mjs'; import { makeFind } from './lib/find.mjs'; import { semanticFor, semRow } from './lib/semantic.mjs'; import { ConciergeNotes, followRow } from './lib/concierge-notes.mjs';
-import { appLinkInit, sawApp, chatLink, appInUse } from './lib/applink.mjs';
-import { MINUTES_MODELS, notifyPhone, isLive, tunnelConfig, desktopConfig, remoteConfig, DIRECT_ALLOW as DIRECT, PUBLIC_ORIGIN, SHARE_ORIGIN, PROXY_GATE, VAULT_SUDO_POLL_MS, widgetConfig, unifiedpushConfig, THOUGHT_CONCIERGE } from './lib/config.mjs';
+import { appLinkInit, sawApp, chatLink, appInUse } from './lib/applink.mjs'; import { openDoor } from './lib/ctl-tokens.mjs';
+import { ctlTcp, MINUTES_MODELS, isLive, tunnelConfig, desktopConfig, remoteConfig, DIRECT_ALLOW as DIRECT, PUBLIC_ORIGIN, PUSH_SUBJECT, SHARE_ORIGIN, PROXY_GATE, REMOTE_PORT, REMOTE_PUBLISHED_PORT, REMOTE_URLS, REMOTE_ALLOW, REMOTE_TRUSTED_PROXY, ALLOWED_HOSTS, IN_DOCKER, directAllowWarning, VAULT_SUDO_POLL_MS, widgetConfig, unifiedpushConfig, THOUGHT_CONCIERGE, BUILD_VERSION, UPDATE_CHANNEL } from './lib/config.mjs';
 import { hostStats } from './lib/hoststats.mjs'; import { startWallPower, powerRatePut } from './lib/wallpower.mjs'; // wall power from Home Assistant beside the meters (off unless WALL_POWER_* are set)
 import { vizSnapshot, NetLedger } from './lib/viz.mjs';
 import { History } from './lib/vizhist.mjs';
@@ -85,7 +85,7 @@ import { Follows } from './lib/follows.mjs';
 import { makeJobs, NAME_RE as JOB_NAME } from './lib/jobs-backend.mjs';
 import { Terminals, NAME_RE as TERM_NAME } from './lib/term.mjs';
 import { Desktops, ID_RE as DESK_ID } from './lib/desktop.mjs'; import { TunnelDesk } from './lib/tunnel-desk.mjs'; import { Remotes } from './lib/remoteconnect.mjs';
-import { bridge as wsBridge, refuse as wsRefuse } from './lib/wsbridge.mjs';
+import { bridge as wsBridge, refuse as wsRefuse } from './lib/wsbridge.mjs'; import { allowed as ipAllowed, isLoopback } from './lib/ipallow.mjs'; import { makeHostCheck, localOnlyRefused, hostGuard } from './lib/host-check.mjs'; import { Devices } from './lib/devices.mjs'; import { remoteAccess, listenRemote, pairUrls, pairReach, trustedProxyWarnings } from './lib/remote-access.mjs'; import { devicesRoutes } from './routes/devices.mjs'; // remote access (docs/features/remote-access.md)
 import { Shares, Suggestions, shareHandler, shareFiles } from './lib/share.mjs'; import { ShareItems, Audit } from './lib/share-items.mjs'; import { shareItemRoutes } from './routes/share-items.mjs'; // links to one reply or one file (Ben, 2026-12-10)
 import { ShareDesks } from './lib/share-desk.mjs';
 import { Tools, makeProbe } from './lib/tools.mjs';
@@ -106,18 +106,11 @@ const PROJECTS = process.env.PROJECTS_DIR || path.join(HOME, 'projects');
 const SCRATCH = process.env.SCRATCH_DIR || path.join(HOME, 'projects', 'build', 'scratch');
 // ALLOW_IPS: exact IPv4 addresses or CIDR ranges (192.168.1.0/24), comma-separated
 const ALLOW = (process.env.ALLOW_IPS || '').split(',').map((s) => s.trim()).filter(Boolean);
-const ip4 = (s) => { const m = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s); return m ? ((+m[1] << 24) | (+m[2] << 16) | (+m[3] << 8) | +m[4]) >>> 0 : null; };
-function allowed(addr, list = ALLOW) {
-	const a = ip4(addr);
-	return list.some((e) => {
-		if (!e.includes('/')) return e === addr || (a !== null && ip4(e) === a);
-		const [net, bits] = e.split('/'); const n = ip4(net); if (a === null || n === null) return false;
-		const mask = Number(bits) === 0 ? 0 : (~0 << (32 - Number(bits))) >>> 0;
-		return ((a & mask) >>> 0) === ((n & mask) >>> 0);
-	});
-}
-const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+const allowed = (addr, list = ALLOW) => ipAllowed(addr, list); // exact addresses or IPv4 CIDRs (lib/ipallow.mjs; isLoopback comes from there too)
 const ORIGINS = new Set((process.env.ORIGINS || `${PUBLIC_ORIGIN},http://127.0.0.1:${PORT},http://localhost:${PORT}`).split(','));
+// DNS rebinding (lib/host-check.mjs): every listener but the control socket answers only to IP addresses, localhost and these names
+const hostOk = makeHostCheck({ names: [PUBLIC_ORIGIN, ...ORIGINS, ...REMOTE_URLS, ...ALLOWED_HOSTS] });
+const hostRefused = (req, who) => (who.ctl ? '' : !hostOk(req.headers.host) ? 'Unknown host name: build answers only to its own addresses (if this name is one of them, add it to ALLOWED_HOSTS).' : IN_DOCKER && who.direct && localOnlyRefused(req.headers.host) ? 'This port is for this PC only. To use build from a phone, pair it on the remote address (Settings, Phones and other devices).' : '');
 
 // If this server is ever started from inside a Claude Code session (a test run, or Sean
 // asking Claude to restart it), it inherits that session's identity: CLAUDE_CODE_CHILD_SESSION
@@ -194,6 +187,9 @@ const VENDOR = { 'marked.js': 'marked/lib/marked.umd.js', 'purify.js': 'dompurif
 	'vad.js': '@ricky0123/vad-web/dist/bundle.min.js', 'vad.worklet.bundle.min.js': '@ricky0123/vad-web/dist/vad.worklet.bundle.min.js', 'silero_vad_v5.onnx': '@ricky0123/vad-web/dist/silero_vad_v5.onnx' };
 
 const auth = new Auth({ file: path.join(DATA, 'auth.json') });
+const devices = new Devices({ file: path.join(DATA, 'devices.json'), log: (m) => console.log(m) }); // paired devices for the remote listener (lib/devices.mjs)
+const RA = remoteAccess({ devices, trusted: REMOTE_TRUSTED_PROXY, allow: REMOTE_ALLOW }); // the remote listener's admission (lib/remote-access.mjs)
+if (directAllowWarning()) console.warn(directAllowWarning()); trustedProxyWarnings({ trusted: REMOTE_TRUSTED_PROXY, direct: DIRECT, inDocker: IN_DOCKER }).then((ws) => ws.forEach((w) => console.warn(w)));
 // PUSH_STUB_FILE (tests only): write notifications to a file instead of calling Apple/Google.
 const pushStub = process.env.PUSH_STUB_FILE ? async (sub, payload) => fs.appendFile(process.env.PUSH_STUB_FILE, JSON.stringify({ endpoint: sub.endpoint, payload: JSON.parse(payload) }) + '\n') : undefined;
 // APNs for the native iPhone app (lib/apns.mjs; Ben, 2026-11-30): the live service with a key in ~/.config/apns sends to Apple;
@@ -202,7 +198,8 @@ const apnsKey = isLive() ? findKey() : null;
 let apns = null;
 if (process.env.APNS_STUB_FILE) apns = ((f) => ({ send: async (d, msg) => { await fs.appendFile(f, JSON.stringify({ token: d.token, env: d.env, msg }) + '\n'); return { ok: true, status: 200 }; }, sendBackground: async (d, data) => { await fs.appendFile(f, JSON.stringify({ token: d.token, env: d.env, background: data }) + '\n'); return { ok: true, status: 200 }; } }))(process.env.APNS_STUB_FILE);
 else if (apnsKey) try { apns = new Apns(apnsKey); console.log(`[apns] key ${apnsKey.keyId}, topic ${apnsKey.topic}`); } catch (e) { console.error('[apns] key unreadable:', e.message); }
-const push = new Push({ file: path.join(DATA, 'push.json'), subject: process.env.PUSH_SUBJECT || PUBLIC_ORIGIN, send: pushStub, apns, up: unifiedPushFor(unifiedpushConfig(), isLive()) }); // the Android app's UnifiedPush (lib/unifiedpush.mjs; null = off)
+const push = new Push({ file: path.join(DATA, 'push.json'), subject: PUSH_SUBJECT, send: pushStub, apns, up: unifiedPushFor(unifiedpushConfig(), isLive()) }); // the Android app's UnifiedPush (lib/unifiedpush.mjs; null = off)
+devices.onRevoke = (id) => push.dropPaired(id); devices.onPair = (d) => notifier.external(['-t', 'New device paired with build', '--click', `${PUSH_ORIGIN}/`, `"${d.name}" was paired${d.lastIp ? ` from ${d.lastIp}` : ''} at ${new Date(d.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}. Not you? Remove it in Settings, Phones and other devices.`], { kind: 'ask', why: 'device paired', sw: 'PAIR_NOTIFY', toast: false }); // a removed device's push sign-ups go with it; every new pairing is told (security review, 2026-12-15), always as a push
 // The only thing that ever buzzes Sean's phone: a session stuck on a danger-list approval.
 // Renewing the box's Claude login from the page (the terminal's /login). Idle sessions are put to
 // sleep afterwards, so the next message in each starts a process on the new login (see restIdle).
@@ -231,7 +228,7 @@ const tools = new Tools({ accounts: ACCOUNTS, dataDir: DATA, home: HOME, editabl
 	onChange: ({ account }) => chat.feed.send({ t: 'tools', account }) });
 chat.onMcpStatus = (account, list, info) => tools.noteLive(account, list, info).catch(() => {});
 // one sign-in helper per account (the box used to renew only the default one)
-const logins = new Map(); const loginExpiry = startLoginExpiry({ file: path.join(DATA, 'login-expiry.json'), accounts: () => ACCOUNTS.map((a) => a.name), statusOf: (n) => loginFor(n).status(), origin: PUBLIC_ORIGIN, send: async (args, { mark } = {}) => (mark !== 'expired' && inQuiet(notifier.settings.quiet) ? 0 : notifier.external(args, { kind: 'ask', why: 'login expiry push', sw: 'LOGIN_EXPIRY_NOTIFY', toast: false })) }); // push at 7, 3, 1 days and when expired (lib/login-expiry.mjs); returns what the notifier reported (0 = not delivered: LOGIN_EXPIRY_NOTIFY=0, or quiet hours for the early warnings, which wait; only expired goes through them); toast false = always a push
+const logins = new Map(); const loginExpiry = startLoginExpiry({ file: path.join(DATA, 'login-expiry.json'), accounts: () => ACCOUNTS.map((a) => a.name), statusOf: (n) => loginFor(n).status(), origin: PUBLIC_ORIGIN, send: async (args, { mark } = {}) => (mark !== 'expired' && inQuiet(notifier.settings.quiet) ? 0 : notifier.external(args, { kind: 'ask', why: 'login expiry push', sw: 'LOGIN_EXPIRY_NOTIFY', toast: false })) }); const updates = startUpdates({ file: path.join(DATA, 'updates.json'), dataDir: DATA, version: BUILD_VERSION, channel: UPDATE_CHANNEL, busy: () => chat.restartInfo().busy, notify: (title, body, { kind } = {}) => notifier.external(['-t', title, '--click', `${PUBLIC_ORIGIN}/`, body], { kind: kind || 'done', why: 'update', sw: 'UPDATE_NOTIFY', toast: true }) }); /* in-app updates: lib/updates.mjs; only where an updater sidecar exists (UPDATER_TOKEN) */ // push at 7, 3, 1 days and when expired (lib/login-expiry.mjs); returns what the notifier reported (0 = not delivered: LOGIN_EXPIRY_NOTIFY=0, or quiet hours for the early warnings, which wait; only expired goes through them); toast false = always a push
 const loginFor = (name) => {
 	const a = ACCOUNTS.find((x) => x.name === name); if (!a) throw new HttpError(400, 'unknown account');
 	if (!logins.has(a.name)) logins.set(a.name, new ClaudeLogin({ env: accountEnv(a.name), onSignedIn: () => { chat.restIdle(); loginExpiry.check(a.name, { fresh: true }).catch(() => {}); } }));
@@ -296,21 +293,21 @@ await desktops.init().catch((e) => console.error('[desktop] init', e.message)); 
 // scheduled jobs (lib/jobs-backend.mjs: cjob or build's own runner, per JOBS_BACKEND); jobsBusy: the page's restart bar lists running jobs (deploy.sh waits for them)
 const { jobs, jobTimes } = makeJobs({ chat, notifier: () => notifier, link: (id) => id ? chatLink(PUSH_ORIGIN, id) : `${PUSH_ORIGIN}/#/jobs`, dataDir: DATA, home: HOME, projects: PROJECTS, accounts: ACCOUNTS.map((a) => a.name), accountDirs: Object.fromEntries(ACCOUNTS.map((a) => [a.name, a.dir])), accountSpec: ACCOUNTS.map((a) => `${a.name}:${a.dir || ''}`).join(','), titleOf: (id) => store.session(id)?.title || chat.views.get(id)?.sdkTitle || null }); chat.jobsBusy = () => jobs.busyCached?.() || [];
 /* Native notifications (lib/notify.mjs; Ben, 2026-11-29): every "needs you / finished / failed" from a chat, and the board's,
-   voice's and share links' pushes, go through one router: held, re-checked, then a toast on an open page, Web Push, or ntfy as
-   the fallback (and for the native iPhone app). A danger-list approval is one of the chat's "needs you" events (lib/chat.mjs). */
+   voice's and share links' pushes, go through one router: held, re-checked, then a toast on an open page, or Web Push / APNs
+   (a toast again when no device took it). A danger-list approval is one of the chat's "needs you" events (lib/chat.mjs). */
 const PUSH_ORIGIN = PUBLIC_ORIGIN;
 const notifier = new Notifier({ file: path.join(DATA, 'notify.json'), store,
 	state: (id) => { const v = chat.views.get(id); return { state: v?.live ? v.live.state() : 'asleep', asks: chat.openAsks(id) }; },
 	title: (id) => { const m = store.session(id) || {}, v = chat.views.get(id); return { project: projectName(m.cwd || v?.cwd || '') || null, title: m.title || v?.sdkTitle || null }; },
 	webpush: (msg, opts) => push.send(msg, opts),
-	ntfy: (args, { why, sw } = {}) => notifyPhone(args, { why: why || 'build notification', switch: sw || 'BUILD_NOTIFY' }),
 	feed: chat.feed,
-	link: (sid, url) => sid ? chatLink(PUSH_ORIGIN, sid) : `${PUSH_ORIGIN}${url || '/'}`,
 	appInUse: () => appInUse(),
-	appPush: () => push.canSendApp() && !push.lastAppFailed,
+	appFailed: () => Boolean(push.lastAppFailed),
 	excluded: (id) => id === findConcierge(store),
 	askCount: () => { let n = 0; for (const [id, v] of chat.views) if (v.live?.state() === 'requires_action' || chat.openAsks(id) > 0) n++; return n; } });
 chat.notice = (sid, kind, info) => { try { /* a side chat (lib/sidechats.mjs): its replies show in its card, not as notices; an approval or card does notify ("Side chat: …"), and its link opens the side chat itself, where the card can be answered */ if (store.session(sid)?.sideOf) { if (kind !== 'ask') return; info = { ...info, text: `Side chat: ${info?.text || ''}` }; } notifier.event(sid, kind, info); } catch (e) { console.error('[notify]', e.message); } }; chat.sides = new SideChats(chat);
+// spare-login and API-spend alerts (earlier ones, raised during boot, are sent now); toast: false = always a push, even while a page is in use (they never come back as one)
+chat.spares.attach((args) => { notifier.external(args, { kind: 'ask', why: 'spares', sw: 'SPARES_NOTIFY', toast: false }).catch((e) => console.error('[notify] spares', e.message)); });
 board.send = (args) => { notifier.external(args, { kind: /^Needs you/.test(args[args.length - 1] || '') || /needing you/.test(args[1] || '') ? 'ask' : 'done', why: 'board push', sw: 'BOARD_NOTIFY' }).catch((e) => console.error('[notify] board', e.message)); };
 // kind 'ask': an answer he asked for out loud gets through quiet hours and the cap
 setVoicePush((args) => notifier.external(args, { kind: 'ask', why: 'voice answer push', sw: 'VOICE_NOTIFY', toast: false }));
@@ -318,7 +315,7 @@ setVoicePush((args) => notifier.external(args, { kind: 'ask', why: 'voice answer
 // Face ID lock. Processes on this box skip it (they already have a shell as sean) unless a
 // test asks for it; everything arriving through Caddy needs the session cookie once a passkey exists.
 const LOCK_LOCAL = process.env.LOCK_LOCAL === '1';
-const unlockedBy = (req, who) => (!auth.locked || (who.local && !LOCK_LOCAL) ? 'open' : auth.verifyCookie(req.headers.cookie)?.kid || null);
+const unlockedBy = (req, who) => (who.remote ? (who.device ? 'device' : null) : !auth.locked || (who.local && !LOCK_LOCAL) ? 'open' : auth.verifyCookie(req.headers.cookie)?.kid || null); // the remote listener: a paired device (lib/remote-access.mjs)
 const OPEN_WHILE_LOCKED = /^\/($|healthz$|app\.js$|js\/[\w.-]+\.js$|app\.css$|sw\.js$|manifest\.webmanifest$|(?:fav)?icon[\w.-]*$|vendor\/|voice\/|api\/auth\/|api\/app\/info$)/;
 
 /* ---------- who is calling ---------- */
@@ -328,7 +325,7 @@ const OPEN_WHILE_LOCKED = /^\/($|healthz$|app\.js$|js\/[\w.-]+\.js$|app\.css$|sw
 function caller(req) {
 	const peer = req.socket.remoteAddress || '';
 	const viaProxy = TRUSTED_PROXY.includes(peer.replace(/^::ffff:/, ''));
-	if (!isLoopback(peer) && !viaProxy) { const bare = peer.replace(/^::ffff:/, ''); return DIRECT.length && allowed(bare, DIRECT) && req.headers['x-forwarded-for'] === undefined ? { ip: bare, ok: true, local: false } : { ip: peer, ok: false, local: false }; } // straight from the LAN: never (unless DIRECT_ALLOW names it)
+	if (!isLoopback(peer) && !viaProxy) { const bare = peer.replace(/^::ffff:/, ''); return DIRECT.length && allowed(bare, DIRECT) && req.headers['x-forwarded-for'] === undefined ? { ip: bare, ok: true, local: false, direct: true } : { ip: peer, ok: false, local: false }; } // straight from the LAN: never (unless DIRECT_ALLOW names it)
 	if (req.headers['x-forwarded-for'] === undefined) return viaProxy ? { ip: '(no xff)', ok: false, local: false } : { ip: 'local', ok: true, local: true };
 	const fwd = String(req.headers['x-forwarded-for']).split(',').map((s) => s.trim()).filter(Boolean).pop();
 	if (!fwd) return { ip: '(blank)', ok: false, local: false }; // something forwarded it, but would not say for whom
@@ -496,8 +493,8 @@ const runningBy = () => { const n = {}; for (const v of chat.views.values()) if 
 /* ---------- routes ---------- */
 const ROUTES = new Routes([
 	...memoryRoutes({ ACCOUNTS, HOME, PROJECTS, DATA, live: SP_LINK, projects, projectName, chat, store, SP, SP_EDIT, projectsFile: board.projectsFile }), // the memory explorer (#/projects): only the live instance writes real profiles
-	...jobsRoutes({ jobs, jobTimes, JOB_NAME, chat, accounts: ACCOUNTS.map((a) => a.name) }), ...recapRoutes({ DATA, board, store, chat, jobs, notifier, link: (week) => `${PUSH_ORIGIN}/?recap=${week}#/projects` }), // weekly recap: lib/recap.mjs
-	...authRoutes({ auth, unlockedBy, ORIGINS }),
+	...jobsRoutes({ jobs, jobTimes, JOB_NAME, chat, notifier, accounts: ACCOUNTS.map((a) => a.name) }), ...recapRoutes({ DATA, board, store, chat, jobs, notifier, link: (week) => `${PUSH_ORIGIN}/?recap=${week}#/projects` }), // weekly recap: lib/recap.mjs
+	...authRoutes({ auth, unlockedBy, ORIGINS, originOk: (req, who) => (who.remote ? who.https && RA.wsOk(req, who) : ORIGINS.has(req.headers.origin)), mayManage: (req, who) => !who.remote || Boolean(auth.verifyCookie(req.headers.cookie)) }), // remote: https only; passkeys added or removed only after Face ID there (never the first: it would lock the PC's own browser out)
 	...pushRoutes({ push, notifier, chat }), ...widgetRoutes({ widget }),
 	...fontRoutes({ DATA }),
 	...hostRoutes({ hostStats, prefsLoad, wallPower: startWallPower(DATA) }),
@@ -513,14 +510,14 @@ const ROUTES = new Routes([
 	...usageRoutes({ chat, DEFAULT_ACCOUNT }),
 	...projectsRoutes({ projects, root: PROJECTS, home: HOME, defaults }),
 	...pinsRoutes({ chat }), ...sectionsRoutes({ sections, chat, store, UUID }),
-	...restartRoutes({ chat, restartSelf }),
+	...restartRoutes({ chat, restartSelf }), ...updatesRoutes({ updates }),
 	...shareRoutes({ setShareEnabled: (on) => shares.setEnabled(on), shareInfo, chat }), ...shareItemRoutes({ items: () => SHI, chat, HOME, DATA, FILE_ROOTS, FILE_RULES, base: () => SHARE_BASE, isOn: () => shares.enabled }), ...shareUploadRoutes({ chat, board, defaults, DATA, HOME, PROJECTS, SCRATCH, ACCOUNTS, DEFAULT_ACCOUNT, UUID }), // phone share: lib/share-upload.mjs
 	...outboxRoutes({ DATA, chat, UUID }), ...searchRoutes({ searchSessions, search, records, chat, searchRow, HIDDEN, FILE_RULES, FILE_ROOTS, DATA, semantic, find: finder, ACCOUNTS, DEFAULT_ACCOUNT, accountEnv, HOME }), // + ⌃G's files and meaning search (routes/search.mjs, lib/semantic.mjs)
 	...previewsRoutes({ chat, UUID }),
 	...conciergeRoutes({ chat, store, board, ACCOUNTS, SCRATCH }),
 	...followsRoutes({ chat, store, follows, UUID, prefsLoad }),
 	...filesRoutes({ chat, DATA, HOME, PROJECTS, DEFAULT_ACCOUNT, UUID, REAL, FILE_ROOTS, FILE_RULES, HIDDEN }),
-	...appRoutes({ auth }),
+	...appRoutes({ auth, self: (req, who) => RA.self(req, who) }), ...devicesRoutes({ devices, remotePort: () => (remoteServer?.listening ? REMOTE_PORT : 0), urls: () => pairUrls({ urls: REMOTE_URLS, port: REMOTE_PORT, host: HOST, inDocker: IN_DOCKER }), reach: pairReach({ urls: REMOTE_URLS, port: REMOTE_PORT, inDocker: IN_DOCKER, publishedPort: REMOTE_PUBLISHED_PORT, tls: REMOTE_TRUSTED_PROXY.length > 0 }) }),
 	...sessionsRoutes({ chat, store, sections, auth, wakes, watcher, records, bgReplies, UUID, defaults, moveRoots: { home: HOME, projects: PROJECTS, scratch: SCRATCH, refresh: () => (PROJ.flight ? refreshProjects().then(refreshProjects) : refreshProjects()) }, pageVersion, HISTORY_TAIL, historyCut, LOCK_LOCAL,
 		// defined further down the file (the table is built first): looked up when a request needs them
 		suggestions: { get: (...a) => suggestions.get(...a), pending: (...a) => suggestions.pending(...a), settle: (...a) => suggestions.settle(...a), claim: (...a) => suggestions.claim(...a), release: (...a) => suggestions.release(...a) },
@@ -595,7 +592,7 @@ function onSuggest(id, x, ip) {
 	if (process.env.SHARE_NOTIFY === '0' || Date.now() - (pushedAt.get(id) || 0) < 120_000) return;
 	pushedAt.set(id, Date.now());
 	const title = v?.status().title || 'a shared chat';
-	notifier.external(['-t', `Suggestion: ${title}`.slice(0, 120), '--click', chatLink(process.env.PUSH_SUBJECT || PUBLIC_ORIGIN, id), `${x.name ? `Someone calling themselves \u201c${x.name}\u201d` : 'Someone'} suggested a message from the public link. Open the chat to send, edit or dismiss it.`], { kind: 'ask', why: 'share suggestion push', sw: 'SHARE_NOTIFY' }).catch((e) => console.error('[notify] share', e.message));
+	notifier.external(['-t', `Suggestion: ${title}`.slice(0, 120), '--click', chatLink(PUBLIC_ORIGIN, id), `${x.name ? `Someone calling themselves \u201c${x.name}\u201d` : 'Someone'} suggested a message from the public link. Open the chat to send, edit or dismiss it.`], { kind: 'ask', why: 'share suggestion push', sw: 'SHARE_NOTIFY' }).catch((e) => console.error('[notify] share', e.message));
 }
 async function shareInfo() {
 	// titles without loading every shared transcript: build's own name, a loaded view's, else Claude Code's listing
@@ -614,8 +611,8 @@ const shareTrusted = (req) => {
 // the Pi points here, never at build's own port
 const SHARE_PORT = Number(process.env.SHARE_PORT || 0);
 const shareDesks = chat.shareDesks = new ShareDesks({ shares, desktops }); // the chat's desktops on its link, view only (lib/share-desk.mjs)
-const shareServer = http.createServer(shareHandler({ shares, chat, trusted: shareTrusted, files: (n) => (Object.hasOwn(SHARE_FILES, n) ? SHARE_FILES[n] : null), historyCut, tail: HISTORY_TAIL, suggestions, onSuggest, desks: (id) => shareDesks.forPage(id), novnc: path.join(PUBLIC, 'desktop', 'novnc'), items: SHI, audit: shares.audit, pub: PUBLIC }));
-shareServer.on('upgrade', (req, socket, head) => shareDesks.upgrade(req, socket, head, shareTrusted)); // the only WebSocket there: a shared desktop's picture
+const shareHost = makeHostCheck({ names: [SHARE_ORIGIN, SHARE_BASE, PUBLIC_ORIGIN, ...ALLOWED_HOSTS] }), shareServer = http.createServer(hostGuard(shareHost, shareHandler({ shares, chat, trusted: shareTrusted, files: (n) => (Object.hasOwn(SHARE_FILES, n) ? SHARE_FILES[n] : null), historyCut, tail: HISTORY_TAIL, suggestions, onSuggest, desks: (id) => shareDesks.forPage(id), novnc: path.join(PUBLIC, 'desktop', 'novnc'), items: SHI, audit: shares.audit, pub: PUBLIC }))); // the same DNS-rebinding Host check as build's own port (security review, 2026-12-15)
+shareServer.on('upgrade', hostGuard(shareHost, (req, socket, head) => shareDesks.upgrade(req, socket, head, shareTrusted), { refuse: wsRefuse })); // the only WebSocket there: a shared desktop's picture
 if (SHARE_PORT) {
 	shareServer.on('error', (e) => console.error(`[share] cannot listen on ${HOST}:${SHARE_PORT}: ${e.message}`));
 	shareServer.listen(SHARE_PORT, HOST, () => console.log(`public view links on ${HOST}:${SHARE_PORT} (${shares.enabled ? 'ON' : 'off'}, ${shares.links.size} chats shared)`));
@@ -625,26 +622,28 @@ appLinkInit(DATA);
 // Local control socket (tools/build-mcp.mjs): see docs/features/build-control-and-concierge.md "Driving build from a session". A unix socket in a 0700 runtime
 // dir, mode 0600, is the credential: only processes running as this user can open it, so it is treated like a local caller
 // that is allowed past the passkey lock (even with LOCK_LOCAL=1). It never carries Face ID approvals or passkey management.
-const CTL_WHO = { ip: 'ctl-socket', ok: true, local: true, ctl: true };
+const CTL_WHO = { ip: 'ctl-socket', ok: true, local: true, ctl: true }; const door = openDoor((req, res) => handle(req, res), ctlTcp(), { http, who: CTL_WHO }); // the same handler and rules (`ctl: 'never'`, no /api/auth/, no browsers) on TCP with a per-chat token: Windows host mode only
 // the two Shortcut paths: a valid bearer is mandatory for every caller that is not a process on this box (architecture review, 2026-11-25)
 const handle = (req, res) => {
-	const deny = (status, msg) => { res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }); res.end(msg); };
+	const deny = (status, msg) => { res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', ...(req.socket.server === remoteServer ? { connection: 'close' } : {}) }); res.end(msg); }; // a refusal on the remote port ends its connection
 	try {
-	const who = req.socket.server === ctlServer ? CTL_WHO : caller(req);
+	const dg = door.gate(req); if (dg?.status) return deny(dg.status, dg.msg); const who = dg ? door.who : req.socket.server === ctlServer ? CTL_WHO : req.socket.server === remoteServer ? RA.caller(req, res) : caller(req); // dg: the TCP door (Windows host mode): Host check + the chat's token, else null (lib/ctl-tokens.mjs)
 	// parsed once: `//` and the like make new URL throw, which used to escape the listener and exit the process
 	let url; try { url = new URL(req.url, 'http://x'); } catch { return deny(400, 'bad URL\n'); }
-	const u = url.pathname;
+	const u = url.pathname, badHost = hostRefused(req, who);
+	if (badHost) { console.warn(`[denied host] ${String(req.headers.host).slice(0, 80)} ${req.method} ${u}`); return deny(403, badHost + '\n'); }
 	if (who.ctl) {
 		if (u.startsWith('/api/auth/')) { res.writeHead(403, { 'content-type': MIME.json }); return res.end('{"error":"not available on the control socket"}'); }
 		if (req.headers.origin) { res.writeHead(403, { 'content-type': MIME.json }); return res.end('{"error":"browsers may not use the control socket"}'); }
 	}
 	if (!who.ok) { console.warn(`[denied] ${who.ip} ${req.method} ${req.url}`); return deny(403, `This device (${who.ip}) is not on the list for ${PUBLIC_ORIGIN}.\n`); }
+	if (who.remote && RA.gate(req, res, who, u)) return; // the remote listener with no paired device: the pairing page only (lib/remote-access.mjs)
 	// the Shortcut has no cookie and sends no Origin: its token stands in for both, for the one endpoint it uses
 	const bearerOk = SHORTCUT_PATHS.includes(u) && voice.bearer(req.headers.authorization);
 	if (shortcutGate(u, who, bearerOk)) { console.warn(`[denied shortcut] ${who.ip} ${req.method} ${u}`); return deny(401, 'bearer token required\n'); }
 	const shortcut = bearerOk;
-	if (!shortcut && !originOk(req, who)) { console.warn(`[denied origin] ${req.headers.origin} ${req.method} ${req.url}`); return deny(403, 'cross-site request refused\n'); }
-	if (!shortcut && !who.ctl && !unlockedBy(req, who) && !OPEN_WHILE_LOCKED.test(u)) { res.writeHead(401, { 'content-type': MIME.json, 'cache-control': 'no-store' }); return res.end('{"error":"locked"}'); }
+	if (!shortcut && !(who.remote ? RA.originOk(req, who) : originOk(req, who))) { console.warn(`[denied origin] ${req.headers.origin} ${req.method} ${req.url}`); return deny(403, 'cross-site request refused\n'); }
+	if (!shortcut && !who.ctl && !who.remote && !unlockedBy(req, who) && !OPEN_WHILE_LOCKED.test(u)) { res.writeHead(401, { 'content-type': MIME.json, 'cache-control': 'no-store' }); return res.end('{"error":"locked"}'); }
 	sawApp(req.headers['user-agent']); // the iPhone app is in use: notifications link into it (lib/applink.mjs)
 	route(req, res, who, url).catch((err) => {
 		const status = err.status || 500;
@@ -663,17 +662,18 @@ server.requestTimeout = 3 * 3600_000;
    socket or the public share listener, which have no upgrade handler). The same gates as /api: the caller (Pi + allowed XFF, or this
    box), the Origin (a browser always sends one on a WebSocket; only local callers may leave it out), the passkey lock, and a
    one-time 30 s ticket from POST /api/desktop/<id>/ticket. Then frames ↔ the desktop's 0600 unix socket (lib/wsbridge.mjs). */
-server.on('upgrade', async (req, socket, head) => {
+const onUpgrade = async (req, socket, head) => {
 	socket.on('error', () => {});
 	let gone = false; socket.once('close', () => { gone = true; }); // it may leave while ensure() waits (an attach display's server starting)
 	try {
-		const who = caller(req);
+		const who = req.socket.server === remoteServer ? RA.caller(req) : caller(req), badHost = hostRefused(req, who);
 		let url; try { url = new URL(req.url, 'http://x'); } catch { return wsRefuse(socket, 400, 'bad URL'); }
+		if (badHost) { console.warn(`[denied host] ${String(req.headers.host).slice(0, 80)} WS ${url.pathname}`); return wsRefuse(socket, 403, badHost); }
 		if (!who.ok) { console.warn(`[denied] ${who.ip} WS ${url.pathname}`); return wsRefuse(socket, 403, `This device (${who.ip}) is not on the list for ${PUBLIC_ORIGIN}.`); }
 		const m = /^\/api\/desktop\/(\d{1,4}|t-[a-z0-9._-]{1,40})\/(ws|audio)$/.exec(url.pathname); // the picture (RFB) or the sound (raw PCM); t-<name>: a tunnel machine
 		if (!m) return wsRefuse(socket, 404, 'no such socket');
 		const origin = req.headers.origin;
-		if (origin ? !ORIGINS.has(origin) : !who.local) { console.warn(`[denied origin] ${origin} WS ${url.pathname}`); return wsRefuse(socket, 403, 'cross-site request refused'); }
+		if (who.remote ? !RA.wsOk(req, who) : origin ? !ORIGINS.has(origin) : !who.local) { console.warn(`[denied origin] ${origin} WS ${url.pathname}`); return wsRefuse(socket, 403, 'cross-site request refused'); }
 		if (!unlockedBy(req, who)) return wsRefuse(socket, 401, 'locked');
 		const id = m[1];
 		if (!desktops.has(id)) return wsRefuse(socket, 404, `no desktop :${id}`);
@@ -694,8 +694,8 @@ server.on('upgrade', async (req, socket, head) => {
 		const t0 = Date.now();
 		if (wsBridge(req, socket, head, up, { onClose: (why) => { desktops.viewerClose(id); console.log(`[desktop] viewer left :${id} (${who.ip}) after ${Math.round((Date.now() - t0) / 1000)} s: ${why}`); } })) { desktops.viewerOpen(id); console.log(`[desktop] viewer on :${id} from ${who.ip}`); }
 	} catch (e) { if (!e.status) console.error('[desktop] upgrade', e); wsRefuse(socket, e.status || 500, e.status ? e.message : 'Something broke on the server. It has been logged.'); }
-});
-const ctlServer = http.createServer(handle);
+}; server.on('upgrade', onUpgrade);
+const ctlServer = http.createServer(handle), remoteServer = REMOTE_PORT ? listenRemote(http, { port: REMOTE_PORT, host: HOST, handle, onUpgrade, localPort: PORT }) : null; door.listen(); // remote access: off unless REMOTE_PORT is set (lib/remote-access.mjs)
 
 chat.watchRestart(); chat.resumeAfterRestart().catch((e) => console.error('[restart queue]', e.message)); // see watchRestart() in lib/chat.mjs
 // BUILD_CTL_SOCKET='' turns it off. A socket another instance still answers on is left alone (a test instance must not steal the live one).
@@ -717,7 +717,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => {
 	console.log(`${sig}: putting sessions to sleep`);
 	wakes.stop(); try { await recordInterrupted({ chat, wakes, dataDir: DATA }); } catch (e) { console.error('[restart wakes]', e.message); } // stop: a time trigger coming due now would start a claude the stop kills; then, at a deploy's restart (deploy.sh wrote restart-wakes.json), chats working now get an after-restart wake (lib/restart-wakes.mjs)
 	desktops.stopTimer(); // own desktops keep running (their units are outside build); attach servers end with build
-	server.close(); ctlServer.close(); try { if (ctlOwned) unlinkSync(CTL_SOCK); } catch {}
+	server.close(); ctlServer.close(); door.close(); remoteServer?.close(); try { if (ctlOwned) unlinkSync(CTL_SOCK); } catch {}
 	for (const v of chat.views.values()) { for (const res of v.subs) { try { res.end(); } catch {} } v.subs.clear(); }
 	for (const l of logins.values()) l.cancel(); jobs.stopTimers?.();
 	await chat.shutdown();

@@ -13,7 +13,7 @@ import { busyWhy } from './chat.mjs';
 import { chatLink } from './applink.mjs'; import { heardSaid, heardCut, heardResume, heardPlays, heardRef } from './voice-heard.mjs';
 import { ttsMp3, ttsPieces, speakOne } from './voice-tts.mjs';
 import { echoOf, stripEcho, judgeEcho, ECHO_LEVELS, wordsOf, endsOnFunctionWord, isContinuation, CONT_MARK } from './voice-echo.mjs';
-import { notifyPhone, PUBLIC_ORIGIN } from './config.mjs';
+import { PUBLIC_ORIGIN } from './config.mjs';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -507,14 +507,13 @@ const STILL = 'Still working on it. I will send a notification when it is done.'
 const out = (r, next) => ({ ...r, end: next === 'end', next, ...(next === 'more' ? { has_more: 'yes' } : {}), ...(next === 'end' ? { ended: 'yes' } : {}) });
 
 
-// Ben's phone push (ntfy). Messages show on the lock screen, so only the start of the spoken answer goes out.
-// server.mjs hands it to the notification router (lib/notify.mjs: Web Push first, ntfy as the fallback); unset, it is ntfy as before
+// Ben's phone push. Messages show on the lock screen, so only the start of the spoken answer goes out.
+// server.mjs hands it to the notification router (lib/notify.mjs); unset, nothing is sent
 let voicePush = null;
 export function setVoicePush(fn) { voicePush = fn; }
 function notify(text, id) {
 	if (process.env.VOICE_NOTIFY === '0') return;
 	const origin = (process.env.ORIGINS || PUBLIC_ORIGIN).split(',')[0];
 	const args = ['-t', 'Claude answered', '--click', chatLink(origin, id), text.length > 240 ? text.slice(0, 240) + '…' : text];
-	if (voicePush) return void Promise.resolve(voicePush(args)).catch((e) => console.error('[voice] push', e.message));
-	notifyPhone(args, { why: 'voice answer push', switch: 'VOICE_NOTIFY' });
+	if (voicePush) void Promise.resolve(voicePush(args)).catch((e) => console.error('[voice] push', e.message));
 }

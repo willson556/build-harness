@@ -19,7 +19,7 @@ The countable ones are enforced by `scripts/check.sh`; reviewers check the rest 
   which sets a corrupt file aside instead of crashing the boot. Saves are debounced and never throw out of a timer.
 - **Settings through `lib/config.mjs`.** A new environment variable is read there with a default and a comment, and added
   to `.env.example`. `process.env` reads elsewhere are counted and may only fall. Live-versus-test decisions use `LIVE` /
-  `TEST`; anything that reaches outside the machine goes through `notifyPhone()` or a similar guarded helper.
+  `TEST`; anything that reaches outside the machine goes through the notification router (`lib/notify.mjs`) or a similar guarded helper.
 - **Endpoints in the route table.** A new endpoint is a row in `app/routes/<group>.mjs`, never a branch in the request
   handler; update `routes.expected.mjs` deliberately (from `app/`, `RECORD=1 node test/routes.test.mjs` prints the observed table to paste in) and say so in the PR.
   Actions a chat must never trigger on its own are `ctl: 'never'`.

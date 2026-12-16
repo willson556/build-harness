@@ -82,22 +82,25 @@ function sharePrefs() {
 async function paintUsage() {
 	const box = $('usage'); if (!S.accounts.length) { setTimeout(paintUsage, 2000); return; } // the account list loads with the sessions
 	const short = (ts) => { if (!ts) return ''; const d = new Date(ts), days = (d - Date.now()) / 864e5; const t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return days < 1 && d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${t}`; };
-	const lines = [], details = [], P = await paceMod();
+	const lines = [], details = [], named = [], P = await paceMod();
 	const when = (ts) => ts ? new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 	for (const a of S.accounts) {
 		let u; try { u = await api('GET', `/api/usage?account=${encodeURIComponent(a)}`); } catch { continue; }
-		const week = u.rows?.find((r) => /all models/i.test(r.label)) || u.rows?.find((r) => /week/i.test(r.label));
+		// the line shows the limit furthest beyond its pace (js/usage-pace.js focusRow, Ben 2026-12-15), else the week as before
+		const week = P ? P.focusRow(u.rows || []) : u.rows?.find((r) => /all models/i.test(r.label)) || u.rows?.find((r) => /week/i.test(r.label));
 		if (!week) continue;
-		const lvl = rowLvl(week, P);
+		const lvl = rowLvl(week, P), lname = P ? P.lineLabel(week.label) : 'Week';
+		named.push(`${S.accounts.length > 1 ? a + ' ' : ''}${lname} ${week.percent}%`);
 		// the full rows in a panel shown on hover / focus (the native title tooltip was slow and missing in Safari, Ben 2026-11-16)
 		details.push(h('div', { class: 'ugroup' }, S.accounts.length > 1 ? h('div', { class: 'uacct' }, a) : null, u.rows.map((r) => h('div', { class: 'urow' + rowLvl(r, P), ...paceData(r, a) },
 			h('div', { class: 'utext' }, h('span', null, r.label.replace(/^Current /, '')), h('span', null, `${r.percent}%`)),
 			paceBar('ubar', r, P),
 			r.resetsAt ? h('div', { class: 'ureset' }, `resets ${when(r.resetsAt)}`) : null))));
 		lines.push(h('div', { class: 'uline' + lvl, ...paceData(week, a, 'line') },
-			h('div', { class: 'utext' }, h('span', null, (S.accounts.length > 1 ? a + ' · ' : '') + 'Week'), h('span', null, `${week.percent}%${week.resetsAt ? ' · resets ' + short(week.resetsAt) : ''}`)),
+			h('div', { class: 'utext' }, h('span', null, (S.accounts.length > 1 ? a + ' · ' : '') + lname), h('span', null, `${week.percent}%${week.resetsAt ? ' · resets ' + short(week.resetsAt) : ''}`)),
 			paceBar('ubar', week, P)));
 	}
+	box.setAttribute('aria-label', named.length ? `Plan usage: ${named.join(', ')}` : 'Plan usage');
 	box.replaceChildren(...lines, details.length ? h('div', { class: 'udetail', role: 'dialog', 'aria-label': 'Plan usage' }, details, h('span', { class: 'usettings', role: 'link' }, 'Open settings')) : null); box.hidden = !lines.length;
 	document.dispatchEvent(new CustomEvent('usagepaint')); // js/usage-pace.js puts a shown tick back on the redrawn row
 }
@@ -253,12 +256,15 @@ function promptsBox() {
    file; no boot request or bytes). toolsSoon (the feed's {t:'tools'}) does nothing until it has loaded: no sheet can be open before. */
 let TSP = null; const tsMod = () => (TSP ||= import('/js/tools-sheet.js').then((m) => m.initToolsSheet({ S, st, openSheet, acctTag }), (e) => { TSP = null; throw e; }));
 function toolsSoon() { TSP?.then((m) => m.toolsSoon(), () => {}); }
+function updatesBox() { const box = h('div', { id: 'updates-box' }); updMod().then((m) => m.updatesSummary(box), () => {}); return box; }
 function toolsSummary() {
 	const box = h('div', { id: 'tools-summary' }, h('div', { class: 'sub' }, 'Checking…'));
 	tsMod().then((m) => m.toolsSummary(box), (e) => box.replaceChildren(h('div', { class: 'sub' }, `Could not load it (${e.message}).`)));
 	return box;
 }
+let DVP = null; const dvMod = () => (DVP ||= import('/js/devices.js').then((m) => m.initDevices({ openSheet, closeSheet }), (e) => { DVP = null; throw e; })); // Settings → Phones and other devices (remote access): loaded on first use
 /* Vault page (Ben, 2026-12-07; js/vault-page.js, routes/vault-page.mjs): loaded on first use, nothing at boot. */
+let UPP = null; const updMod = () => (UPP ||= import('/js/updates.js').then((m) => m.initUpdates({ openSheet }), (e) => { UPP = null; throw e; })); // js/updates.js: the Updates sheet (only where an updater sidecar exists)
 let VPP = null; const vpMod = () => (VPP ||= import('/js/vault-page.js').then((m) => m.initVaultPage({ openSheet, closeSheet, go, backTo: () => appSettingsSheet({ again: true }) }), (e) => { VPP = null; throw e; }));
 const vaultSummary = () => h('div', null, h('div', { class: 'sub' }, 'Every secret chats can use: edit its rules, link Bitwarden items, add secrets, see who may use what, and the log. Values are never shown.'),
 	h('button', { class: 'pill-btn mt-3', type: 'button', onclick: () => vpMod().then((m) => m.vaultPage(), fail) }, 'Open Vault'));
@@ -521,6 +527,8 @@ async function appSettingsSheet(o) {
 	/* Grouped and filterable (Ben, 2026-12-02 design review P2-1): the groups, sections and filter box come from js/settings-groups.js;
 	   below, only which section goes in which group. Every control keeps its id and behaviour; only where it sits changed. */
 	const { root, sec, group, none, fq, applyFilter } = settingsGroups({ h, lsGet, lsSet, getQ: () => SQ, setQ: (v) => { SQ = v; } });
+	// Phones and other devices (remote access, js/devices.js): the module loads only when the server has a remote port or paired devices; else the section goes
+	const devSec = sec('devices', h('div', { class: 'sub' }, 'Checking\u2026')); api('GET', '/api/devices').then((st) => (st.remote || st.devices.length ? dvMod().then((m) => devSec.replaceChildren(m.devicesBox(st, again))) : devSec.remove())).catch((e) => { if (e.message !== 'Locked') devSec.remove(); });
 	root.append(h('h2', null, 'Settings'), h('div', { class: 'sfilter' }, fq),
 		group('chats', 'Chats', true,
 			sec('model', newModel), sec('new-folder', newFolderPref({ S, keyList, TAB, again })), sec('working', working), sec('follow', followPref), sec('compact', h('h3', null, 'Auto-compact default'), compactPref),
@@ -535,11 +543,12 @@ async function appSettingsSheet(o) {
 			sec('background', h('h3', null, 'Chat background (this browser)'), vizBgBox()),
 			sec('scratch', scratchPref), sec('jobs', jobsPref)),
 		group('voice', 'Voice & meetings', false, sec('voice', voicePref), sec('mic', sensPref), sec('headset', headsetPref), sec('cues', cuePrefBox()), sec('lexicon', lexPrefBox()), sec('minutes', minutesPref), sec('keep-audio', keepAudioPref({ prefs, radioList, TAB, again })), sec('insights', insightsPref({ prefs, radioList, TAB, again }))),
-		group('notify', 'Notifications & security', false, sec('notifications', notifications), sec('faceid', faceId), sec('public', h('h3', null, 'Public links'), sharePrefs())),
+		group('notify', 'Notifications & security', false, sec('notifications', notifications), sec('faceid', faceId), devSec, sec('public', h('h3', null, 'Public links'), sharePrefs())),
 		group('accounts', 'Accounts & usage', false, sec('accounts', h('h3', null, 'Claude accounts'), account), sec('usage', h('h3', null, 'Usage'), usage), sec('spares', h('h3', null, 'Spare logins'), spares), WP.seen() && sec('power', powerRatePref({ prefs, TAB, again })), sec('tools', h('h3', null, 'Tools & connectors'), toolsSummary()), sec('vault', h('h3', null, 'Vault'), vaultSummary())),
 		group('prompts', 'Prompts', false, sec('shared', h('h3', null, 'Shared prompt (every profile)'), shared), sec('system', h('h3', null, 'System prompts'), promptsSum)),
 		group('device', 'This device', false, iphone && sec('iphone', iphone), appWindow && sec('window', appWindow), fine && sec('media-open', mediaOpenPref()), keys && sec('keys', keys),
 			sec('address', h('h3', null, 'Address and version'), h('div', { class: 'sub' }, `Tailnet address ${me.ip || 'unknown'} · build ${window.BUILD_VERSION}`),
+				updatesBox(),
 				h('div', { class: 'sub', id: 'about-version' }, `Version ${SITE.version || 'dev'}${SITE.channel ? ` · channel ${SITE.channel}` : ''}`),
 				h('button', { class: 'pill-btn mt-3', type: 'button', onclick: reloadApp }, 'Reload app'), h('button', { class: 'pill-btn mt-3', type: 'button', onclick: () => { ctx.resetHints?.(); toast('Gesture hints will show again.'); } }, 'Show gesture hints again')),
 			sec('hold', restartHold)),

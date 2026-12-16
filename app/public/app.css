@@ -3388,3 +3388,14 @@ html.shine[data-theme="obsidian"] .upace.upace > :is(.ubar, .bar) > i.heat { bac
 .sclist .krow.krun { cursor: pointer; }
 .sclist .krow > * { padding: 4px 4px; border-radius: var(--r-4, 4px); }
 .sclist .krow.hl > * { background: var(--accent-soft); }
+/* App Settings → Phones and other devices: the pairing sheet (js/devices.js; docs/features/remote-access.md). The QR codes keep their own
+   white quiet zone in both themes (a scanner needs dark on light); the code is the typed form of the same pairing. */
+#pair-sheet .pair-qrs { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin: 0 0 var(--sp-3); }
+#pair-sheet .pair-qrs:empty { display: none; }
+#pair-sheet .pair-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+#pair-sheet .pair-qr img { width: 200px; height: 200px; border-radius: var(--r-8); background: var(--paper); }
+#pair-sheet .pair-qr figcaption { font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; max-width: 200px; text-align: center; }
+#pair-sheet .pair-code { font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-22); line-height: 28px; font-weight: 600; text-align: center; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-12); background: var(--surface); user-select: all; -webkit-user-select: all; }
+#pair-sheet .pair-code.used { color: var(--muted-2); text-decoration: line-through; }
+#pair-sheet .pair-note { text-align: center; margin-top: var(--sp-1); }
+#pair-sheet .row .field { margin-bottom: 0; flex: 1; min-width: 0; }

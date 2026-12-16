@@ -322,7 +322,7 @@ function route(replace) { routeTo(); noteView(location.hash, replace === true); 
 function routeTo() {
 	// a home-screen quick action of the iPhone app (Ben, 2026-11-25: long-press the icon → New chat / Quick thought; buildapp://new-chat
 	// and buildapp://quick-thought arrive as these routes): the dialog the page's own button opens, over whatever was open before
-	const qa = { '#/new-chat': () => projectSheet(), '#/quick-thought': () => thoughtSheet(null) }[location.hash] || LX.hashAction(location.hash); // #/signin/<profile>: the sign-in push (js/signin.js)
+	const qa = { '#/new-chat': () => projectSheet(), '#/quick-thought': () => thoughtSheet(null), '#/settings': () => settingsSheet() }[location.hash] || LX.hashAction(location.hash); // #/signin/<profile>: the sign-in push (js/signin.js)
 	if (qa) { history.replaceState(null, '', routeTo.last || (S.current ? `#/s/${S.current}` : '#/')); routeTo(); setTimeout(qa, 0); return; } // the board, jobs or a chat stays as it was
 	routeTo.last = location.hash || '#/';
 	if (location.hash === '#/projects') { showBoard(false); showJobs(false); showTerm(false); showViz(false); showDesk(false); return showMem(true); } showMem(false); if (routeMtg(location.hash, [showBoard, showJobs, showTerm, showViz, showDesk])) return; // #/meetings (js/meetings.js)

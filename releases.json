@@ -1,9 +1,68 @@
 {
   "channels": {
-    "edge": "2026.12.15-3",
+    "edge": "2026.12.15-4",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.15-4",
+      "date": "2026-12-16",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.15-4",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:d4c23bf4b3194dddd0dc545de37f2a4e3ba3d51550e3d76b6fb465e3cc577b0c",
+          "sizeBytes": 4094965411
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.15-4",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:47b45a7c72b04f8b5342308452bfa9a6cebd372fa37ae695c0b1830e3b4eb6ea",
+          "sizeBytes": 2865673905
+        }
+      },
+      "changes": [
+        "Updater stage B: tested and reviewed",
+        "Updates: boot-time apply failure ends the update; tar listing rejects embedded",
+        "Updates: settle a restart an update caused before any new start",
+        "Updater: review fixes (backoff, apply job failures, token dropped from env, tar listing, no downgrade, channel with prepare, styles, promote-due exit)",
+        "Updater: self-update helper runs as root; docs",
+        "E2e: allow the gateway",
+        "E2e: own subnet",
+        "Updater: server wiring fix, e2e test",
+        "Updater (stage B): sidecar, app-side manager, Updates sheet, installers, promote-due (wip)",
+        "Remote access: rebase fix: the remote caller gets res again (unpaired connections leashed), lost merging with the host control door",
+        "Remote access: soft connection cap that never drops paired devices (second security review)",
+        "Remote access: security review fixes (refusals close at once, pairing notification, Host check on the share listener, published pairing address)",
+        "Remote access: second review fixes (QR survives a typed burn, no first passkey from a device)",
+        "Remote access: review fixes (passkeys, push on revoke, pairing DoS, body cap, own proxy setting)",
+        "Remote access: Host check, login-only listener, pairing and device tokens",
+        "Research: remote access for packaged installs (bind setting + login), design only",
+        "Sidebar usage line: show the overall limit most beyond its pace (session or week), never a model's own week",
+        "Control door review fixes: query-string identity, free port in install.ps1, door failure gives no tokens",
+        "Windows host mode: build's control tools for host chats (TCP door with per-chat tokens, build-mcp over TCP, runner protocol level 2)",
+        "Drop-ntfy review fixes: job pushes via the router, toast kind and sid, delivered=0 when nothing reached, VAPID subject, app-failed toast, spares alerts",
+        "Remove ntfy from build: pushes go through the router only (Web Push, APNs, UnifiedPush, then a toast)",
+        "Copy message: second-look fixes (the tags DOMPurify keeps, custom elements, script/style bodies, quoted > in attributes)",
+        "Copy message: review fixes (loose task boxes once, code spans as written, only real HTML tags dropped, maths keeps its $, lists from 0, open comment in one...",
+        "Reply menu: Copy message (the reply's text as plain text, from its Markdown)",
+        "Terminal in Docker: plain tmux when systemd-run has no user session; the image sets TERM_SCOPE=0"
+      ]
+    },
     {
       "version": "2026.12.15-3",
       "date": "2026-12-16",

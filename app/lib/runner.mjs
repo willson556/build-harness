@@ -73,7 +73,7 @@ class RunnerProcess extends EventEmitter {
 		if (kind === 'O') { if (!this.stdout.push(Buffer.from(body))) this._sock.pause(); }
 		else if (kind === 'R') { if (!this.stderr.push(Buffer.from(body))) this._sock.pause(); }
 		else if (kind === 'P') {
-			this.pid = JSON.parse(body).pid; this._started = true; this.emit('spawn');
+			const st = JSON.parse(body); this.pid = st.pid; this.proto = Number(st.proto) || 1; this._started = true; this.emit('spawn'); // proto: the runner's protocol level (a runner that sends none is level 1)
 			for (const s of this._pendingSignals.splice(0)) this._signal(s);
 		} else if (kind === 'X') { const x = JSON.parse(body); this._finish(x.code ?? null, x.signal ?? null); }
 		else if (kind === 'F') { this._fail(new Error(JSON.parse(body).error || 'claude runner refused')); }
@@ -129,6 +129,19 @@ export function runnerSpawn(args, { cwd, env, signal, scope, pty, socket = runne
 		if (signal.aborted) queueMicrotask(onAbort); else { signal.addEventListener('abort', onAbort, { once: true }); p.once('exit', () => signal.removeEventListener('abort', onAbort)); }
 	}
 	return p;
+}
+
+// Which protocol level does the runner speak (the P frame's "proto"; none = 1)? Level 2 (the Windows runner, 2026-12-15) sets BUILD_RUNNER_DIR in
+// the child's environment, which a host chat's buildctl entry uses (lib/host-chat.mjs). Asked by running `claude --version` through it; resolves
+// 0 when it could not be told (no runner, refused, unreachable), never rejects.
+export function runnerProto(opts = {}) {
+	return new Promise((resolve) => {
+		let p; try { p = runnerSpawn(['--version'], opts); } catch { return resolve(0); }
+		const t = setTimeout(() => { resolve(0); p.kill('SIGKILL'); }, opts.timeout || 15_000); t.unref?.();
+		p.stdout.resume(); p.stderr.resume(); p.on('error', () => {});
+		p.once('spawn', () => { clearTimeout(t); resolve(p.proto || 1); });
+		p.once('close', () => { clearTimeout(t); resolve(p.proto || 0); });
+	});
 }
 
 // The SDK hands a spawner {command, args}: `command` is its own bundled claude (or node/bun + a cli.js for a

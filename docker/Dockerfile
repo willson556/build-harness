@@ -32,6 +32,11 @@ RUN npm ci --omit=dev && npm cache clean --force \
     && ln -s "/opt/build/app/node_modules/@anthropic-ai/claude-agent-sdk-linux-$a/claude" /usr/local/bin/claude \
     && /usr/local/bin/claude --version
 
+# The docker CLI and its compose plugin (static binaries, ~100 MB): used ONLY by the updater sidecar, which runs this same image with
+# `node updater/updater.mjs` and the Docker socket (compose.yaml "updater"; app/updater/updater.mjs). The app container has no socket.
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:27-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
 COPY tools/build-progress tools/build_progress.py tools/build-wake /usr/local/bin/
 RUN chmod 755 /usr/local/bin/build-progress /usr/local/bin/build-wake
 COPY app/ ./
@@ -41,7 +46,7 @@ COPY app/ ./
 ARG BUILD_VERSION=
 ENV BUILD_VERSION=$BUILD_VERSION
 ENV HOST=0.0.0.0 PORT=3009 DATA_DIR=/data PROJECTS_DIR=/workspace SCRATCH_DIR=/data/scratch \
-    CHAT_SCOPE=0 VOICE_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
+    CHAT_SCOPE=0 TERM_SCOPE=0 VOICE_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
     XDG_RUNTIME_DIR=/run/build BUILD_CTL_SOCKET=/run/build/build-ctl.sock \
     DESKTOP_FIREFOX=firefox-esr
 # XDG_RUNTIME_DIR: the runtime folder a systemd login would give (compose mounts a RAM-only tmpfs there): build's control socket

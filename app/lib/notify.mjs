@@ -7,16 +7,17 @@
      - nothing: a page is showing that chat;
      - an in-app toast ({t:'notice'} on the feed): a page is open and was used in the last ACTIVE_MS;
      - Web Push to every signed-up browser / Home Screen app (lib/push.mjs);
-     - ntfy, only as the fallback: nothing was reached, or the native iPhone app is in use without its own push turned on.
+     - nothing reached by push (no device signed up, all refused): the same message as a toast to any open page, however idle.
+   There is no other channel: ntfy was dropped from build on 2026-12-15 (Ben: "Remove ntfy from build").
    The native app (a WKWebView, no Web Push) gets Apple Push from build since 2026-11-30 (lib/apns.mjs via lib/push.mjs).
-   Ben's picks (2026-11-29): ntfy is the fallback only (the native app kept ntfy until it got APNs on 2026-11-30); new chats notify only when they need him or fail.
+   Ben's pick (2026-11-29): new chats notify only when they need him or fail.
 
    Per chat (session meta): `notify` = 'all' (needs you, finished, failed) | 'asks' (needs you, failed) | 'off' | absent (the
    default level, settings.level, 'asks' out of the box); `muteUntil` = until then only "needs you" goes out.
    Spam rules: hold then re-check (seen since, answered, started again), one lock-screen entry per chat (tag = chat id), several
    due at once make one push, at most one "finished" per chat per DONE_GAP_MS, at most CAP pushes per CAP_MS (then one "more in
    build" push and quiet until a page is seen), optional quiet hours (only "needs you"), and a board card's push stands for its
-   chat's own finish (COVER_MS). Tests inject `webpush` and `ntfy`; the live ntfy sender is gated by lib/config.mjs's isLive(). */
+   chat's own finish (COVER_MS). Tests inject `webpush` (a stub: no test sends a real push). */
 import { readFileSync, writeFileSync, renameSync, chmodSync } from 'node:fs';
 
 export const LEVELS = ['all', 'asks', 'off'];
@@ -45,19 +46,21 @@ export function inQuiet(quiet, now = Date.now()) {
 	return a < b ? m >= a && m < b : m >= a || m < b;
 }
 
-// ntfy argv (['-t', title, '--click', link, body]) as the board, voice and share links build it -> the same message as fields
-export function parseNtfy(args) {
+// notify-style argv (['-t', title, '--click', link, body]) as the board, voice and share links build it -> the same message as fields
+export function parsePushArgs(args) {
 	const out = { title: '', click: '', body: '' }; const rest = [];
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '-t' || args[i] === '--title') out.title = String(args[++i] ?? '');
 		else if (args[i] === '--click') out.click = String(args[++i] ?? '');
-		else if (/^-/.test(args[i]) && i + 1 < args.length) i++; // -p, --tags: not used by Web Push
+		else if (/^-/.test(args[i]) && i + 1 < args.length) i++; // -p, --tags: ignored
 		else rest.push(String(args[i]));
 	}
 	out.body = rest.join(' ');
 	return out;
 }
-// a click link (https://…/#/s/<id>, buildapp://s/<id>, buildapp://board) -> the page path Web Push opens
+// a click link (https://…/#/s/<id>, buildapp://s/<id>, buildapp://board) -> the page PATH a push opens. Never an origin: the service
+// worker opens it against its own scope, so a link built from PUBLIC_ORIGIN (http://localhost:3009 in a Docker install) still opens
+// the address the phone subscribed from; the iPhone app resolves it against its own server address.
 export function pagePath(click) {
 	const s = String(click || '');
 	let m = /^buildapp:\/\/s\/([\w-]+)/.exec(s); if (m) return { url: `/#/s/${m[1]}`, sid: m[1] };
@@ -67,11 +70,10 @@ export function pagePath(click) {
 
 export class Notifier {
 	/* store: the session store (session(id) -> meta); state(id) -> { state, asks } | null; title(id) -> { project, title };
-	   webpush(msg, { skip }) -> number of devices reached (lib/push.mjs); ntfy(args) -> sends through `notify` (gated live);
-	   feed.send(ev): the global feed (lib/feed.mjs); link(sid) -> the ntfy click link for a chat (applink); appInUse() -> the native
-	   iPhone app was used lately; excluded(id) -> never notify for this chat (the concierge); askCount() -> chats waiting on him */
-	constructor({ file, store, state, title, webpush, ntfy, feed, link, appInUse = () => false, appPush = () => false, excluded = () => false, askCount = () => 0, now = () => Date.now(), hold = HOLD } = {}) {
-		Object.assign(this, { file, store, stateOf: state, titleOf: title, webpushSend: webpush, ntfySend: ntfy, feed, link, appInUse, appPush, excluded, askCount, now, hold });
+	   webpush(msg, { skip }) -> number of devices reached (lib/push.mjs: Web Push, APNs, UnifiedPush);
+	   feed.send(ev): the global feed (lib/feed.mjs); excluded(id) -> never notify for this chat (the concierge); askCount() -> chats waiting on him */
+	constructor({ file, store, state, title, webpush, feed, appInUse = () => false, appFailed = () => false, excluded = () => false, askCount = () => 0, now = () => Date.now(), hold = HOLD } = {}) {
+		Object.assign(this, { file, store, stateOf: state, titleOf: title, webpushSend: webpush, feed, appInUse, appFailed, excluded, askCount, now, hold });
 		this.settings = { level: 'asks', quiet: null };
 		if (file) try { const d = JSON.parse(readFileSync(file, 'utf8')); this.settings = cleanSettings({ ...this.settings, ...d }); } catch {}
 		this.queue = new Map(); // sid -> waiting event
@@ -130,7 +132,7 @@ export class Notifier {
 	// the phone (review, 2026-12-14). Its own tag (<chat>:said), so it never replaces that chat's "needs you" on the lock screen.
 	async explicit(sid, { title = '', body = '', why = 'explicit' } = {}) {
 		const key = sid || '-', t = this.now(), recent = (this.explicitAt.get(key) || []).filter((x) => t - x < EXPLICIT_MS);
-		if (recent.length >= EXPLICIT_MAX) { this.note(sid, 'explicit', `limited (${why})`); return { sent: 0, results: [], ntfy: false, limited: true }; }
+		if (recent.length >= EXPLICIT_MAX) { this.note(sid, 'explicit', `limited (${why})`); return { sent: 0, results: [], limited: true }; }
 		recent.push(t); this.explicitAt.set(key, recent); if (this.explicitAt.size > 200) this.explicitAt.delete(this.explicitAt.keys().next().value);
 		const { project, title: chat } = sid ? (this.titleOf?.(sid) || {}) : {};
 		const msg = { title: clip(title || (sid ? `${project || 'Home'}: ${clip(chat || 'a chat', 70)}` : 'Build'), 120), body: clip(body || 'A notification from build.', 900), url: sid ? `/#/s/${sid}` : '/', tag: sid ? `${sid}:said` : 'build-test', renotify: true };
@@ -139,11 +141,20 @@ export class Notifier {
 		let r = { sent: 0, results: [] };
 		try { const out = await this.webpushSend({ ...msg, badge: this.askCount() }, { detail: true }); r = typeof out === 'number' ? { sent: out, results: [] } : { sent: out?.sent || 0, results: out?.results || [] }; }
 		catch (e) { r.error = e.message; console.error('[notify] explicit', e.message); }
-		const ntfy = !r.sent || (this.appInUse() && !this.appPush());
-		if (ntfy) this.ntfySend?.(['-t', msg.title, '--click', sid ? this.link?.(sid) : this.link?.(null, '/'), msg.body].map((a) => a ?? ''), { why: `build ${why}`, sw: 'BUILD_NOTIFY' });
-		this.note(sid, 'explicit', r.sent ? `sent (${why})` : `nothing reached (${why})`, { devices: r.results.filter((x) => x.ok).map((x) => x.device), ntfy });
-		return { ...r, ntfy };
+		const toast = (!r.sent || this.appBad()) && this.toastTo([{ ...msg, sid, kind: 'ask' }]); // he asked for it and nothing reached him: it stays on the page like a question
+		this.note(sid, 'explicit', r.sent ? `sent (${why})` : `nothing reached (${why})`, { devices: r.results.filter((x) => x.ok).map((x) => x.device), toast });
+		return { ...r, toast };
 	}
+	// nothing reached by push: the same words as a toast on any open page (the feed reaches every one, idle or not). -> whether a page was told
+	// items keep their own kind and chat (ask/failed toasts stay on the page until dismissed and offer "turn on notifications"; the page does that)
+	toastTo(items) {
+		if (!this.feed || !items.length) return false;
+		this.feed.send({ t: 'notice', items: items.map((it) => ({ sid: it.sid || null, kind: it.kind || 'done', title: it.title, body: clip(it.body, 300), url: it.url })) });
+		return true;
+	}
+	// the iPhone app is the device he is using and Apple refused its push just now: another device (a Mac's Web Push) may still have counted as
+	// "reached", so the phone would get nothing while the log says push. A toast on any open page covers it.
+	appBad() { return Boolean(this.appInUse() && this.appFailed()); }
 	explicitAt = new Map(); // key -> recent explicit sends (the limit above)
 
 	/* ----- events from chats ----- */
@@ -174,7 +185,7 @@ export class Notifier {
 		const pages = PAGE_WHY.has(why) ? this.pagesNow().filter((p) => p.inUse) : undefined;
 		const e = { sid, kind, why, at: this.now(), ...(pages ? { pages } : {}), ...extra };
 		this.log.push(e); if (this.log.length > 60) this.log.shift();
-		if (!QUIET_WHY.has(why)) console.log(`[notify] ${sid ? sid.slice(0, 8) : '-'} ${kind}: ${why}${pages ? ` (in use: ${pages.map((p) => `${p.device}${p.chat ? ' on ' + p.chat.slice(0, 8) : ''}, ${p.idleS}s`).join('; ') || 'none'})` : ''}${extra.devices ? ` → ${Array.isArray(extra.devices) ? extra.devices.join(', ') || 'no device' : extra.devices + ' device(s)'}` : ''}${extra.ntfy ? ' + ntfy' : ''}`);
+		if (!QUIET_WHY.has(why)) console.log(`[notify] ${sid ? sid.slice(0, 8) : '-'} ${kind}: ${why}${pages ? ` (in use: ${pages.map((p) => `${p.device}${p.chat ? ' on ' + p.chat.slice(0, 8) : ''}, ${p.idleS}s`).join('; ') || 'none'})` : ''}${extra.devices ? ` → ${Array.isArray(extra.devices) ? extra.devices.join(', ') || 'no device' : extra.devices + ' device(s)'}` : ''}${extra.toast ? ' (toast sent instead)' : ''}`);
 		return false;
 	}
 	schedule() {
@@ -213,22 +224,22 @@ export class Notifier {
 		return { sid: e.sid, kind: e.kind, title: head, body: clip(body, 400), url: `/#/s/${e.sid}`, line: `${clip(title || 'a chat', 60)}: ${clip(body, 120)}`, rich };
 	}
 
-	/* ----- already-worded pushes from the board, voice and share links (ntfy argv) ----- */
-	// why / sw: the ntfy fallback's log name and env switch, as each sender had them (lib/config.mjs notifyPhone)
+	/* ----- already-worded pushes from the board, voice and share links (notify-style argv) ----- */
+	// why: the sender's name in the log; sw: its own off switch (BOARD_NOTIFY, VOICE_NOTIFY, ...), '0' turns it off
 	// toast: false = always a push (voice answers: he has left the voice page; a Mac tab in use is not where he is)
 	async external(args, { kind = 'done', why = 'push', sw = null, toast = true } = {}) {
 		if (sw && process.env[sw] === '0') return 0; // the sender's own off switch covers Web Push and toasts too
-		const m = parseNtfy(args), { url, sid } = pagePath(m.click);
+		const m = parsePushArgs(args), { url, sid } = pagePath(m.click);
 		if (sid) this.covered.set(sid, this.now() + COVER_MS);
 		if (sid) { const e = this.queue.get(sid); if (e && KINDS[e.kind] <= KINDS.done) this.queue.delete(sid); } // the board's push says it better
 		if (sid && this.showing(sid)) { this.note(sid, kind, 'showing'); return 0; }
 		// a board card's chat that finished or failed: Reply messages it. Not its "needs you" (a question card or a SECRET FORM: a
 		// typed reply would land in the transcript; review 2026-12-13), which only opens the chat
 		const rich = sid && kind !== 'ask' ? { sid, kind, chat: m.title || 'Build', project: '', text: m.body.slice(0, 3000) } : null;
-		return this.out([{ sid, kind, title: m.title || 'Build', body: m.body, url, line: m.body.split('\n')[0], ntfy: args, why, sw, rich }], { chat: false, toast });
+		return this.out([{ sid, kind, title: m.title || 'Build', body: m.body, url, line: m.body.split('\n')[0], why, rich }], { chat: false, toast });
 	}
 
-	/* ----- delivery: toast, Web Push, ntfy fallback ----- */
+	/* ----- delivery: toast, Web Push / APNs, toast fallback ----- */
 	async out(items, { chat, toast = true }) {
 		const t = this.now();
 		const delivered = (list) => { for (const it of list) if (it.kind === 'done' && it.sid) this.lastDone.set(it.sid, t); };
@@ -254,30 +265,25 @@ export class Notifier {
 			items = [{ sid: null, kind: 'done', title: 'Build', body: 'More updates are waiting in build. No more notifications until you open it.', url: '/', line: '' }];
 		}
 		let msg;
-		if (items.length === 1) { const it = items[0]; msg = { title: it.title, body: it.body, url: it.url, tag: it.sid || it.url, renotify: it.kind === 'ask', ntfy: it.ntfy || null, why: it.why, sw: it.sw, sid: it.sid, rich: it.rich || null }; }
+		if (items.length === 1) { const it = items[0]; msg = { title: it.title, body: it.body, url: it.url, tag: it.sid || it.url, renotify: it.kind === 'ask', sid: it.sid, rich: it.rich || null }; }
 		else {
 			const n = (k) => items.filter((it) => it.kind === k).length;
 			const parts = [[n('ask'), 'need you'], [n('failed'), 'stopped'], [n('done'), 'finished']].filter(([k]) => k).map(([k, w]) => `${k} ${w}`);
-			msg = { title: `Build: ${items.length} chats, ${parts.join(', ')}`, body: items.map((it) => it.line).join('\n').slice(0, 1200), url: '/', tag: 'build-summary', renotify: urgent, ntfy: null, sid: null };
+			msg = { title: `Build: ${items.length} chats, ${parts.join(', ')}`, body: items.map((it) => it.line).join('\n').slice(0, 1200), url: '/', tag: 'build-summary', renotify: urgent, sid: null };
 		}
 		this.sent.push(t);
 		delivered(items);
 		return this.deliver(msg, items);
 	}
 	async deliver(msg, items = []) {
-		// the native app in use WITHOUT its own push (not turned on yet, no APNs key on this box, or Apple failed just now): ntfy too
-		const app = this.appInUse() && !this.appPush();
 		let reached = 0;
-		try { reached = await this.webpushSend({ title: msg.title, body: msg.body.slice(0, 900), url: msg.url, tag: msg.tag, renotify: msg.renotify, badge: this.askCount(), ...(msg.rich ? { rich: msg.rich } : {}) }, { skip: app ? (d) => /iphone|ipad/i.test(d || '') : null }); }
+		// push.send leaves an iPhone's Web Push copy out when the native app was reached (one buzz per phone)
+		try { reached = await this.webpushSend({ title: msg.title, body: msg.body.slice(0, 900), url: msg.url, tag: msg.tag, renotify: msg.renotify, badge: this.askCount(), ...(msg.rich ? { rich: msg.rich } : {}) }); }
 		catch (e) { console.error('[notify] web push', e.message); }
-		// ntfy: the fallback (nothing reached), and the native iPhone app while it has no working push of its own (asked again
-		// after the send: appPush() is false when Apple just failed, lib/push.mjs lastAppFailed)
-		if (!reached || (this.appInUse() && !this.appPush())) {
-			const args = msg.ntfy || ['-t', msg.title, '--click', msg.sid ? this.link?.(msg.sid) : this.link?.(null, msg.url), msg.body.slice(0, 900)];
-			this.ntfySend?.(args.map((a) => a ?? ''), { why: msg.why || 'build notification', sw: msg.sw || 'BUILD_NOTIFY' });
-		}
-		for (const it of items) this.note(it.sid, it.kind, reached ? (app ? 'push+ntfy' : 'push') : 'ntfy', { devices: reached });
-		return 1;
+		// nothing took it: a toast on whatever page is open (it may be idle; a push-less install has only that)
+		const appBad = this.appBad(), toast = (!reached || appBad) && this.toastTo(items);
+		for (const it of items) this.note(it.sid, it.kind, reached ? (appBad ? 'push, app failed' : 'push') : toast ? 'toast fallback' : 'nothing reached', { devices: reached, ...(appBad ? { appFailed: true, toast } : {}) });
+		return reached ? 1 : 0; // callers (login expiry, recap) treat 0 as "not delivered" and retry or say so
 	}
 }
 

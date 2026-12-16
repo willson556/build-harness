@@ -9,6 +9,8 @@
 #    To look inside: docker compose exec build sh. Remove everything, login included: docker compose down -v.
 #  - Voice. The voice service (speech recognition and synthesis; a 3 GB memory cap and a large image) is off unless
 #    COMPOSE_PROFILES contains "voice" (install.ps1 -Voice). The app works without it; only voice mode and read aloud need it.
+# The updater sidecar (compose.yaml) is the same on Windows: install.ps1 writes BUILD_INSTALL_DIR (C:\...) and BUILD_INSTALL_MOUNT (/run/desktop/mnt/host/c/...:
+# the path the docker CLI inside it hands to Docker Desktop), UPDATER_TOKEN and UPDATE_MODE to .env, and COMPOSE_FILE keeps its ';' separators.
 services:
   build:
     # compose.yaml makes build wait for voice; with voice off there is nothing to wait for

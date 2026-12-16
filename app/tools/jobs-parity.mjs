@@ -6,7 +6,7 @@
 // One push per episode through the `notify` CLI; state in <data>/jobs-state/jobs-parity/state.json, cleared when the job is healthy again.
 // Exit 0 whenever it ran (even after a push); non-zero only on its own error (then build's failure push fires).
 import { promises as fs } from 'node:fs';
-import { execFile } from 'node:child_process';
+import { serverPush } from './server-push.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import { CJOB_STATE, DATA_DIR, DATA_DIR_SET, JOBS_DIR, NAS_PROBE } from '../lib/config.mjs';
@@ -19,7 +19,7 @@ if (!data) { console.error('jobs-parity: no build data dir: pass --data DIR or s
 const jobsDir = opt('--jobs') || JOBS_DIR || path.join(data, 'jobs');
 const cjobDir = opt('--cjob') || CJOB_STATE;
 const state = path.join(data, 'jobs-state'), stateFile = path.join(state, 'jobs-parity', 'state.json');
-const push = (msg) => new Promise((res, rej) => execFile('notify', ['-t', 'jobs-parity', msg], { timeout: 30_000 }, (e) => (e ? rej(e) : res())));
+const push = (msg) => serverPush(['-t', 'jobs-parity', msg], { failed: true }); // through the running build's router; rejects when build is down (retried next run)
 
 if (data) console.log(`jobs-parity: JOBS_DIR=${jobsDir} DATA_DIR=${data} CJOB_STATE=${cjobDir || '(unset: no double-run check)'}`);
 if (data) try {

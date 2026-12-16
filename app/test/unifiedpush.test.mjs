@@ -222,7 +222,7 @@ test('push: lastAppFailed is the APNs outcome when an iPhone is registered (what
 	try {
 		r.p.subscribeApp(EP, 'unifiedpush', 'Android app', KEYS); r.p.subscribeApp(T, 'production', 'iPhone app');
 		r.up.reply = { ok: false, status: 503, reason: '' };
-		await r.p.send({ title: 'x' }); assert.equal(r.p.lastAppFailed, false, 'Android failing, iPhone reached: no ntfy fallback for the iPhone');
+		await r.p.send({ title: 'x' }); assert.equal(r.p.lastAppFailed, false, 'Android failing, iPhone reached: the iPhone Web Push copy stays quiet');
 		r.up.reply = { ok: true, status: 200 }; r.p.apns.send = async () => ({ ok: false, status: 500, reason: 'x' });
 		await r.p.send({ title: 'x' }); assert.equal(r.p.lastAppFailed, true, 'APNs failing while Android is fine: as master (the iPhone falls back)');
 		r.p.unsubscribeApp(T); r.up.reply = { ok: false, status: 503, reason: '' };

@@ -11,7 +11,6 @@
 // then archived and tagged origin 'job' through the control socket (best effort; the server's start-up catch-up covers a build that was down).
 // A job that wakes an existing chat (`session`) is refused by checkJob. The push rules are cjob's (pushArgs).
 import { promises as fs } from 'node:fs';
-import { execFile } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +18,7 @@ import { checkJob, parseToml, accountOf, NAME_RE } from '../lib/jobs-builtin.mjs
 import { stamp, bounded, cwdOf, nasOk, runCmd, runClaudeJob, accountList, accountSpec, openLog, finishRun, lastOk, pushArgs, takeManual } from '../lib/job-exec.mjs';
 import { JobUnits, loadAll } from '../lib/jobs-systemd.mjs';
 import { api } from './build-mcp.mjs';
+import { serverPush } from './server-push.mjs';
 import { DATA_DIR, JOBS_DIR, NAS_PROBE, CTL_SOCKET, jobsUnitConfig } from '../lib/config.mjs'; import { scheduledSettings } from '../lib/compaction.mjs';
 
 const pathsFor = () => { const dataDir = DATA_DIR; return { dataDir, jobsDir: JOBS_DIR || path.join(dataDir, 'jobs'), stateDir: path.join(dataDir, 'jobs-state') }; };
@@ -45,7 +45,8 @@ export async function loadJob(name, { jobsDir, stateDir, readTimeoutMs = 15_000,
 	return { job, source: 'toml' };
 }
 
-const sendPush = (args) => new Promise((resolve) => execFile('notify', args, { timeout: 30_000 }, () => resolve())); // `notify` exits 0 quietly with no topic; a missing CLI is not a failure
+// the push goes to the running build (its router; sw JOBS_NOTIFY); build down = logged and dropped, the run itself is unaffected
+const sendPush = async (args, failed = false) => { try { await serverPush(args, { failed }); } catch (e) { console.error(`[build-job] push not sent (build not reachable: ${e.message}): ${args[1] || ''}`); } };
 const poke = async () => { if (CTL_SOCKET) try { await api('POST', '/api/jobs/poke', {}, CTL_SOCKET, 2000); } catch {} }; // best effort: build may be down
 // tell build a claude run's transcript is a job chat: archive it, tag origin 'job' (POST /api/jobs/chat-mark). Best effort: build may be down (its start-up catch-up reads the run records)
 const markChat = async (m, sock = CTL_SOCKET) => { if (sock) try { await api('POST', '/api/jobs/chat-mark', m, sock, 5000); } catch {} };
@@ -74,7 +75,7 @@ async function execInner(name, opts, run, out) {
 	const finish = async (o, rec, job) => {
 		const prevOk = await lastOk(o.dir);
 		const result = await finishRun({ dir: o.dir, id, logPath: o.logPath, log: o.log, trigger, start, end: Date.now(), rec });
-		if (!rec.skipped) { const args = pushArgs(name, job, result, prevOk); if (args) await push(args); }
+		if (!rec.skipped) { const args = pushArgs(name, job, result, prevOk); if (args) await push(args, !result.ok); }
 		// an ok claude run's chat is filed away; a failed or timed-out one stays visible in the sidebar for Ben to see
 		if (result.ok && !rec.skipped && result.session_id && result.account) await markFn({ session: result.session_id, account: result.account, cwd: result.cwd || null, job: name, at: start });
 		await pokeFn();

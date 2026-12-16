@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1917">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/pair/pair.css">
+<script type="module" src="/pair/pair.js"></script>
+<title>Pair with Build</title>
+</head>
+<body>
+<main class="pair">
+	<h1>Pair this device with Build</h1>
+	<p class="sub">On the PC, open Build, then Settings, <b>Phones and other devices</b>, <b>Pair a device</b>. Scan the code it shows with this device’s camera, or type the 8 characters below.</p>
+	<form id="pair-form" autocomplete="off" novalidate>
+		<label for="pair-code" class="lbl">Pairing code</label>
+		<input id="pair-code" class="code" type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" aria-describedby="pair-msg">
+		<label for="pair-name" class="lbl">Name for this device</label>
+		<input id="pair-name" class="field" type="text" maxlength="60" autocapitalize="words" spellcheck="false">
+		<button id="pair-go" class="go" type="submit">Pair</button>
+		<p id="pair-msg" class="msg" role="status" aria-live="polite"></p>
+	</form>
+	<p class="foot">Paired devices stay signed in until you remove them on the PC (Settings, Phones and other devices). Anyone who can reach this address sees only this page until they pair.</p>
+	<p class="foot" id="pair-http">This address is plain http, so browsers also send this device’s sign-in to any other web server on the same address (any port), and such a server could replace it. If the PC runs web servers you do not trust, use the https setup instead (install with <b>-Access lan</b>), which keeps the sign-in to Build alone.</p>
+</main>
+</body>
+</html>

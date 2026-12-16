@@ -69,6 +69,7 @@ export function sessionsRoutes({ chat, store, sections = null, auth, wakes, watc
 			// assertion the vault checks (routes/vault.mjs vaultApproval; its challenge is the vault's, so auth.loginVerify is not used for it)
 			if (pending?.vault) await vaultApproval({ req, who, v, b, pending, HttpError });
 			if (pending?.danger && !pending.stage2 && b.decision === 'allow' && auth.locked && !(who.local && !LOCK_LOCAL)) {
+				if (who.remote && !who.https) throw new HttpError(403, 'Approving this needs Face ID, which a plain-http device cannot do. Approve it on the PC, or open build over https.'); // remote access (docs/features/remote-access.md)
 				if (!b.assertion) throw new HttpError(401, 'Approving this needs Face ID.');
 				await auth.loginVerify(req.headers.origin, b.assertion, 'approve', String(b.reqId));
 			}

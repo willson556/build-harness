@@ -9,14 +9,14 @@ import { Notifier, HOLD } from '../lib/notify.mjs';
 import { Push } from '../lib/push.mjs';
 import { WAKE_TOOLS, BUILD_DISALLOWED } from '../lib/waketools.mjs';
 
-function rig({ reach = 1, results = null, app = false } = {}) {
+function rig({ reach = 1, results = null } = {}) {
 	let t = 1_000_000_000_000;
-	const pushes = [], ntfys = [], feeds = [];
+	const pushes = [], feeds = [];
 	const n = new Notifier({ store: { session: () => ({ notify: 'all' }) }, state: () => ({ state: 'requires_action', asks: 1 }), title: () => ({ project: 'proj', title: 'My chat' }),
 		webpush: async (msg, opts) => { pushes.push({ msg, opts }); return opts?.detail ? { sent: reach, results: results || (reach ? [{ id: 'a', kind: 'app', device: 'iPhone app', env: 'production', ok: true }] : []) } : reach; },
-		ntfy: (args) => ntfys.push(args), feed: { send: (e) => feeds.push(e) }, link: (sid) => `https://b.test/#/s/${sid}`, appInUse: () => app, now: () => t });
+		feed: { send: (e) => feeds.push(e) }, now: () => t });
 	const log = []; const orig = console.log; console.log = (s) => log.push(String(s));
-	return { n, pushes, ntfys, feeds, log, restore: () => { console.log = orig; }, tick: (ms) => { t += ms; }, later: async (ms) => { t += ms; clearTimeout(n.timer); return n.flush(); } };
+	return { n, pushes, feeds, log, restore: () => { console.log = orig; }, tick: (ms) => { t += ms; }, later: async (ms) => { t += ms; clearTimeout(n.timer); return n.flush(); } };
 }
 
 test('explicit: goes out at once even while a page is in use, to every device, and says what each did', async () => {
@@ -27,19 +27,19 @@ test('explicit: goes out at once even while a page is in use, to every device, a
 		assert.equal(r.pushes.length, 1, 'no hold, no toast instead');
 		assert.equal(r.feeds.length, 0);
 		assert.deepEqual([r.pushes[0].msg.title, r.pushes[0].msg.body, r.pushes[0].msg.url, r.pushes[0].opts.detail], ['proj: My chat', 'Test from the Concierge', '/#/s/abc', true]);
-		assert.equal(out.sent, 1); assert.equal(out.results[0].device, 'iPhone app'); assert.equal(out.ntfy, false);
+		assert.equal(out.sent, 1); assert.equal(out.results[0].device, 'iPhone app'); assert.equal(out.toast, false);
 		const e = r.n.log.at(-1);
 		assert.deepEqual([e.kind, e.why, e.devices], ['explicit', 'sent (asked)', ['iPhone app']]);
 		assert.match(r.log.join('\n'), /\[notify\] abc explicit: sent \(asked\) → iPhone app/);
 	} finally { r.restore(); }
 });
 
-test('explicit: nothing reached falls back to ntfy and says so; the Settings test has no chat', async () => {
+test('explicit: nothing reached falls back to a toast and says so; the Settings test has no chat', async () => {
 	const r = rig({ reach: 0 });
 	try {
 		const out = await r.n.explicit(null, { title: 'Build', body: 'Test', why: 'test' });
-		assert.deepEqual([out.sent, out.ntfy], [0, true]);
-		assert.equal(r.ntfys.length, 1); assert.equal(r.ntfys[0][1], 'Build');
+		assert.deepEqual([out.sent, out.toast], [0, true]);
+		assert.equal(r.feeds.length, 1); assert.equal(r.feeds[0].items[0].title, 'Build');
 		assert.equal(r.pushes[0].msg.url, '/');
 		assert.equal(r.n.log.at(-1).why, 'nothing reached (test)');
 	} finally { r.restore(); }

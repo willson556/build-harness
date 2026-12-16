@@ -146,7 +146,7 @@ test('a cjob-runner job needs --force', async () => {
 	} finally { t.done(); }
 });
 
-test('the CLI: exit code is the job\'s, notify is called through PATH, a by-hand marker makes trigger manual', () => {
+test('the CLI: exit code is the job\'s, a failure push is not sent through any CLI (build is down here: logged and dropped), a by-hand marker makes trigger manual', () => {
 	const t = setup({ x: 'command = "echo out; exit 4"' });
 	try {
 		const bin = path.join(t.root, 'bin'); mkdirSync(bin);
@@ -157,7 +157,7 @@ test('the CLI: exit code is the job\'s, notify is called through PATH, a by-hand
 		assert.equal(r.status, 4, r.stderr);
 		const rec = path.join(t.root, 'data/jobs-state/x/runs'); const f = readdirSync(rec).find((n) => n.endsWith('.json'));
 		assert.equal(JSON.parse(readFileSync(path.join(rec, f), 'utf8')).trigger, 'manual');
-		assert.match(readFileSync(path.join(t.root, 'notify.log'), 'utf8'), /job ✗ x/);
+		assert.match(r.stderr, /push not sent \(build not reachable.*job ✗ x/); assert.ok(!existsSync(path.join(t.root, 'notify.log')), 'the notify CLI is never run');
 		assert.equal(spawnSync(process.execPath, [CLI, 'exec'], { env, encoding: 'utf8' }).status, 2);
 		assert.equal(spawnSync(process.execPath, [CLI, 'exec', 'Bad_Name'], { env, encoding: 'utf8' }).status, 2);
 	} finally { t.done(); }

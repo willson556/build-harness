@@ -874,7 +874,7 @@ const msgLabel = (text) => trunc(String(text || '').replace(/!?\[([^\]]*)\]\([^)
 function replyPin(box, ref, text) {
 	if (!ref?.uuid) return box;
 	const key = `${ref.uuid}:${ref.block || 0}`;
-	box.dataset.pin = key;
+	box.dataset.pin = key; if (typeof text === 'string') box._src = text; // _src: its Markdown, for Copy message in its menu (js/reply-text.js)
 	const b = h('button', { class: 'mpin', type: 'button' });
 	pinBtnState(b, isPinned('msg', key)); box.classList.toggle('pinnedmsg', isPinned('msg', key));
 	b.addEventListener('click', (e) => { e.stopPropagation(); togglePinned('msg', key, { label: msgLabel(text ?? box.textContent), who: 'claude' }); });

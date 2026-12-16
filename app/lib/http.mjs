@@ -34,13 +34,17 @@ export function json(res, status, value) {
 	res.writeHead(status, { 'content-type': MIME.json, 'content-length': n, 'cache-control': 'no-store', ...(n > 2048 ? { vary: 'Accept-Encoding' } : {}) });
 	res.end(body);
 }
-export async function body(req) {
+// max: a smaller cap for an endpoint anyone may call (the remote listener's pairing call: 2 KB, routes/devices.mjs)
+export async function body(req, max = MAX_BODY) {
 	if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new HttpError(415, 'JSON only');
+	if (max < MAX_BODY && Number(req.headers['content-length']) > max) throw new HttpError(413, 'Too large.'); // a small cap says so before reading
 	const chunks = []; let size = 0;
-	for await (const c of req) { size += c.length; if (size > MAX_BODY) throw new HttpError(413, 'Too large. Attach fewer or smaller files.'); chunks.push(c); }
+	for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, max < MAX_BODY ? 'Too large.' : 'Too large. Attach fewer or smaller files.'); chunks.push(c); }
 	let parsed;
 	try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw new HttpError(400, 'bad JSON'); }
 	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new HttpError(400, 'expected a JSON object');
+	// the control socket's TCP door (lib/ctl-tokens.mjs): a token belongs to one chat, which may not speak as another (`from` names who acts)
+	if (req.ctlChat && parsed.from !== undefined && parsed.from !== req.ctlChat) throw new HttpError(403, 'this token belongs to another chat');
 	return parsed;
 }
 // Static files: an ETag (size + mtime) so a reload answers 304 instead of resending app.js/app.css/fonts (they were "no-cache"

@@ -77,7 +77,7 @@
 		"app/routes/desktop.mjs": 1,
 		"app/routes/files.mjs": 1,
 		"app/routes/me.mjs": 1,
-		"app/server.mjs": 48
+		"app/server.mjs": 46
 	},
 	"size": {
 		"app/lib/board.mjs": 847,

@@ -30,7 +30,7 @@ import { MemLog, isMemoryPath } from './memlog.mjs';
 import { LIST_CACHE_MS, hostHistoryConfig } from './config.mjs'; import { hostHistoryFrom, mapCwd, hostCwd } from './host-history.mjs'; import { LOCAL_OPTIONS, isLocal, wantsLocal, startLocal, localMismatch, switchLater, withLocal } from './local-llm.mjs'; import { searchTools, SEARCH_TOOLS } from './searchtool.mjs';
 import { Prompts, kindOf, kindsOf, msgModeNote, VIA } from './prompts.mjs';
 import { MEETING_REMINDER } from './meeting.mjs'; import { takeHeardNote } from './voice-heard.mjs';
-import { chatSpawner, runnerSpawner, claudeExec } from './scope.mjs'; import { onHost, hostStart, chatEnv } from './host-chat.mjs'; import { noteStderr, onFailure, settleSent, keepsSent, giveBack } from './fresh-start.mjs';
+import { chatSpawner, runnerSpawner, claudeExec } from './scope.mjs'; import { onHost, hostStart, chatEnv, hostBuildctl, hostCtlEnd } from './host-chat.mjs'; import { noteStderr, onFailure, settleSent, keepsSent, giveBack } from './fresh-start.mjs';
 import { WorkflowWatch, parseLaunch, sessionFolder, readAgentMessages } from './workflow-watch.mjs';
 import { Spares, spareName, isSpare, refusalOf, dropLimitWakes, retryAfterOf } from './spares.mjs'; import { failover, tasksRunning, spareLabel, SPARE_KEEPS } from './failover.mjs';
 import { baseEnv } from './bootenv.mjs';
@@ -258,7 +258,7 @@ export class Live {
 			// control tools should be accessible from all chats"); the concierge differs only by its prompt. Same name as the personal
 			// profile's user-level entry, so a chat has one buildctl, this one, bound to build's socket and to this chat's id.
 			// … plus the question-card tools (lib/asktools.mjs: wait_for_answer, cancel_question), always on and auto-allowed
-			mcpServers: { build: { ...scriptServer(this, [...askTools(this), ...wakeTools(this), ...desktopTools(this), ...vaultTools(this), ...(this.local ? searchTools() : [])]), timeout: SERVER_TIMEOUT_MS }, ...(onHost(view) ? {} : { buildctl: { type: 'stdio', command: 'node', args: [MCP_SCRIPT], env: { BUILD_CTL_SOCKET: process.env.BUILD_CTL_SOCKET ?? (process.env.XDG_RUNTIME_DIR ? path.join(process.env.XDG_RUNTIME_DIR, 'build-ctl.sock') : ''), CLAUDE_CODE_SESSION_ID: view.id, PUBLIC_ORIGIN, USER_NAME } } }) }, // host mode: claude on the host cannot start the container's build-mcp.mjs or reach its socket, so no buildctl there (docs/features/packaging.md)
+			mcpServers: { build: { ...scriptServer(this, [...askTools(this), ...wakeTools(this), ...desktopTools(this), ...vaultTools(this), ...(this.local ? searchTools() : [])]), timeout: SERVER_TIMEOUT_MS }, ...(onHost(view) ? hostBuildctl(view, env, this) : { buildctl: { type: 'stdio', command: 'node', args: [MCP_SCRIPT], env: { BUILD_CTL_SOCKET: process.env.BUILD_CTL_SOCKET ?? (process.env.XDG_RUNTIME_DIR ? path.join(process.env.XDG_RUNTIME_DIR, 'build-ctl.sock') : ''), CLAUDE_CODE_SESSION_ID: view.id, PUBLIC_ORIGIN, USER_NAME } } }) }, // host mode: claude on the host cannot start the container's build-mcp.mjs or reach its socket: a Windows runner that can (level 2) starts the copy beside it, over the TCP door; otherwise no buildctl (docs/features/packaging.md)
 			allowedTools: [...ASK_TOOLS, ...WAKE_TOOLS, ...DESK_TOOLS, ...VAULT_TOOLS, ...(this.local ? searchTools().length ? SEARCH_TOOLS : [] : [])], ...(this.local ? LOCAL_OPTIONS : { disallowedTools: BUILD_DISALLOWED }), // local: build's own MCP servers only (+ web_search: lib/searchtool.mjs), see lib/local-llm.mjs
 			canUseTool: (name, input, opts) => this.canUseTool(name, input, opts),
 			hooks: { PreToolUse: [{ hooks: [(input) => this.dangerHook(input)] }] },
@@ -703,7 +703,7 @@ export class Live {
 	}
 
 	closed(reason) {
-		const v = this.view;
+		const v = this.view; hostCtlEnd(this); // host mode: the TCP door's token ends with the process (lib/host-chat.mjs)
 		if (v.live !== this) return;
 		v.live = null; v.partial = null; this.ended = true; clearSubThink(this);
 		v.diskSize = null; // unknown until the process has written its closing lines: no re-read on a size it changed itself

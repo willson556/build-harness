@@ -71,7 +71,7 @@ export function waitingLine(w) {
 }
 
 export class Recaps {
-	/* dir: DATA_DIR/recaps; waiting() -> waitingNow(...); send(argv) -> ntfy-style push through the notifier (or null);
+	/* dir: DATA_DIR/recaps; waiting() -> waitingNow(...); send(argv) -> notify-style push through the notifier (or null);
 	   link(week) -> the push's click URL; now() for tests */
 	constructor({ dir, waiting, send = null, link = (w) => `/?recap=${w}#/projects`, now = () => Date.now() }) {
 		Object.assign(this, { dir, waitingFn: waiting, sendFn: send, linkFn: link, now });

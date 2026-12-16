@@ -15,6 +15,7 @@ const status = { id: A, cwd: '/tmp/smoke', epoch: 'ep1', awake: true, state: 'id
 const row = (id, title, last) => ({ id, cwd: '/tmp/smoke', account: 'personal', project: 'smoke', title, firstPrompt: title, last, createdAt: last, state: 'asleep', bg: 0, asks: [], queued: 0, unread: false, pinned: false });
 const HELLO = { t: 'hello', version: 'test', epoch: 'ep1', reset: true, older: 0, status, partial: null, project: 'smoke', models: [] };
 // the week is 25 % gone (5.25 days to go), the session 60 % gone; Fable has no reset time; Opus runs hot.
+// The sidebar line shows the hottest overall limit (focusRow; a model's own week never): the amber week here, not the red Opus row.
 // Pace colours (heat): session 20 % at 60 % gone = calm; week 42 % at 25 % = +17 pts x 0.75 = 12.75 amber; Fable neutral; Opus 85 % at 25 % = +60 x 0.75 = red
 const USAGE = { rows: [
 	{ label: 'Current session', percent: 20, resetsAt: now + 2 * H, windowMs: 5 * H },
@@ -60,7 +61,8 @@ try {
 			check(`${run}: the hot Opus bar is red, its text red too`, byL['week (Opus)'].level === 'heat-red' && /ht-bad/.test(byL['week (Opus)'].cls) && byL['week (Opus)'].dashed, JSON.stringify(byL['week (Opus)']));
 			const sw = await page.evaluate(() => { const probe = (v) => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }; const i = document.querySelectorAll('#usage .urow .ubar > i')[3]; return [getComputedStyle(i).getPropertyValue('--heat').trim(), probe('var(--bad)'), probe(getComputedStyle(i).getPropertyValue('--heat'))]; });
 			check(`${run}: the red bar's colour is the --bad token`, sw[1] === sw[2] && sw[1] !== '', JSON.stringify(sw));
-			check(`${run}: the sidebar line (the week, amber) is coloured too`, await line.evaluate((l) => l.querySelector('.ubar > i').classList.contains('heat') && Boolean(l.querySelector('.pover'))));
+			check(`${run}: the usage button is named by what its line shows`, (await page.locator('#usage').getAttribute('aria-label')) === 'Plan usage: Week 42%', await page.locator('#usage').getAttribute('aria-label'));
+			check(`${run}: the sidebar line shows the hottest overall limit (the amber week), never a model's own week (the red Opus row)`, await line.evaluate((l) => l.dataset.label === 'Current week (all models)' && /^Week/.test(l.querySelector('.utext span').textContent) && l.querySelector('.upace').classList.contains('heat-amber') && Boolean(l.querySelector('.pover'))));
 			const tick = (sel) => page.locator(`${sel} .ptick`);
 			const tickLeft = (sel) => tick(sel).evaluate((t) => parseFloat(t.style.left));
 			const tipText = () => page.locator('#upace-tip:not([hidden])').innerText().catch(() => '');
@@ -77,7 +79,7 @@ try {
 				check(`${run}: no tooltip before the hover delay`, !(await page.locator('#upace-tip:not([hidden])').count()));
 				await sleep(650);
 				const t = await tipText();
-				check(`${run}: then the tooltip says used, elapsed, pace, since/until and the estimate`, /Used 42% · 25% of the window gone/.test(t) && /Ahead of pace by 17 pts/.test(t) && /Since reset 1d 18h/.test(t) && /Resets in 5d [56]h/.test(t) && /Estimate: at this rate the limit is reached/.test(t), t.replace(/\n/g, ' | '));
+				check(`${run}: then the tooltip says used, elapsed, pace, since/until and the estimate`, /Used 42% · 25% of the window gone/.test(t) && /Ahead of pace by 17 pts · amber/.test(t) && /Since reset 1d 18h/.test(t) && /Resets in 5d [56]h/.test(t) && /Estimate: at this rate the limit is reached/.test(t), t.replace(/\n/g, ' | '));
 				const g = await page.evaluate(() => { const r = document.querySelector('#usage .uline .ptick').getBoundingClientRect(), b = document.querySelector('#usage .uline .ubar').getBoundingClientRect(), row = document.querySelector('#usage .uline').getBoundingClientRect(), tp = document.getElementById('upace-tip').getBoundingClientRect(); return { w: r.width, tall: r.height > b.height, above: tp.bottom <= row.top, inView: tp.left >= 0 && tp.right <= innerWidth }; });
 				check(`${run}: the tick is 2 px wide and taller than the bar; the tooltip sits above the row, on screen`, g.w === 2 && g.tall && g.above && g.inView, JSON.stringify(g));
 				await shot('hover-line');

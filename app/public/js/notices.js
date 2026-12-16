@@ -57,9 +57,9 @@ export function nativePushDiag() {
 	if (isAndroid()) return `Android: ${IOS_SAID[NP.status] || NP.status || 'unknown'} · UnifiedPush endpoint: ${NP.token ? 'yes' : 'no'}${NP.token ? ` · build: ${NP.posted === NP.token ? 'registered' : `not registered${NP.postError ? ` (${NP.postError})` : ''}`}` : ''}${NP.error ? ` · error: ${NP.error}` : ''}`;
 	return `iOS: ${IOS_SAID[NP.status] || NP.status || 'unknown'} · Apple token: ${NP.token ? 'yes' : 'no'}${NP.env ? ` (${NP.env})` : ''}${NP.token ? ` · build: ${NP.posted === NP.token ? 'registered' : `not registered${NP.postError ? ` (${NP.postError})` : ''}`}` : ''}${NP.error ? ` · error: ${NP.error}` : ''}${NP.tries != null ? ` · taps reached the app: ${NP.tries}` : ''}`;
 }
-// the line for Settings and the bell sheet in the app: on / turned off in iOS / a button / still ntfy (no key on the server)
+// the line for Settings and the bell sheet in the app: on / turned off in iOS / a button
 /* ----- Settings: test every device, and what build decided lately (2026-12-14: a test push that "never came" had no way to say why) ----- */
-const WHY_WORDS = { toast: 'shown as a toast (a page was in use)', showing: 'not sent: that chat was on screen', seen: 'not sent: already seen', answered: 'not sent: already answered', 'moved on': 'not sent: the chat started again', gap: 'not sent: one finished per 5 min', covered: 'not sent: the board said it', capped: 'not sent: too many lately', 'toasted already': 'not sent: the toast was enough', push: 'sent', 'push+ntfy': 'sent (+ ntfy)', ntfy: 'sent by ntfy only', level: 'not sent: this chat\u2019s level', muted: 'not sent: muted', short: 'not sent: a short turn', board: 'left to the board', excluded: 'not sent: the Concierge', outranked: 'replaced by a more urgent one' };
+const WHY_WORDS = { toast: 'shown as a toast (a page was in use)', showing: 'not sent: that chat was on screen', seen: 'not sent: already seen', answered: 'not sent: already answered', 'moved on': 'not sent: the chat started again', gap: 'not sent: one finished per 5 min', covered: 'not sent: the board said it', capped: 'not sent: too many lately', 'toasted already': 'not sent: the toast was enough', push: 'sent', 'toast fallback': 'no device took it: shown as a toast', 'nothing reached': 'no device took it and no page was open', level: 'not sent: this chat\u2019s level', muted: 'not sent: muted', short: 'not sent: a short turn', board: 'left to the board', excluded: 'not sent: the Concierge', outranked: 'replaced by a more urgent one' };
 export function pushTestBox() {
 	const out = h('div', { class: 'sub mt-2' });
 	const btn = h('button', { class: 'btn', type: 'button', onclick: async () => {
@@ -67,7 +67,7 @@ export function pushTestBox() {
 		try {
 			const r = await api('POST', '/api/push/test', {});
 			const rows = (r.results || []).map((x) => `${x.device || 'a device'}${x.env ? ` (${x.env})` : ''}: ${x.ok ? 'reached' : x.skipped ? `skipped, ${x.skipped}` : `not reached${x.status ? ` (${x.status}${x.reason ? ' ' + x.reason : ''})` : ''}${x.removed ? ', registration removed' : ''}`}`);
-			out.replaceChildren(...[r.sent ? `Sent to ${r.sent} device${r.sent === 1 ? '' : 's'}. Apple and browsers accept it even when a phone has notifications off, so check it arrived.` : 'No device was reached.', ...rows, r.ntfy ? 'Also sent through ntfy.' : ''].filter(Boolean).map((t) => h('div', null, t)));
+			out.replaceChildren(...[r.sent ? `Sent to ${r.sent} device${r.sent === 1 ? '' : 's'}. Apple and browsers accept it even when a phone has notifications off, so check it arrived.` : 'No device was reached.', ...rows, r.toast ? 'No device took it, so open pages got a toast.' : ''].filter(Boolean).map((t) => h('div', null, t)));
 		} catch (e) { out.textContent = e.message; }
 		btn.disabled = false;
 	} }, 'Send a test to every device');
@@ -99,7 +99,7 @@ function nativePushBoxMain(again) {
 			again?.();
 		} }, 'Turn on for this Android phone'));
 	}
-	if (APP_SEND === false) return h('div', { class: 'sub mt-3' }, 'In the iPhone app they arrive through ntfy for now (build has no Apple push key yet).');
+	if (APP_SEND === false) return h('div', { class: 'sub mt-3' }, 'This server has no Apple push key, so notifications cannot reach the iPhone app (the Web Push copy on a Home Screen install still works).');
 	if (NP.status === 'denied') return h('div', { class: 'sub mt-3' }, 'Turned off for Build in iOS: Settings, Notifications, Build, Allow Notifications.');
 	if (NP.token && NP.posted === NP.token) return h('div', { class: 'sub mt-3' }, 'On for this iPhone app.');
 	return h('div', { class: 'row mt-3' }, h('button', { class: 'btn go', type: 'button', onclick: async (e) => {
@@ -168,8 +168,8 @@ function showNotices(items = []) {
 		if (it.sid && it.sid === chatNow()) continue; // it is on screen already
 		if (it.sid) for (const old of stack.querySelectorAll('.notice')) if (old.dataset.sid === it.sid) old.remove(); // one card per chat
 		const el = card(it); stack.prepend(el);
-		if (it.kind !== 'ask') { const drop = () => { if (el.isConnected && el.classList.contains('swiping')) setTimeout(drop, 1000); else el.remove(); }; setTimeout(drop, 6500); } // never pulled from under a finger
-		if (it.kind === 'ask') { shownAsk = true; offer(); }
+		if (it.kind === 'done') { const drop = () => { if (el.isConnected && el.classList.contains('swiping')) setTimeout(drop, 1000); else el.remove(); }; setTimeout(drop, 6500); } // never pulled from under a finger
+		if (it.kind === 'ask' || it.kind === 'failed') { shownAsk = true; offer(); } // a question or failure stays until dismissed (the fallback when no push reached him) and offers notifications once
 	}
 	for (const extra of [...stack.querySelectorAll('.notice')].slice(4)) extra.remove();
 }

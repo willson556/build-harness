@@ -1,4 +1,4 @@
-// Links in Ben's phone notifications (ntfy --click) open the native iPhone app "Build" (ios-voice, web-shell) when it is in use.
+// Chat links in build's own pushes (board, voice, share suggestions: the --click argv) open the native iPhone app "Build" (ios-voice, web-shell) when it is in use.
 // The app registers the URL scheme buildapp:// (buildapp://s/<id> opens that chat; buildapp://<route> = https://…/#/<route>).
 // A request whose User-Agent carries "BuildApp/" means the app is installed and signed in; for 8 days after the last one, chat
 // links in notifications use buildapp://. Its free signing lasts 7 days, so an app that stopped being used falls back to https.

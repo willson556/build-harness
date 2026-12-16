@@ -30,6 +30,8 @@ export function cleanEnv(extra = {}) {
 	return { ...env, ...extra };
 }
 
+const NO_SCOPE = /ENOENT|Failed to connect to bus|No such file or directory|Failed to start transient scope|not been booted with systemd|Interactive authentication required/i;
+
 export class Terminals {
 	constructor({ socket = 'build', scope = process.env.TERM_SCOPE !== '0', accountDir = () => null } = {}) {
 		this.socket = socket; this.scope = scope; this.accountDir = accountDir;
@@ -64,13 +66,22 @@ export class Terminals {
 		for (const [k, v] of Object.entries(env)) args.push('-e', `${k}=${v}`);
 		if (command) args.push(...command);
 		// the first new-session starts the tmux server: in its own scope, so it outlives build's cgroup
-		const cmd = this.scope ? ['systemd-run', ['--user', '--scope', '--quiet', '--collect', `--slice=${TERM_SLICE}`, `--unit=build-term-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, '--', 'tmux', ...args]] : ['tmux', args];
-		await new Promise((resolve, reject) => {
+		const run = (cmd) => new Promise((resolve, reject) => {
 			const p = spawn(cmd[0], cmd[1], { env: cleanEnv(), stdio: ['ignore', 'ignore', 'pipe'], cwd: dir });
 			let err = ''; p.stderr.on('data', (d) => { err += d; });
 			p.on('error', reject);
 			p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim() || `tmux exited ${code}`))));
 		});
+		const scoped = () => ['systemd-run', ['--user', '--scope', '--quiet', '--collect', `--slice=${TERM_SLICE}`, `--unit=build-term-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`, '--', 'tmux', ...args]];
+		if (!this.scope) await run(['tmux', args]);
+		else {
+			// no systemd user manager (a Docker container, a box without systemd): plain tmux from then on, said once
+			try { await run(scoped()); } catch (e) {
+				if (!NO_SCOPE.test(`${e.code || ''} ${e.message || ''}`)) throw e;
+				this.scope = false; console.error(`[term] systemd-run has no user session (${String(e.message || e.code).split('\n')[0]}): terminals run without their own scope`);
+				await run(['tmux', args]);
+			}
+		}
 		if (account) await this.tmux(['set-option', '-t', `=${name}:`, '@build_account', account]).catch(() => {});
 		if (label) await this.tmux(['set-option', '-t', `=${name}:`, '@build_label', String(label).slice(0, 80)]).catch(() => {});
 		return name;

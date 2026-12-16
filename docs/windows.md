@@ -109,10 +109,13 @@ What works and what does not:
   `<projects folder>\.build-scratch`.
 - Start chats in a project folder or Scratch. A chat started in Home runs in your Windows user folder, and build does not show its
   history after a restart.
-- The Concierge runs in the container, where build's control tools work, as long as the container has a Claude login of its own
+- Chats on this PC have build's control tools (start, message and follow other chats, `list_chats`, ...) through a local door on `127.0.0.1:3012`
+  (`BUILD_CTL_PORT` in `.env` changes the number). Each chat has its own key, which ends with the chat's process; nothing outside this PC can reach it.
+  They need the runner that comes with this version: if chats start without the tools, run `install.ps1` again to update the runner.
+- The Concierge runs in the container, where the same tools work, as long as the container has a Claude login of its own
   (signed in before turning host mode on; or once: `docker compose exec -it build claude auth login`).
 - A chat whose history Windows cannot find starts fresh (keeping its name and place) instead of failing.
-- Not in host mode: build's control tools in regular chats (only the Concierge has them), spare logins, a second Claude profile
+- Not in host mode: spare logins, a second Claude profile
   (every profile uses the Windows login). Still in the container (Linux): `run_script` and the virtual desktops.
 - Anyone who can open build's page can run commands as you on this PC. Keep it on localhost (the default). Read SECURITY.md.
 
@@ -124,3 +127,15 @@ If something is wrong:
 - Version warning: the image was made with one Claude Code version and your `claude.exe` is another. That usually works; if chats
   fail to start, install the version it names.
 - Stop the runner: `.\runner\windows\install-runner.ps1 -Uninstall`.
+
+## Updates
+
+The stack has an `updater` container (see the README, "Updates by themselves"): it checks for releases every hour and installs them
+when no chat or job is busy, from 01:00 to 06:00 or after 30 quiet minutes, and puts the old version back if the new one does not
+start. It needs Docker Desktop's socket and mounts the install folder as `/run/desktop/mnt/host/<drive>/...` (`install.ps1` writes
+`BUILD_INSTALL_DIR`, `BUILD_INSTALL_MOUNT` and `UPDATER_TOKEN` to `.env`; run it once more after upgrading from an older bundle). Settings →
+Updates shows what happened. `UPDATE_MODE=notify` only tells you, `off` does nothing.
+
+**Host mode (`-Host`):** an update never restarts the Windows runner (a container cannot). When a release changes
+`runner\windows\build-runner.mjs`, Settings and a notification say: "The Windows runner changed: re-run install.ps1 (or restart the
+build-runner task)". The app itself is updated either way.

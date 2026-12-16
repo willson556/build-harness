@@ -18,6 +18,10 @@
        ones in DENY / DENY_PREFIX (PATH, HOME, USERPROFILE, APPDATA, TEMP, CLAUDE_CONFIG_DIR, ...), compared case-insensitively.
 
    Protocol: exactly runner/build-runner's (read its docstring), plus one header field, "token". Differences on Windows:
+     - Level 2 (2026-12-15): the P frame is {"pid", "proto": 2} and the child's environment has BUILD_RUNNER_DIR, this folder. build's control
+       tools for a host chat are build-mcp.mjs beside this file; its mcp config says ${BUILD_RUNNER_DIR}\build-mcp.mjs and the chat's token
+       arrives in the child's env (BUILD_CTL_TOKEN), both expanded by Claude Code, so nothing secret is in an argument or in this log. A server
+       that finds no "proto" in P (an older runner) starts the chat without those tools.
      - "scope" is ignored (no systemd); "pty" is refused (no ConPTY here: `claude setup-token` for spare logins needs it).
      - K with SIGTERM / SIGINT / SIGHUP / SIGQUIT first closes claude's stdin (in stream-json mode claude finishes its transcript
        and exits on EOF: Windows has no gentle signal for a console program), then after --kill-grace seconds ends claude AND
@@ -38,6 +42,10 @@ import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const WIN = process.platform === 'win32';
+// Protocol level, announced in the P frame: 2 = this runner puts BUILD_RUNNER_DIR (the folder this file is in, which also holds build-mcp.mjs)
+// in the child's environment, so build can start the control tools on the host (a chat's mcp config says ${BUILD_RUNNER_DIR}/build-mcp.mjs and
+// Claude Code expands it). A runner without "proto" is level 1: build then starts such a chat without them.
+const PROTO = 2, RUNNER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HEADER_MAX = 16 << 20, FRAME_MAX = 64 << 20, PIPE_GRACE_MS = 2000;
 const DENY = new Set([
 	'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'PWD', 'OLDPWD', 'HOSTNAME', 'SHLVL', '_', 'MAIL', 'CONTAINER',
@@ -47,7 +55,7 @@ const DENY = new Set([
 	'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS', 'SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'GPG_AGENT_INFO',
 	'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY',
 	'INVOCATION_ID', 'JOURNAL_STREAM', 'SYSTEMD_EXEC_PID', 'MANAGERPID', 'NOTIFY_SOCKET', 'WATCHDOG_PID', 'WATCHDOG_USEC',
-	'CLAUDE_RUNNER', 'CLAUDE_RUNNER_TOKEN', 'CLAUDE_BIN', 'BUILD_RUNNER_SOCKET', 'BUILD_CTL_SOCKET',
+	'CLAUDE_RUNNER', 'CLAUDE_RUNNER_TOKEN', 'CLAUDE_BIN', 'BUILD_RUNNER_SOCKET', 'BUILD_RUNNER_DIR', 'BUILD_CTL_SOCKET',
 	// Windows: the user's own folders and system settings, and the container's Claude profile folder (a Linux path here)
 	'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN', 'USERDOMAIN_ROAMINGPROFILE',
 	'COMPUTERNAME', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'PATHEXT', 'OS', 'PROGRAMDATA', 'ALLUSERSPROFILE', 'PUBLIC',
@@ -72,6 +80,7 @@ export function childEnv(clientEnv, base = process.env) {
 		if (typeof v !== 'string' || v.includes('\0')) { if (had !== undefined) env[had] = base[had]; continue; }
 		env[k] = v; byUpper.set(k.toUpperCase(), k);
 	}
+	env.BUILD_RUNNER_DIR = RUNNER_DIR; // always the runner's own (a client may not set it: it is in DENY)
 	return env;
 }
 
@@ -186,7 +195,7 @@ export class Runner {
 			started = true; this.live.add(child);
 			const t0 = Date.now();
 			this.log(`#${cid} spawn pid=${child.pid} cwd=${cwd} args=${short(args)} (live ${this.live.size})`);
-			send(frame('P', JSON.stringify({ pid: child.pid })));
+			send(frame('P', JSON.stringify({ pid: child.pid, proto: PROTO })));
 			const pipes = [[child.stdout, 'O'], [child.stderr, 'R']].map(([s, k]) => new Promise((res) => {
 				s.on('data', (d) => { if (!send(frame(k, d))) { s.pause(); sock.once('drain', () => s.resume()); } });
 				s.on('end', res); s.on('error', res); s.on('close', res);

@@ -202,3 +202,43 @@ test('textLevel: the row text colour for a band', async () => {
 	assert.equal(textLevel('orange'), 'warn'); assert.equal(textLevel('red'), 'bad');
 });
 const half0p = (used) => pace({ percent: used, resetsAt: T + 3.5 * DAY, windowMs: WEEK_MS }, T);
+
+/* ----- which limit the sidebar line shows (focusRow; Ben 2026-12-15) ----- */
+const { focusRow, lineLabel } = await import('../public/js/usage-pace.js');
+const wk = (label, percent, resetIn = 3.5 * DAY) => ({ label, percent, resetsAt: T + resetIn, windowMs: WEEK_MS });
+const ss = (percent, resetIn) => ({ label: 'Current session', percent, resetsAt: T + resetIn, windowMs: SESSION_MS });
+
+test('focusRow: all calm or unknown keeps the week across all models', () => {
+	const rows = [ss(20, 2 * H), wk('Current week (all models)', 42), wk('Current week (Fable)', 10)];
+	assert.equal(focusRow(rows, T), rows[1]);
+	assert.equal(focusRow([ss(90, 0.5 * H), wk('Current week (all models)', 30), { label: 'Current week (Fable)', percent: 99, resetsAt: null }], T).label, 'Current week (all models)', 'a calm session at 90 % with 10 % left, and a no-reset row: still the week');
+	assert.equal(focusRow([], T), null);
+	assert.equal(focusRow([ss(10, 2 * H)], T).label, 'Current session', 'no week row: the only row');
+});
+test('focusRow: the limit furthest beyond its pace wins', () => {
+	const rows = [ss(90, 2 * H), wk('Current week (all models)', 62), wk('Current week (Fable)', 95)]; // session 90 % at 60 % gone: +30; week +12; Fable +45 (not a candidate)
+	assert.equal(focusRow(rows, T).label, 'Current session');
+	const two = [ss(95, 2 * H), wk('Current week (all models)', 62)]; // session +55 x .9 = 49.5 beats week +12
+	assert.equal(focusRow(two, T).label, 'Current session');
+	// a reached limit beats any gap
+	assert.equal(focusRow([ss(100, 4 * H), wk('Current week (all models)', 95, 0.5 * DAY)], T).label, 'Current session', 'a reached session beats a +2 week');
+	// the week itself hottest: the week
+	assert.equal(focusRow([ss(50, 2 * H), wk('Current week (all models)', 70)], T).label, 'Current week (all models)');
+	// a tie keeps the week: session 80 % at 60 % gone and week 70 % at 50 % gone, both +20 at full weight
+	assert.equal(focusRow([ss(80, 2 * H), wk('Current week (all models)', 70)], T).label, 'Current week (all models)');
+});
+test('lineLabel: the line\'s short name', () => {
+	assert.equal(lineLabel('Current week (all models)'), 'Week');
+	assert.equal(lineLabel('Current session'), 'Session');
+	assert.equal(lineLabel('Current week (Fable)'), 'Fable week');
+	assert.equal(lineLabel('Current week (Opus)'), 'Opus week');
+	assert.equal(lineLabel('Something else'), 'Something else');
+});
+
+test('focusRow: only the overall limits compete; a model\'s own week (Fable, or any other) never takes the line', () => {
+	assert.equal(focusRow([wk('Current week (all models)', 40), wk('Current week (Opus)', 100)], T).label, 'Current week (all models)');
+	assert.equal(focusRow([wk('Current week (Sonnet)', 99), ss(10, 4 * H)], T).label, 'Current session');
+	assert.equal(focusRow([wk('Current week (all models)', 40), wk('Current week (Fable)', 100)], T).label, 'Current week (all models)');
+	assert.equal(focusRow([ss(20, 2 * H), wk('Current week (all models)', 62), wk('Current week (Fable)', 99)], T).label, 'Current week (all models)', 'the amber week, not the red Fable');
+	assert.equal(focusRow([ss(95, 2 * H), wk('Current week (all models)', 40), wk('Current week (Fable)', 100)], T).label, 'Current session');
+});

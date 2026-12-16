@@ -11,5 +11,12 @@ services:
       CLAUDE_RUNNER_TOKEN: ${BUILD_RUNNER_TOKEN:?run install.ps1 -Host (it puts the runner token in .env)}
       # Scratch chats need a Windows side too, so Scratch lives in your projects folder
       SCRATCH_DIR: /workspace/.build-scratch
+      # build's control tools for those chats (docs/features/packaging.md): the server listens on CTL_TCP_PORT for them, with a token per chat,
+      # and this file publishes it on this PC's 127.0.0.1 only, as BUILD_CTL_PORT (install.ps1 picks a free one, default 3012). Nothing outside this PC can reach it;
+      # other containers on the compose network can reach build:3012, and only the token (and the Host check) stops them.
+      CTL_TCP_PORT: "3012"
+      CTL_TCP_HOST_PORT: ${BUILD_CTL_PORT:-3012}
+    ports:
+      - "127.0.0.1:${BUILD_CTL_PORT:-3012}:3012"
     extra_hosts:
       - "host.docker.internal:host-gateway"

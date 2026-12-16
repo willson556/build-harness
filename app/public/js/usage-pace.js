@@ -70,6 +70,28 @@ export function heat(p) {
 }
 // a row's heat from its numbers (what js/settings.js draws with)
 export const heatOf = (row, now = Date.now()) => heat(pace(row, now));
+/* Which limit the sidebar's one line per profile shows (Ben, 2026-12-15: "the usage pace tick should bring the limit beyond pace most
+   to focus on the main page"): the row furthest beyond its pace (highest weighted gap, a reached limit first) once it is past calm;
+   while every row is calm or unknown, the week across all models as before. A tie keeps the week. Only the overall limits compete (the
+   5 h session and the week across all models); a model's own week (Fable today) never takes the line (Ben, same day: "not including fable",
+   "should be overall limit. there's only a fable specific meter that needs excluding": a Fable cap only moves chats to Opus,
+   docs/features/spares-and-usage-limits.md); it still shows and colours in the panel and Settings. */
+const NOT_FOCUS = /week \((?!all models)/i;
+export function focusRow(rows = [], now = Date.now()) {
+	const week = rows.find((r) => /all models/i.test(r.label)) || rows.find((r) => !NOT_FOCUS.test(r.label || '')) || rows[0] || null;
+	let best = null, bestH = -Infinity;
+	for (const r of rows) {
+		if (NOT_FOCUS.test(r.label || '')) continue;
+		const ht = heatOf(r, now); if (ht.level === 'calm' || ht.level === 'neutral') continue;
+		if (ht.h > bestH || (ht.h === bestH && r === week)) { best = r; bestH = ht.h; }
+	}
+	return best || week;
+}
+// the line's short name: "Week" (all models), "Session", "Fable week"
+export function lineLabel(label = '') {
+	const model = /week \((.+)\)/i.exec(label)?.[1];
+	return /all models/i.test(label) ? 'Week' : /session/i.test(label) ? 'Session' : model ? `${model} week` : label.replace(/^Current /, '');
+}
 // a row's text colour for a heat level: null = not known (the caller keeps its own rule)
 export const textLevel = (level) => (level === 'neutral' ? null : level === 'red' ? 'bad' : level === 'orange' ? 'warn' : '');
 const sgn = (n) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)} ${Math.abs(n) === 1 ? 'pt' : 'pts'}`;
@@ -147,7 +169,11 @@ export function initUsagePace({ refresh } = {}) {
 	}
 	function paint(showTip) {
 		if (!cur) return;
-		if (!cur.row.isConnected) { const again = document.querySelector(`${ROW}[data-key="${CSS.escape(cur.key)}"]`); if (!again) return hide(); cur.row = again; } // the list was redrawn under us
+		if (!cur.row.isConnected) { // the list was redrawn under us; a sidebar line may now show another limit (focusRow): same profile, same place
+			const [acct, place] = cur.key.split('|');
+			const again = document.querySelector(`${ROW}[data-key="${CSS.escape(cur.key)}"]`) || (place === 'line' ? document.querySelector(`${ROW}[data-key^="${CSS.escape(`${acct}|line|`)}"]`) : null); // a panel row that went away is not swapped for another limit
+			if (!again) return hide(); cur.row = again; cur.key = again.dataset.key;
+		}
 		const row = rowData(cur.row), p = pace(row);
 		if (p?.rolled && refresh && Date.now() - refreshed > 60_000) { refreshed = Date.now(); refresh(); } // a reset passed while open: ask again
 		place(cur.row, p); paintHeat(cur.row, heat(p));

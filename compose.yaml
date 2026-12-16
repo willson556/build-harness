@@ -23,7 +23,7 @@ services:
         required: false
     restart: unless-stopped
     environment:
-      # this is the real service (not a test instance): phone pushes (NTFY_URL / NOTIFY_CMD) are allowed to go out (lib/config.mjs)
+      # this is the real service (not a test instance): Apple and Android pushes are allowed to go out (lib/config.mjs isLive)
       BUILD_LIVE: "1"
     # the installing user's uid/gid (install.sh writes them to .env), so files in the mounted folders stay theirs
     user: "${BUILD_UID:-1000}:${BUILD_GID:-1000}"
@@ -66,6 +66,36 @@ services:
       - voice-models:/models
     mem_limit: 3g
     # no ports: reachable as http://voice:8110 from the build container only
+
+  # The updater sidecar (docs/features/packaging.md "Updates"): the ONE container with the Docker socket. It only pulls images, lays a release
+  # bundle over this folder (never .env) and runs `docker compose up -d` for THIS project, when the app asks (shared UPDATER_TOKEN), and
+  # puts the old version back if the new one fails its health check. Same image as the app, no ports. UPDATE_MODE=off in .env stops it
+  # doing anything; delete this service to remove it. install.sh / install.ps1 write BUILD_INSTALL_DIR, BUILD_INSTALL_MOUNT, UPDATER_TOKEN.
+  updater:
+    image: ghcr.io/${GHCR_OWNER:-xbenng}/build-harness-app:${BUILD_TAG:-latest}
+    command: ["node", "updater/updater.mjs"]
+    user: root
+    init: true
+    restart: unless-stopped
+    environment:
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      UPDATE_MODE: ${UPDATE_MODE:-auto}
+      BUILD_INSTALL_MOUNT: ${BUILD_INSTALL_MOUNT:-/install}
+      BUILD_UID: ${BUILD_UID:-1000}
+      BUILD_GID: ${BUILD_GID:-1000}
+      BUILD_RELEASE_BASE: ${BUILD_RELEASE_BASE:-}
+      BUILD_RELEASE_RAW: ${BUILD_RELEASE_RAW:-}
+      UPDATE_PULL: ${UPDATE_PULL:-}
+      UPDATE_HEALTH_TIMEOUT_S: ${UPDATE_HEALTH_TIMEOUT_S:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # this folder (compose files and .env), at a path the docker CLI in here can also hand to the daemon: its own host path (Windows:
+      # the /run/desktop/mnt/host/... form), so relative paths in the compose files mean the same thing here and on the host
+      - ${BUILD_INSTALL_DIR:-.}:${BUILD_INSTALL_MOUNT:-/install}
+    healthcheck:
+      disable: true
+    mem_limit: 256m
+    # no ports: reachable as http://updater:3010 from the build container only
 
   caddy:
     profiles: ["https"]

@@ -9,7 +9,7 @@ function rig(metas = {}, states = {}) {
 	let t = 1_000_000_000_000;
 	const pushes = [];
 	const n = new Notifier({ store: { session: (id) => metas[id] }, state: (id) => states[id] || { state: 'idle', asks: 0 }, title: () => ({ project: 'proj', title: 'My chat' }),
-		webpush: async (msg) => { pushes.push(msg); return 1; }, ntfy: () => {}, feed: null, link: () => '', now: () => t });
+		webpush: async (msg) => { pushes.push(msg); return 1; }, feed: null, now: () => t });
 	return { n, pushes, later: async (ms) => { t += ms; clearTimeout(n.timer); return n.flush(); } };
 }
 
@@ -90,7 +90,7 @@ test('the expanded view shows the chat\'s last message: a question after it, a f
 test('an explicit push for a chat carries that chat\'s last message for the expanded view (the banner keeps what was said)', async () => {
 	const { Notifier: N } = await import('../lib/notify.mjs');
 	const pushes = [];
-	const n = new N({ store: { session: () => ({}) }, state: () => ({}), title: () => ({ project: 'proj', title: 'My chat' }), webpush: async (m) => { pushes.push(m); return { sent: 1, results: [] }; }, ntfy: () => {}, feed: null, link: () => '', now: () => 1 });
+	const n = new N({ store: { session: () => ({}) }, state: () => ({}), title: () => ({ project: 'proj', title: 'My chat' }), webpush: async (m) => { pushes.push(m); return { sent: 1, results: [] }; }, feed: null, now: () => 1 });
 	n.lastReply = (sid) => (sid === 's1' ? 'The whole last reply.' : '');
 	const lg = console.log; console.log = () => {};
 	try {

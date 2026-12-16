@@ -33,18 +33,25 @@ export class Push {
 	save() { const tmp = `${this.file}.${process.pid}.tmp`; writeFileSync(tmp, JSON.stringify(this.data, null, 1)); chmodSync(tmp, 0o600); renameSync(tmp, this.file); }
 	get publicKey() { return this.data.vapid.publicKey; }
 
-	subscribe(sub, device) {
+	// paired: the remote-access device that signed up (lib/devices.mjs id), so removing that device stops its pushes too (dropPaired)
+	subscribe(sub, device, paired = null) {
 		if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw Object.assign(new Error('not a push subscription'), { status: 400 });
 		this.data.subs = this.data.subs.filter((s) => s.endpoint !== sub.endpoint);
-		this.data.subs.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, device: String(device || '').slice(0, 60), createdAt: Date.now() });
+		this.data.subs.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, device: String(device || '').slice(0, 60), createdAt: Date.now(), ...(paired ? { paired } : {}) });
 		this.save();
 	}
 	unsubscribe(endpoint) { this.data.subs = this.data.subs.filter((s) => s.endpoint !== endpoint); this.save(); }
+	// a paired device was removed (remote access): every Web Push and app sign-up it made goes too -> how many
+	dropPaired(id) {
+		const n = this.data.subs.length + this.data.apps.length;
+		this.data.subs = this.data.subs.filter((s) => s.paired !== id); this.data.apps = this.data.apps.filter((a) => a.paired !== id);
+		const gone = n - this.data.subs.length - this.data.apps.length; if (gone) this.save(); return gone;
+	}
 	// the native app's device token (hex, from registerForRemoteNotifications) and which APNs host it belongs to
 	// install: a stable id of this app install (the Android app's own, 1-64 of [A-Za-z0-9._-]); replaces: the token this install had before.
-	// Either removes that install's older entries, so a new UnifiedPush endpoint replaces the last one instead of piling up (ntfy answers
+	// Either removes that install's older entries, so a new UnifiedPush endpoint replaces the last one instead of piling up (a UnifiedPush server may answer
 	// 200 for any topic, so a dead endpoint is never reported gone). -> how many older entries were replaced. Without both: as before.
-	subscribeApp(token, env, device, { install, replaces, p256dh, auth } = {}) {
+	subscribeApp(token, env, device, { install, replaces, p256dh, auth, paired = null } = {}) {
 		if (install != null && !/^[A-Za-z0-9._-]{1,64}$/.test(String(install))) throw Object.assign(new Error('install must be 1-64 characters of A-Z a-z 0-9 . _ -'), { status: 400 });
 		install = install == null ? null : String(install); replaces = typeof replaces === 'string' && replaces ? replaces.trim() : null;
 		if (env === 'unifiedpush') { // the Android app: the endpoint URL (case matters in a path), checked against UNIFIEDPUSH_HOSTS
@@ -66,7 +73,7 @@ export class Push {
 		this.data.apps = this.data.apps.filter((a) => a.token !== token && !stale(a));
 		const replaced = n - this.data.apps.length - (old ? 1 : 0);
 		this.data.apps = this.data.apps.slice(-(APPS_MAX - 1)); // the newest few: each one is a request per push
-		this.data.apps.push({ token, env, device: String(device || (env === 'unifiedpush' ? 'Android app' : 'iPhone app')).slice(0, 60), createdAt: old?.createdAt || Date.now(), lastOkAt: old?.lastOkAt || null, ...((install || old?.install) ? { install: install || old.install } : {}), ...(env === 'unifiedpush' ? { p256dh, auth } : {}) });
+		this.data.apps.push({ token, env, device: String(device || (env === 'unifiedpush' ? 'Android app' : 'iPhone app')).slice(0, 60), createdAt: old?.createdAt || Date.now(), lastOkAt: old?.lastOkAt || null, ...((install || old?.install) ? { install: install || old.install } : {}), ...(env === 'unifiedpush' ? { p256dh, auth } : {}), ...(paired ? { paired } : {}) });
 		this.save();
 		return replaced;
 	}
@@ -90,7 +97,7 @@ export class Push {
 		const gone = n - this.data.subs.length - this.data.apps.length; if (gone) this.save(); return gone;
 	}
 
-	// a quiet background push to the native app only (lib/widget.mjs); no Web Push, no ntfy. -> how many devices took it
+	// a quiet background push to the native app only (lib/widget.mjs); no Web Push. -> how many devices took it
 	// UnifiedPush devices are contacted in parallel with (and never ahead of) APNs: a hung endpoint (10 s timeout) must not hold up an iPhone
 	async sendBackground(data) {
 		let sent = 0, changed = false;
@@ -108,7 +115,7 @@ export class Push {
 		return sent;
 	}
 
-	// skip(device name) -> true leaves that device out (lib/notify.mjs: iPhones while the native app, which gets ntfy, is in use)
+	// skip(device name) -> true leaves that device out (tests; the router no longer uses it)
 	// detail: return { sent, results: [{ id, kind, device, env?, ok, status?, reason?, removed?, skipped? }] } instead of the count
 	// (lib/notify.mjs explicit(): the Settings test and the chats' notify tool show what each device did; 2026-12-14)
 	async send({ title, body, url, tag, renotify, badge, rich }, { skip, detail = false } = {}) {
@@ -131,8 +138,7 @@ export class Push {
 		// UnifiedPush devices in parallel, started first and awaited last: a hung endpoint (10 s timeout) never delays APNs or the Web Push below
 		const apps = [...this.data.apps], ups = Promise.all(apps.filter(isUp).map(one));
 		for (const a of apps.filter((x) => !isUp(x))) await one(a);
-		// the iPhone's Web Push copy stays quiet only when the app was actually reached; an APNs failure falls back to it (and
-		// lib/notify.mjs to ntfy, through lastAppFailed). lastAppFailed is the APNs outcome exactly as before Android existed; an Android
+		// the iPhone's Web Push copy stays quiet only when the app was actually reached; an APNs failure falls back to it. lastAppFailed is the APNs outcome exactly as before Android existed; an Android
 		// device only decides it when there is no APNs device at all
 		const appOn = apnsOk > 0;
 		this.lastAppFailed = apnsTried > 0 && apnsOk === 0;

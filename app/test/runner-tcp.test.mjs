@@ -159,7 +159,7 @@ test('env: Windows user folders, PATH, HOME and the Claude profile folder stay t
 
 test('childEnv: names match case-insensitively (Windows); null removes a non-denied variable', () => {
 	const e = childEnv({ Foo: 'new', GONE: null, Path: 'x', 'BAD=': 'y' }, { FOO: 'old', Gone: '1', PATH: 'keep' });
-	assert.deepEqual(e, { Foo: 'new', PATH: 'keep' });
+	assert.deepEqual({ ...e, BUILD_RUNNER_DIR: undefined }, { Foo: 'new', PATH: 'keep', BUILD_RUNNER_DIR: undefined }); assert.ok(e.BUILD_RUNNER_DIR); // level 2 adds the runner's own folder
 });
 
 test('check: a pty is refused, scope ignored', () => {

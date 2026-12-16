@@ -35,6 +35,8 @@ questions, writes `.env` (with `UPDATE_CHANNEL=stable`), pulls the images and st
 for example `| bash -s -- --mode host --channel edge`. Edge is every release that passes the checks; stable is an edge release
 that has run for a day without trouble. To update, run the same line again: it unpacks the new release over the folder, keeps `.env` and your data, moves the pinned image version up, and waits for running chats to finish.
 
+**Updates by themselves.** The stack includes a small `updater` container (the only one with the Docker socket; it only pulls images and restarts this project). It reads the release list for your channel every hour and, inside the update window (01:00-06:00 local time) or after 30 quiet minutes, downloads the release, waits until no chat or job is busy (new messages wait; at most 45 minutes, then it tries again later), replaces the compose files and installers in the folder (never `.env`, your data or projects), restarts, checks the new version works, and puts the old one back if it does not. Settings → This device → Address and version → Updates shows the version, the channel (stable or edge), what is new, the history, and has Update now and Pause. `UPDATE_MODE` in `.env`: `auto` (default), `notify` (only tells you) or `off` (does nothing); delete the `updater` service to remove it. In host mode the runner is not restarted by an update: when a release changes it, Settings says so and you re-run `install.sh`.
+
 From a clone instead: `git clone https://github.com/xbenng/build-harness.git build && cd build && ./install.sh` (builds nothing by itself: it
 pulls the images; add `--build` to build them here).
 
@@ -102,7 +104,7 @@ For a private network, a tailnet (Tailscale, Headscale) plus DNS-01 certificates
 
 Everything is in `.env` (see [.env.example](.env.example) for every setting). The ones you are most likely to change:
 `USER_NAME` (how prompts refer to you), `PUBLIC_ORIGIN`, `ALLOW_IPS`, `ACCOUNTS` (several Claude logins in one list),
-`NTFY_URL` (phone notifications through [ntfy](https://ntfy.sh)), `DEFAULT_MODEL`, and the voice models (`STT_MODEL`,
+`DEFAULT_MODEL`, and the voice models (`STT_MODEL`,
 `TTS_ENGINE`). After editing: `docker compose up -d`.
 
 The task board reads optional per-project notes from `DATA_DIR/projects.json`; start from

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Recaps, clean, validWeek, waitingNow, waitingLine } from '../lib/recap.mjs';
-import { parseNtfy, pagePath } from '../lib/notify.mjs';
+import { parsePushArgs, pagePath } from '../lib/notify.mjs';
 
 const prof = (o = {}) => ({ name: 'personal', chats: '- did a thing', learned: '- learned a thing', counts: { sessions: 3, skills: 1 }, ...o });
 const body = (o = {}) => ({ week: '2026-12-01', headline: 'A quiet week', profiles: [prof()], ...o });
@@ -71,12 +71,12 @@ test('waiting is computed from board, asks and jobs', async () => {
 	assert.equal(waitingLine({ need: [{}], review: [], questions: [], jobs: [{}, {}] }), 'Waiting on you: 1 card, 2 failing jobs');
 });
 
-test('push: one external call, ntfy argv the router understands, click opens the Projects page with the week', async () => {
+test('push: one external call, notify-style argv the router understands, click opens the Projects page with the week', async () => {
 	const dir = await tmp(), sent = [];
 	const r = new Recaps({ dir, waiting: () => waitingNow(fixture()), send: async (argv) => { sent.push(argv); return 1; }, link: (w) => `https://b.example/?recap=${w}#/projects` });
 	const out = await r.post(body());
 	assert.equal(sent.length, 1); assert.equal(out.pushed, true);
-	const m = parseNtfy(sent[0]);
+	const m = parsePushArgs(sent[0]);
 	assert.equal(m.title, 'Weekly recap'); assert.equal(m.body, 'A quiet week\nWaiting on you: 2 cards, 1 question, 1 failing job');
 	assert.deepEqual(pagePath(m.click), { url: '/?recap=2026-12-01#/projects', sid: null });
 	await r.post(body({ push: false })); assert.equal(sent.length, 1, 'push:false sends nothing');
@@ -87,11 +87,11 @@ test('push: one external call, ntfy argv the router understands, click opens the
 
 test('push gate: RECAP_NOTIFY=0 turns the router call into nothing (instance scripts set it)', async () => {
 	const { Notifier } = await import('../lib/notify.mjs');
-	const webpush = [], ntfy = [];
-	const n = new Notifier({ store: { session: () => ({}) }, state: () => null, title: () => ({}), webpush: async (m) => { webpush.push(m); return 1; }, ntfy: (a) => { ntfy.push(a); return true; }, feed: null, link: () => '' });
+	const webpush = [];
+	const n = new Notifier({ store: { session: () => ({}) }, state: () => null, title: () => ({}), webpush: async (m) => { webpush.push(m); return 1; }, feed: null });
 	const old = process.env.RECAP_NOTIFY; process.env.RECAP_NOTIFY = '0';
 	try { assert.equal(await n.external(['-t', 'Weekly recap', 'x'], { kind: 'done', why: 'recap', sw: 'RECAP_NOTIFY' }), 0); } finally { if (old === undefined) delete process.env.RECAP_NOTIFY; else process.env.RECAP_NOTIFY = old; }
-	assert.deepEqual([webpush, ntfy], [[], []]);
+	assert.deepEqual(webpush, []);
 });
 
 test('a failing waiting source still stores the recap, with empty lists marked error', async () => {

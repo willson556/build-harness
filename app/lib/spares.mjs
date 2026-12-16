@@ -35,7 +35,8 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { baseEnv } from './bootenv.mjs';
-import { LIVE, notifyPhone } from './config.mjs';
+import { LIVE, PUBLIC_ORIGIN } from './config.mjs';
+const SETTINGS_LINK = `${PUBLIC_ORIGIN}/#/settings`; // the push opens Settings (its own lock-screen entry: the tag is the path)
 import { tmpdir } from 'node:os';
 import { runnerOn, runnerSpawn, runnerExec } from './runner.mjs';
 
@@ -78,11 +79,11 @@ const plain = (s) => String(s).replace(/\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\
 
 export class Spares {
 	// usage(profile) -> ChatManager.usage rows; envFor(profile) -> the env a claude of that profile runs with (accountEnv): both for
-	// recheck/sweep below. alert(argv, opts) -> a phone push (notifyPhone: sends only from the live service). probe: a test seam.
+	// recheck/sweep below. alert(argv, opts) -> a push through the router (server.mjs sets it once the notifier exists; unset = none). probe: a test seam.
 	// fetch: what keyRoom() asks Anthropic with (a test seam).
-	constructor({ dataDir, now = () => Date.now(), usage = null, envFor = null, alert = notifyPhone, probe = null, fetch: fetchImpl = globalThis.fetch }) {
+	constructor({ dataDir, now = () => Date.now(), usage = null, envFor = null, alert = null, probe = null, fetch: fetchImpl = globalThis.fetch }) {
 		this.file = path.join(dataDir, 'spares.json'); this.now = now;
-		this.usageFn = usage; this.envFor = envFor; this.alertFn = alert; this.probeFn = probe; this.fetchFn = fetchImpl; this.alerted = new Map();
+		this.usageFn = usage; this.envFor = envFor; this.pendingAlerts = []; this.alertFn = alert || ((...a) => { if (this.pendingAlerts.length < 20) this.pendingAlerts.push(a); }); this.probeFn = probe; this.fetchFn = fetchImpl; this.alerted = new Map();
 		// a limited own login, and an API key at its spend cap, are rechecked every 10 minutes even with no chat sending (an idle chat, the page closed)
 		if (LIVE && usage) setInterval(() => this.sweep().catch((e) => console.error('spares sweep', e)), 10 * 60_000).unref();
 		try { this.d = JSON.parse(readFileSync(this.file, 'utf8')); } catch { this.d = {}; }
@@ -109,7 +110,7 @@ export class Spares {
 		if ('modelFallback' in patch) { const m = patch.modelFallback; if (m !== null && !['opus', 'sonnet', 'haiku'].includes(m)) throw Object.assign(new Error('modelFallback is opus, sonnet, haiku or null'), { status: 400 }); p.modelFallback = m; }
 		this.d.policy[profile] = p; this.save();
 	}
-	// spend pushes (ntfy; Ben, 2026-12-10: "each time it spends 10"): a push every time all API keys together have spent another `every`
+	// spend pushes ( Ben, 2026-12-10: "each time it spends 10"): a push every time all API keys together have spent another `every`
 	// US$ (0 = never)
 	alertsOf() { const a = this.d.alerts || {}; return { every: Number.isFinite(a.every) ? a.every : 10 }; }
 	setAlerts(patch = {}) {
@@ -142,11 +143,13 @@ export class Spares {
 		this.alert(`bad:${login}:${why}`, `The ${this.label(login)} ${what}. build will not use it until ${when(this.now() + ms)}.`);
 	}
 	label(login) { return isSpare(login) ? `${this.kindOf(login) === 'api' ? 'API key' : 'spare login'} "${spareName(login)}"` : `${login} login`; }
+	// server.mjs: the router exists now; alerts raised while build was booting (the spend counter already moved) go out first
+	attach(fn) { this.alertFn = fn; for (const a of this.pendingAlerts.splice(0)) try { fn(...a); } catch (e) { console.error('spares alert', e); } }
 	// a push to Ben's phone, at most once per key every 6 hours (choose() runs often)
 	alert(key, text) {
 		const at = this.alerted.get(key) || 0; if (this.now() - at < 6 * 3600_000) return;
 		this.alerted.set(key, this.now());
-		try { this.alertFn(['-t', 'build: Claude logins', text], { why: 'spares' }); } catch (e) { console.error('spares alert', e); }
+		try { this.alertFn(['-t', 'build: Claude logins', '--click', SETTINGS_LINK, text], { why: 'spares' }); } catch (e) { console.error('spares alert', e); }
 	}
 	// what an API key has cost (the result's total_cost_usd), per local day and in total; with a store, the chat `id`'s share too
 	// (meta apiSpent, all told: the $ on its row and header in API usage mode, js/apicost.js; Ben, 2026-12-01)
@@ -169,7 +172,7 @@ export class Spares {
 		if (!Number.isFinite(this.d.pushed.step)) this.d.pushed.step = Math.floor((s.total - usd) / every);
 		if (step <= this.d.pushed.step) return;
 		this.d.pushed.step = step;
-		try { this.alertFn(['-t', 'build: API spend', `API keys have spent another ${$(every)}: ${$(s.today)} today, ${$(s.thisMonth)} this month, ${$(s.total)} in all. Settings, Spare logins says which profiles may use them.`], { why: 'spares' }); } catch (e) { console.error('spares alert', e); }
+		try { this.alertFn(['-t', 'build: API spend', '--click', SETTINGS_LINK, `API keys have spent another ${$(every)}: ${$(s.today)} today, ${$(s.thisMonth)} this month, ${$(s.total)} in all. Settings, Spare logins says which profiles may use them.`], { why: 'spares' }); } catch (e) { console.error('spares alert', e); }
 	}
 	// "API usage mode" (Ben, 2026-12-01: "show the $ value of usage for each chat, as well as the total usage in the sidebar"):
 	// some profile's own login is at its limit and an API key, not a spare login, would pay its next process. null with no key.

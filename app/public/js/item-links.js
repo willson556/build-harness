@@ -6,9 +6,11 @@
 //   public link    <the chat's public link>#<ref> (public/share/share.js lands on it among what the link shows, nothing else)
 // land(): finds the item (loading every earlier stretch when it is not drawn yet), opens the turn's fold and the step, scrolls it to the
 // middle and flashes it (.pinflash). itemMenu(): the menu of a reply (its ⋯ button, right-click) or a step (right-click, long press):
-// Copy link, Copy public link, Share public link, and (js/share-items, when loaded) Share this reply publicly.
-import { api, toast } from '/js/core.js';
+// Copy message (a reply's text, js/reply-text.js), Copy link, Copy public link, Share public link, and (js/share-items, when loaded) Share
+// this reply publicly.
+import { api, toast, h } from '/js/core.js';
 import { copyText, shareOut, makeChatLink, afterMade } from '/js/share-sheet.js';
+import { replyText } from '/js/reply-text.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseRef(raw) {
@@ -93,12 +95,23 @@ export function linkActions(chat, ref, { what = 'message', title = () => '' } = 
 	];
 }
 
+/* a reply's text on the clipboard (task board, 2026-12-15: "Copy message"): plain text made from its Markdown, as ⌥C copies the last
+   reply. Called inside the tap (no await before the clipboard); where the page may not use the async clipboard (an old browser, an
+   iframe) a hidden text box and the browser's own Copy, else a toast saying so (never the whole reply in a toast). */
+export function copyMessage(el) {
+	const t = replyText(el);
+	if (!t) return toast('This reply has no text to copy.');
+	const fall = () => { const ta = h('textarea', { class: 'clip-ghost', readonly: '' }); ta.value = t; document.body.append(ta); ta.select(); ta.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); toast(ok ? 'Message copied.' : 'Could not copy. Select the text and copy it.'); };
+	if (!navigator.clipboard?.writeText) return fall();
+	copyText(t, 'Message copied.', { quiet: true }).then((ok) => { if (!ok) fall(); });
+}
+
 /* the menu of a reply or a step. env: { S, keyList, closeSheet, title, extra(el, ref) -> more items } */
 export function itemMenu(el, { S, keyList, closeSheet, title = () => '', extra = null }) {
 	const ref = refOf(el), chat = S.current;
 	if (!ref || !chat) return toast('This one has no link yet (it is still being written).');
 	const kind = el.matches('.step') ? 'step' : 'reply';
-	const items = [...linkActions(chat, ref, { what: kind, title }), ...(extra?.(el, ref, kind) || [])];
+	const items = [...(kind === 'reply' ? [{ name: 'Copy message', desc: 'This reply\u2019s text, as plain text', run: () => copyMessage(el) }] : []), ...linkActions(chat, ref, { what: kind, title }), ...(extra?.(el, ref, kind) || [])];
 	const label = kind === 'step' ? (el.querySelector('.shead .sl')?.textContent || 'Step') : (el.textContent || 'Reply');
 	keyList({ title: label.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Reply', items, onPick: (it) => { closeSheet(); it.run(); } });
 }

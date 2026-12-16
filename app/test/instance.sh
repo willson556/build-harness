@@ -6,7 +6,8 @@
 #   app/test/instance.sh stop "$D"                         # stops it, removes its transcripts and $D
 #
 # It runs the server.mjs next to this script (so a worktree tests its own code), with the live service's
-# env (HOST, TRUSTED_PROXY, ALLOW_IPS, ORIGINS, PUSH_SUBJECT, BUILD_LIVE, and WALL_POWER_* so it never polls a real power meter) scrubbed, its own control socket, no pushes,
+# env (HOST, TRUSTED_PROXY, ALLOW_IPS, ORIGINS, PUSH_SUBJECT, BUILD_LIVE, WALL_POWER_* so it never polls a real power meter, and the remote access
+# settings REMOTE_*, ALLOWED_HOSTS, BUILD_IN_DOCKER so it never opens the live remote port) scrubbed, its own control socket, no pushes,
 # rules-only triage, jobs in dry-run and Haiku as the default model. Extra VAR=value words override any of
 # that (e.g. PROJECTS_DIR=$X, VOICE_CWD=..., BOARD_TRIAGE=model). TEST_PORT picks the port, else a free
 # one in 3900-3959 (an inherited PORT is ignored: inside a build chat it is the running service's port). The server's output is in $D/server.log.
@@ -41,14 +42,14 @@ start)
 	D=$(mktemp -d /tmp/build-test-XXXX); mkdir -p "$D/data" "$D/scratch"
 	# projects folder: the one holding this checkout (its git common dir's parent's parent), else $HOME; PROJECTS_DIR=... overrides
 	projects=$(git -C "$APP" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && projects=$(dirname "$(dirname "$projects")") || projects=$HOME
-	drop=(-u HOST -u TRUSTED_PROXY -u ALLOW_IPS -u ORIGINS -u PUSH_SUBJECT -u BUILD_PROGRESS -u BUILD_LIVE -u WALL_POWER_URL -u WALL_POWER_ENTITY -u WALL_POWER_TOKEN_FILE)
+	drop=(-u HOST -u TRUSTED_PROXY -u ALLOW_IPS -u ORIGINS -u PUSH_SUBJECT -u BUILD_PROGRESS -u BUILD_LIVE -u WALL_POWER_URL -u WALL_POWER_ENTITY -u WALL_POWER_TOKEN_FILE -u REMOTE_PORT -u REMOTE_URLS -u REMOTE_ALLOW -u REMOTE_TRUSTED_PROXY -u ALLOWED_HOSTS -u BUILD_IN_DOCKER -u BUILD_REMOTE_PORT)
 	for v in $(compgen -e); do [[ $v == CLAUDE_CODE_* ]] && drop+=(-u "$v"); done   # this session's ids and sockets
 	# the live unit's job settings (a chat shell inherits them): JOBS_DIR is the REAL jobs folder and JOBS_CLOCK=systemd the real units
 	for v in $(compgen -e); do [[ $v == JOBS_* || $v == CJOB_* || $v == NAS_PROBE ]] && drop+=(-u "$v"); done
 	env "${drop[@]}" \
 		PORT="$port" HOST=127.0.0.1 DATA_DIR="$D/data" SCRATCH_DIR="$D/scratch" PROJECTS_DIR="$projects" \
 		RESTRICT_CWD="$D" DEFAULT_MODEL=claude-haiku-4-5-20251001 ACCOUNTS="personal:,work:$HOME/.claude-work" \
-		BUILD_TEST_INSTANCE="$D" BUILD_CTL_SOCKET="$D/ctl.sock" BOARD_TRIAGE=rules BOARD_NOTIFY=0 THOUGHT_CONCIERGE=0 VOICE_NOTIFY=0 SHARE_NOTIFY=0 RECAP_NOTIFY=0 JOBS_DRYRUN=1 \
+		BUILD_TEST_INSTANCE="$D" BUILD_CTL_SOCKET="$D/ctl.sock" BOARD_TRIAGE=rules BOARD_NOTIFY=0 THOUGHT_CONCIERGE=0 VOICE_NOTIFY=0 SHARE_NOTIFY=0 RECAP_NOTIFY=0 PAIR_NOTIFY=0 JOBS_DRYRUN=1 \
 		"$@" setsid node "$APP/server.mjs" >"$D/server.log" 2>&1 </dev/null &
 	pid=$!; echo "$pid" >"$D/pid"; echo "$port" >"$D/port"
 	# Up = THIS server logged its listen line (another start racing for the same port would also answer /healthz) and still runs.
