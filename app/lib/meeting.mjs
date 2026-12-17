@@ -35,6 +35,7 @@ import path from 'node:path';
 import { promises as fsp } from 'node:fs';
 import { echoesPrompt } from './meeting-glossary.mjs';
 import { VOICE, keyOf } from './voices.mjs';
+import { mergeAlike } from './meeting-merge.mjs';
 
 const KEEP = 400;          // lines sent to a page when it opens the stream
 const MAX_BRIEF = 24_000;  // transcript characters carried with one message; anything older is in the .txt file
@@ -61,6 +62,9 @@ export const TUNE = {
 	NEW_MIN: 3, NEW_FAR: 0.7,
 	CONF_T: 0.2,       // a line's name needs this cosine to its speaker's voice ...
 	CONF_M: 0.01,      // ... and this lead over the next speaker, else it shows as Unclear
+	// one person cut in two by the regroup's clustering (2026-12-17, 25 stored meetings: 22 extra speakers): groups whose averages are
+	// this alike are joined. Named people in Ben's meetings: one person's two halves 0.87-0.99, two people in one meeting 0.13-0.70.
+	MERGE_T: 0.8,
 };
 export const UNCLEAR = 'Unclear'; // the label of a line whose voice matches no speaker well enough (its best guess is kept in `guess`)
 
@@ -362,8 +366,10 @@ export class Meeting {
 			body: JSON.stringify({ embs: long.map((l) => E(l).emb), threshold: TUNE.CLUSTER_T, ...(s.headcount > 0 ? { n: s.headcount } : {}) })
 		});
 		if (!res.ok) return 0;
-		const { labels } = await res.json();
-		if (labels?.length !== long.length) return 0;
+		const { labels: raw } = await res.json();
+		if (raw?.length !== long.length) return 0;
+		// a headcount fixes the number of groups; without one, groups that sound like one person are one speaker
+		const labels = s.headcount > 0 ? raw : mergeAlike(raw, long.map((l) => E(l).emb), TUNE.MERGE_T, long.map((l) => (s.names[cur(l)] ? cur(l) : null)));
 		// keep speaker numbers stable: each new group takes the old speaker it shares most lines with (largest overlaps first)
 		const groups = voiceModels(long.map((l, i) => [labels[i], l.n, E(l).emb]));
 		const ov = new Map();

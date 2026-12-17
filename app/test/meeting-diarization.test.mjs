@@ -8,7 +8,8 @@ import http from 'node:http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { Meeting, UNCLEAR } from '../lib/meeting.mjs';
+import { Meeting, UNCLEAR, TUNE } from '../lib/meeting.mjs';
+import { mergeAlike } from '../lib/meeting-merge.mjs';
 import { editSpeakers, undoEdit, splitSpeaker, similarLines } from '../lib/meeting-edit.mjs';
 import { AudioStore, Retranscriber } from '../lib/meeting-audio.mjs';
 import { MeetingRecords } from '../lib/meeting-records.mjs';
@@ -31,7 +32,7 @@ async function fakeSvc() {
 			const parts = j.parts?.map((p) => ({ ...p, emb: p.who ? fp(p.who) : null }));
 			return res.end(JSON.stringify({ text: j.text, emb: j.emb || fp(j.who || 'A'), dur: j.dur ?? 4, ms: 1, ...(parts ? { parts } : {}) }));
 		}
-		if (req.url === '/cluster') { const j = JSON.parse(body); seen.push(j); return res.end(JSON.stringify({ labels: j.embs.map((e) => 'ABC'.indexOf(truth(e))) })); }
+		if (req.url === '/cluster') { const j = JSON.parse(body); seen.push(j); let a = 0; return res.end(JSON.stringify({ labels: j.embs.map((e) => { const k = 'ABC'.indexOf(truth(e)); return srv.splitA && k === 0 && a++ % 2 ? 3 : k; }) })); } // splitA: the clustering cuts A in two
 		res.writeHead(404); res.end('{}');
 	});
 	await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -194,5 +195,33 @@ test('review fixes: End still regroups after a failed regroup; undo keeps an Unc
 		m.setHeadcount(SID, 3); await s.grouping;
 		const spkC = cLines[0].spk ?? cLines[0].guess;
 		assert.ok(spkC !== s.lines[0].spk && spkC !== s.lines[1].spk, 'a speaker of its own after the headcount');
+	} finally { svc.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('one person cut in two by the clustering is joined back (MERGE_T); two different voices are not; a headcount keeps the clustering as is', async () => {
+	// the pure step: groups 0 and 1 are one voice, group 2 another
+	const a = [1, 0, 0], a2 = unit([0.95, 0.2, 0]), b = [0, 1, 0];
+	assert.deepEqual(mergeAlike([0, 1, 2], [a, a2, b], TUNE.MERGE_T), [0, 0, 2]);
+	assert.deepEqual(mergeAlike([0, 1], [a, b], TUNE.MERGE_T), [0, 1], 'different voices stay apart');
+	assert.deepEqual(mergeAlike([], [], TUNE.MERGE_T), []);
+	assert.deepEqual(mergeAlike([0, 1, 2], [a, a2, b], TUNE.MERGE_T, ['Ana', 'Bob', null]), [0, 1, 2], 'two speakers he named differently stay apart');
+	assert.deepEqual(mergeAlike([0, 1, 2], [a, a2, b], TUNE.MERGE_T, ['Ana', null, null]), [0, 0, 2], 'a named one takes in an unnamed look-alike');
+	const svc = await fakeSvc(), dir = mkdtempSync(path.join(tmpdir(), 'diar-'));
+	svc.srv.splitA = true;
+	try {
+		const m = new Meeting({ dir, svc: svc.url }); m.log = () => {};
+		const add = (w) => m.add(SID, { src: 'mic', text: `t${tick}`, at: clock(), emb: fp(w), dur: 5 });
+		for (let i = 0; i < 5; i++) { add('A'); add('B'); }
+		const s = m.get(SID);
+		if (s.grouping) await s.grouping;
+		await m.regroup(SID, { final: true });
+		const spkOf = (w) => new Set(s.lines.filter((l) => truth(l.emb || s.embs.get(l.n).emb) === w).map((l) => l.spk ?? l.guess));
+		assert.equal(spkOf('A').size, 1, 'A is one speaker again');
+		assert.equal(spkOf('B').size, 1);
+		assert.notDeepEqual([...spkOf('A')], [...spkOf('B')]);
+		assert.equal(m.speakers(s).length, 2);
+		// with a headcount the clustering's own groups stand (he said how many people there are)
+		m.setHeadcount(SID, 3); await s.grouping; await m.regroup(SID, { final: true });
+		assert.equal(spkOf('A').size, 2, 'the headcount decides, no merge');
 	} finally { svc.close(); rmSync(dir, { recursive: true, force: true }); }
 });

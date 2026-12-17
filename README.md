@@ -123,7 +123,8 @@ phone that uses a name keeps working when the address changes (run the installer
 1. Open build on this machine: **Settings -> Notifications & security -> Phones and other devices -> Pair a device** (QR codes and a code).
    If no phone can reach build yet (the remote port is not published), the sheet says so and how to turn it on.
 2. Scan a QR code with the phone's camera (the first one that opens), or open one of the addresses the installer printed and type the code.
-   The phone's browser warns once that the connection is not private (it does not know this machine's certificate yet): continue to the page.
+   The phone's browser warns once that the connection is not private (it does not know this machine's certificate yet): continue to the page
+   (Advanced, then Proceed). On Android use Chrome: Firefox ignores certificates installed in Settings.
 3. The pairing page on the phone offers this machine's certificate: **Download for iPhone or iPad** (a profile) or **Download the certificate**
    (Android and others), with the few steps for that device. Before you trust it, compare its SHA-256 fingerprint with the one on the
    Pair a device sheet. After that the warning is gone, and notifications and the microphone work on the phone.

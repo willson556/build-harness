@@ -89,7 +89,8 @@ export function initDevices({ openSheet, closeSheet }) {
 			qrs, codeEl, h('div', { class: 'sub pair-note' }, 'Works once. ', left),
 			h('div', { class: 'row mt-3 gap-2 ai-c' }, other, h('button', { class: 'btn sm', type: 'button', onclick: showOther }, 'Show QR')),
 			status,
-			c.ca ? h('div', { class: 'sub mt-3 pair-ca' }, 'If the phone asks to trust a certificate, check its SHA-256 fingerprint is exactly this (the pairing page on the phone offers the download): ',
+			// first-visit notes from a real Android test (2026-12-17): the warning comes before the page can offer the certificate
+			c.ca ? h('div', { class: 'sub mt-3 pair-ca' }, 'The first time, the phone’s browser warns that the connection is not private: choose to continue (Advanced, then Proceed or Visit this website). The pairing page then offers this PC’s certificate. Before trusting it, check its SHA-256 fingerprint is exactly this: ',
 				h('code', { class: 'pair-fp', 'aria-label': 'Certificate fingerprint' }, c.ca.fingerprint)) : null,
 			h('div', { class: 'row mt-3' }, h('button', { class: 'btn', type: 'button', onclick: () => { closeSheet(); again(); } }, 'Done')));
 		openSheet(node);

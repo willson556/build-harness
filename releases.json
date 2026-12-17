@@ -1,9 +1,46 @@
 {
   "channels": {
-    "edge": "2026.12.16-4",
+    "edge": "2026.12.17-1",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.17-1",
+      "date": "2026-12-17",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.17-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:900899021a02771cce029218463e6179825cd4670af6510e068fa5f53be53314",
+          "sizeBytes": 4035395543
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.17-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:6e1110ba8eec4820912e01ea7caca9799a46f5645d80da579d08e1e76ad434c6",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "The phone pairing sheet now warns that the phone's first visit needs a one-time \"continue\", and the Android steps recommend Chrome, which trusts the installed certificate where Firefox does not.",
+        "Meetings: One person is split into several speakers less often; voices that sound like the same person are joined, never two people you named.",
+        "Chats: Claude Code is updated to 2.1.348, with fixes to session titles and compaction."
+      ]
+    },
     {
       "version": "2026.12.16-4",
       "date": "2026-12-17",

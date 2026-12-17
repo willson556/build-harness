@@ -90,6 +90,7 @@ try {
 	if (SHOTS) await iphone.screenshot({ path: `${SHOTS}/remote-lan-iphone-pair.png`, fullPage: true });
 	const android = await (await ctx(browser, 'phone', { ignoreHTTPSErrors: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' })).newPage(); watch(android, 'android');
 	await android.goto(PHONE + '/pair/'); await android.waitForSelector('#pair-ca:not([hidden])', { timeout: 8000 }).catch(() => null);
+	check('Android: the steps say to use Chrome (Firefox ignores certificates installed in Settings; real phone, 2026-12-17)', /Use Chrome/.test((await android.textContent('#pair-ca-android')) || ''));
 	check('Android: the Android steps, with a .crt download', await android.evaluate(() => !document.getElementById('pair-ca-android').hidden && document.getElementById('pair-ca-ios').hidden && document.querySelector('#pair-ca-android a').getAttribute('href') === '/pair/build-local-ca.crt'));
 
 	// the PC's sheet shows the same fingerprint
@@ -101,6 +102,7 @@ try {
 	await pc.waitForSelector('#pair-sheet .pair-code', { timeout: 5000 }).catch(() => null);
 	const fp = ((await pc.textContent('#pair-sheet .pair-fp').catch(() => '')) || '').trim();
 	check('PC: Pair a device goes straight to the code (nothing blocks it) and shows the certificate fingerprint', fp === root.fingerprint, fp);
+	check('PC: the sheet warns the first visit needs a one-time "continue" before the page can offer the certificate', /warns that the connection is not private/.test((await pc.textContent('#pair-sheet .pair-ca').catch(() => '')) || ''));
 	check('PC: an address first and names after: the sheet says which works now and which survives an address change', /first code is this PC’s address: it works now/.test((await pc.textContent('#pair-sheet .pair-names').catch(() => '')) || ''));
 	if (SHOTS) await pc.screenshot({ path: `${SHOTS}/remote-lan-pc-sheet.png` });
 	const typed = ((await pc.textContent('#pair-sheet .pair-code')) || '').trim();

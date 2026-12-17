@@ -98,7 +98,8 @@ For a phone, build has a second port, 3011, that needs a login:
      About -> Certificate Trust Settings** and switch the certificate on. Compare the fingerprint (**Settings -> General -> VPN & Device
      Management -> the profile -> More Details**) with the one on the PC first.
    - Android: **Download the certificate**, then **Settings -> search "CA certificate" -> Install anyway** and pick `build-local-ca.crt`.
-     Chrome on Android trusts it for web pages; some apps (and Firefox, unless told otherwise) ignore user certificates, and Android shows
+     Use Chrome: it trusts the certificate for web pages, while Firefox on Android ignores certificates installed in Settings and keeps
+     warning (tested on a real phone, 2026-12-17). Some apps ignore them too, and Android shows
      a standing note that the network may be monitored.
    The installer also saves the certificate next to `install.ps1` as `build-local-ca.crt` (public: safe to AirDrop or email) and prints its fingerprint.
 6. The phone stays paired until you remove it (**Settings -> Phones and other devices -> Remove**), which ends its open pages at once. A phone

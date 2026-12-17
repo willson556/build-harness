@@ -17,7 +17,7 @@ let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483
 const unit = (v) => { const n = Math.hypot(...v); return v.map((x) => x / n); };
 const BASE = { A: [1, 0, 0, 0, 0, 0, 0, 0], B: [0, 1, 0, 0, 0, 0, 0, 0], C: [0, 0, 1, 0, 0, 0, 0, 0], D: [0, 0, 0, 1, 0, 0, 0, 0],
 	// two people who both sound much like A (a narrow channel, or just alike), and one between A and E
-	X: [1, 0, 0, 0, 0.35, 0, 0, 0], Y: [1, 0, 0, 0, 0, 0.35, 0, 0], E: [0, 0, 0, 0, 0, 0, 0, 1], F: [1, 0, 0, 0, 0, 0, 0, 0.45] };
+	X: [1, 0, 0, 0, 0.6, 0, 0, 0], Y: [1, 0, 0, 0, 0, 0.6, 0, 0], E: [0, 0, 0, 0, 0, 0, 0, 1], F: [1, 0, 0, 0, 0, 0, 0, 0.45] };
 const fp = (who) => unit(BASE[who].map((x) => x + rnd() * 0.15));
 const UB = Object.fromEntries(Object.entries(BASE).map(([k, v]) => [k, unit(v)]));
 const truth = (e) => Object.keys(UB).reduce((b, k) => (e.reduce((s, x, i) => s + x * UB[k][i], 0) > e.reduce((s, x, i) => s + x * UB[b][i], 0) ? k : b), 'A');
