@@ -75,34 +75,41 @@ to the setup below. (Someone who reaches 3009 can run commands as the container 
 For a phone, build has a second port, 3011, that needs a login:
 
 ```powershell
-.\install.ps1 -Access lan -Bind 192.168.1.20      # this PC's LAN address (ipconfig), or its VPN/tailnet address
+.\install.ps1 -Access lan      # every network adapter; -Bind <address> for one only; -LanHost <name> adds a name of your own
 ```
 
-1. Find the address: `ipconfig` (the "IPv4 Address" of your Wi-Fi or Ethernet adapter), or your VPN's address for the phone's tunnel. A fixed
-   address (a DHCP reservation in your router) keeps the pairing link and the certificate valid.
-2. The installer starts Caddy beside build. Caddy makes its own certificate authority and a certificate for that address, and answers on
-   `https://<address>:3011`. Nothing on that port answers before a device has paired, except the pairing page.
-3. Open build **on this PC** -> **Settings -> Notifications & security -> Phones and other devices -> Pair a device**. It shows a QR code and
-   an 8-character code.
-4. Trust Caddy's certificate on the phone, once. The installer saves it next to `install.ps1` as `build-local-ca.crt` (a public certificate: safe
-   to AirDrop, email or copy over USB) and prints its fingerprint; compare it with what the phone shows. To get it out yourself:
-   ```powershell
-   docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt
-   ```
-   - iPhone: open the file (Files, AirDrop or Mail) -> **Settings -> Profile Downloaded -> Install**; then **Settings -> General -> About ->
-     Certificate Trust Settings** and switch the certificate on. Safari and Home Screen apps then trust the address.
-   - Android: **Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate**. Chrome on Android trusts user
-     certificates for web pages; some apps (and Firefox, unless told otherwise) ignore them, and Android shows a standing warning that the
-     network may be monitored.
-5. On the phone, scan the QR code, or open `https://<address>:3011` and type the code. The phone stays paired until you remove it (**Settings ->
-   Phones and other devices -> Remove**), which ends its open pages at once. A phone can only forget itself; only this PC pairs new devices.
+1. The installer starts Caddy beside build. Caddy makes its own certificate authority and certificates for this PC's names (its domain name
+   when it is in one, `<pcname>.local`) and its current addresses, and answers on `https://<name or address>:3011`. The installer prints those
+   addresses, names first: a name keeps working when the PC's address changes (a DHCP lease); an address does not (run
+   `.\install.ps1 -Access lan` again to add the new one). Nothing on that port answers before a device has paired, except the pairing page.
+2. **Windows Firewall:** the installer asks for administrator rights once (a Windows prompt) to add two rules: allow TCP 3011 on Domain
+   and Private networks, and block it on Public ones (a cafe or hotel Wi-Fi). If you decline, it prints the one command to run in an
+   administrator PowerShell. If your home or office network shows as Public, the installer says so: make it Private
+   (**Settings -> Network & internet -> the connection -> Network profile type -> Private**). To remove the rules later:
+   `Get-NetFirewallRule -DisplayName 'build remote access*' | Remove-NetFirewallRule` (as administrator), or run `.\install.ps1 -Bind 127.0.0.1`.
+3. Open build **on this PC** -> **Settings -> Notifications & security -> Phones and other devices -> Pair a device**. It shows a QR code per
+   address, an 8-character code, and the certificate's SHA-256 fingerprint. If no phone can reach build yet (remote access not turned on), it
+   says so instead.
+4. On the phone, scan a QR code (the first one that opens), or open one of the printed addresses and type the code. The first time, the
+   browser warns that the connection is not private (it does not know this PC's certificate yet): continue to the page.
+5. The pairing page offers the certificate with the steps for the phone you are on:
+   - iPhone or iPad: **Download for iPhone or iPad** -> Allow -> **Settings -> Profile Downloaded -> Install**; then **Settings -> General ->
+     About -> Certificate Trust Settings** and switch the certificate on. Compare the fingerprint (**Settings -> General -> VPN & Device
+     Management -> the profile -> More Details**) with the one on the PC first.
+   - Android: **Download the certificate**, then **Settings -> search "CA certificate" -> Install anyway** and pick `build-local-ca.crt`.
+     Chrome on Android trusts it for web pages; some apps (and Firefox, unless told otherwise) ignore user certificates, and Android shows
+     a standing note that the network may be monitored.
+   The installer also saves the certificate next to `install.ps1` as `build-local-ca.crt` (public: safe to AirDrop or email) and prints its fingerprint.
+6. The phone stays paired until you remove it (**Settings -> Phones and other devices -> Remove**), which ends its open pages at once. A phone
+   can only forget itself; only this PC pairs new devices.
+
+**When the phone cannot connect.** The pairing page tells the cases apart where it can: "build is not running" (the PC answered, build is
+stopped or starting: check Docker Desktop), or "cannot reach the PC" (another network, the PC asleep, or the firewall). After the PC restarts,
+Docker Desktop, and so build, start only once someone signs in to Windows.
 
 `-Bind ADDR` without `-Access lan` publishes the same login-only port over plain http (nothing to trust, but anyone on the network can read the
-traffic, and a plain-http page has no push notifications, microphone or clipboard). `-Bind 0.0.0.0` listens on every adapter; with `-Access lan`
-it also needs `-LanHost <the address or name the phone opens>`.
-
-**Windows Firewall.** The installer does not change it. Docker Desktop's published ports are reachable from the network once a rule allows them;
-if the phone cannot connect, allow inbound TCP on 3011 for your private network profile, and leave Public networks blocked.
+traffic, and a plain-http page has no push notifications, microphone or clipboard). `-Access lan -Bind ADDR` keeps it to one adapter's address
+(the certificate is then for that address, or for `-LanHost`).
 
 **Host mode.** A paired phone has everything the page has: chats there run commands as you on this PC (`-Host`), or as the container user in
 the mounted folders (sandboxed). Pair only devices that are yours, and remove a lost phone from Settings at once. Danger-list approvals from a

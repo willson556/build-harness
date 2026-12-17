@@ -23,7 +23,7 @@
 // Voice intents stage 1 (2026-12-08): GET /api/voice/state also has `kept` (conversation audio disk use); POST /api/voice/keep is new (not in this table).
 // 2026-12-11: the chat list also carries `sectionLayout`; /api/sections answers carry `layout`; PUT /api/sections/layout and /:id/order are new.
 // Custom sidebar sections (2026-12-10): GET /api/sessions (scope main) also carries `sections`; the /api/sections rows at the end are new.
-// Remote access (2026-12-15): only the /api/devices rows at the end were added (an instance without REMOTE_PORT); no other row was re-recorded.
+// Remote access (2026-12-15): only the /api/devices rows at the end were added (an instance without REMOTE_PORT); no other row was re-recorded. 2026-12-16: GET /api/devices gained `blocked` (why no phone can reach build; phone pairing plan).
 export const EXPECTED = [
 	["tcp    GET    /healthz","200 application/json {awake,busy,ok,restartPending,version,working}"],
 	["sock   GET    /healthz","200 application/json {awake,busy,ok,restartPending,version,working}"],
@@ -1600,10 +1600,10 @@ export const EXPECTED = [
 	["tcp    PUT    /api/sections/zzzzzz1/order {\"ids\":[]}","404 application/json {error}"],
 	["user   PUT    /api/sections/zzzzzz1/order {\"ids\":[]}","404 application/json {error}"],
 	["proxy  PUT    /api/sections/layout {\"keys\":[]}","403 text/plain"],
-	["tcp    GET    /api/devices", "200 application/json {canPair,code,devices,here,remote}"],
+	["tcp    GET    /api/devices", "200 application/json {blocked,canPair,code,devices,here,remote}"],
 	["sock   GET    /api/devices", "403 application/json {error}"],
 	["proxy  GET    /api/devices", "401 application/json {error}"],
-	["user   GET    /api/devices", "200 application/json {canPair,code,devices,here,remote}"],
+	["user   GET    /api/devices", "200 application/json {blocked,canPair,code,devices,here,remote}"],
 	["tcp    POST   /api/devices/pair-code {}", "409 application/json {error}"],
 	["sock   POST   /api/devices/pair-code {}", "403 application/json {error}"],
 	["user   POST   /api/devices/pair-code {}", "409 application/json {error}"],

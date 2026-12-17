@@ -133,6 +133,8 @@ services:
     restart: unless-stopped
     environment:
       LAN_HOST: ${LAN_HOST:-127.0.0.1}
+      # more certificate names, space-separated (the PC's domain name, <name>.local, its other addresses); empty = LAN_HOST alone
+      LAN_NAMES: ${LAN_NAMES:-}
     ports:
       - "${BUILD_BIND:-127.0.0.1}:${BUILD_REMOTE_PORT:-3011}:443"
     volumes:

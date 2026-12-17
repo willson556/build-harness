@@ -1,9 +1,45 @@
 {
   "channels": {
-    "edge": "2026.12.16-2",
+    "edge": "2026.12.16-3",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.16-3",
+      "date": "2026-12-17",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.16-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:e79ad4ddacced63041637a61fc013ac66dbf69bca07c7651c2d3dbdbd3df13a9",
+          "sizeBytes": 4021138824
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.16-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:5ff65f8b48c8c7e0b383499960890db0518d251fedac6d81ef003e914569bd7a",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Pairing a phone is easier: the pairing page offers this PC's certificate in one tap, the address keeps working when the PC's IP changes, Windows installs open the firewall for you, and a phone that cannot connect is told why.",
+        "Search: The haiku on the empty Quick thought sheet now mentions what your chats are actually working on, not just how many are busy."
+      ]
+    },
     {
       "version": "2026.12.16-2",
       "date": "2026-12-17",

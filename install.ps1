@@ -20,16 +20,23 @@
 #                         also where chats work. Without it, chats work in .\workspace and no history is shared. (-Projects: same)
 #   -Access local|caddy|proxy|lan
 #                         local (default): only this PC's browser, http://localhost:PORT.
-#                         lan: local, plus a phone on your network through Caddy with its own certificate (needs -Bind). Every
-#                         device must be paired first (Settings -> Phones and other devices). See docs\windows.md.
+#                         lan: local, plus a phone on your network through Caddy with its own certificate. Listens on every
+#                         interface of this PC (or only on -Bind ADDR); the certificate and the pairing QR codes use this PC's names
+#                         (its domain name, NAME.local) and its current address, so a changed address does not break a phone that
+#                         uses a name. Opens the remote port in the Windows Firewall on Domain and Private networks and blocks it on
+#                         Public ones (asks for administrator rights once, or prints the command). Every device must be paired first
+#                         (Settings -> Phones and other devices); the pairing page offers the certificate. See docs\windows.md.
 #                         caddy: the bundled Caddy gets a TLS certificate for -Domain (ports 80/443 must reach this PC).
 #                         proxy: your own reverse proxy on this PC forwards to 127.0.0.1:PORT.
 #   -Domain NAME          hostname for -Access caddy/proxy (build.example.com)
 #   -Allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
-#   -Bind ADDR            publish build's login-only remote port (3011) on this PC's address ADDR (its LAN or VPN address) so a phone
-#                         can reach it. Port 3009 stays on 127.0.0.1 whatever this says. Without -Access lan the remote port is plain
-#                         http: fine on a network you trust, not on public Wi-Fi. Applies to a kept .env too.
-#   -LanHost HOST         -Access lan: the address or name the phone opens (default: the -Bind address; needed for 0.0.0.0)
+#   -Bind ADDR            publish build's login-only remote port (3011) only on this PC's address ADDR (its LAN or VPN address), or
+#                         0.0.0.0 for every interface (the -Access lan default), so a phone can reach it. Port 3009 stays on
+#                         127.0.0.1 whatever this says. Without -Access lan the remote port is plain http: fine on a network you
+#                         trust, not on public Wi-Fi. Applies to a kept .env too. -Bind 127.0.0.1 turns remote access off again.
+#   -LanHost HOST         -Access lan: one more name for the certificate and the QR codes, listed first (a DNS name the office gives
+#                         this PC, say; kept for later runs, -LanHost none forgets it), or the address to use this time. With -Bind ADDR:
+#                         the one name or address the phone opens.
 #   -Voice                also run the voice service (speech recognition and synthesis; a large image, up to 3 GB of memory)
 #   -Name NAME            your name, as prompts refer to you (default "the user")
 #   -Port N               port on 127.0.0.1 (default 3009)
@@ -322,7 +329,6 @@ if ($Bind) {
   $__envf = Join-Path $PSScriptRoot ".env"
   if ($Access -eq "local" -and (Test-Path $__envf) -and (Select-String -Path $__envf -Pattern '^COMPOSE_PROFILES=([^#]*,)?https(,|$|\s)' -Quiet)) { Fail "-Bind: this install uses the https profile (Caddy in front of port 3009). Leave -Bind out, or add a phone with -Access lan -Bind ADDR." }
 }
-if ($Access -eq "lan" -and -not $Bind -and -not (Test-Path (Join-Path $PSScriptRoot ".env"))) { Fail "-Access lan needs -Bind ADDR: this PC's LAN or VPN address the phone can reach (docs\windows.md, `"Using it from your phone`")." }
 if ($LanHost -and $LanHost -notmatch '^[A-Za-z0-9.-]+$') { Fail "-LanHost takes an address or a host name, not '$LanHost'" }
 
 if ($Down) { Run "docker compose down" { docker compose down }; exit $LASTEXITCODE }
@@ -388,6 +394,90 @@ function Set-Profile([string]$name, [bool]$on) {   # COMPOSE_PROFILES keeps its 
   if ($on) { $pr += $name }
   Set-Var "COMPOSE_PROFILES" ($pr -join ',')
 }
+# ---------- this PC's names and address, for -Access lan on every interface (phone pairing plan, 2026-12-16) ----------
+# The pairing QR codes lead with NAMES, because the address is often a DHCP lease that changes (a new address broke the certificate and
+# the QR codes): the PC's DNS name when it has a domain (office DNS finds it), NAME.local (iPhones and Macs find it by mDNS). Then ONE
+# address, the one on the default route: a browser that opens an address sends no name, and in Docker Caddy cannot tell which address was
+# dialled, so only LAN_HOST's address can get a matching certificate (review, 2026-12-16: a second address would warn forever).
+function Test-DnsName([string]$n) { return ($n -match '^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$') }
+function Test-PrivateIpv4([string]$a) { return ($a -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)') }   # RFC 1918 and CGNAT (Tailscale and similar)
+function Get-PcNames {
+  $out = New-Object System.Collections.ArrayList
+  $cn = ""; try { $cn = ([System.Net.Dns]::GetHostName()).ToLower() } catch { }   # the full DNS host name ($env:COMPUTERNAME is cut to 15 characters)
+  if (-not $cn) { $cn = ([string]$env:COMPUTERNAME).ToLower() }
+  $cn = ($cn -split '\.')[0]
+  try { $fq = ([System.Net.Dns]::GetHostEntry('').HostName).ToLower(); if ($fq -match '\.' -and $fq -notmatch '\.local$' -and (Test-DnsName $fq)) { [void]$out.Add($fq) } } catch { }
+  if ($cn -and (Test-DnsName $cn)) { [void]$out.Add("$cn.local") }
+  return @($out)   # unrolled: callers collect it with @(Get-PcNames)
+}
+function Get-PcAddress {   # the IPv4 address of the adapter with the default route (lowest metric): the network the phone is on; "" = none found
+  if (-not (Get-Command Get-NetRoute -ErrorAction SilentlyContinue)) { return "" }
+  try {
+    $r = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1
+    if (-not $r) { return "" }
+    $a = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $r.InterfaceIndex -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } | Select-Object -First 1
+    if ($a) { return [string]$a.IPAddress }
+  } catch { }
+  return ""
+}
+
+# ---------- Windows Firewall for the remote port (phone pairing plan, 2026-12-16) ----------
+# Docker Desktop's own rule lets its backend through on Private and Public networks only, so on an office (Domain) network phones could
+# not reach the remote port. build keeps two rules named "build remote access ...": allow the port on Domain and Private networks, and
+# block it on Public ones (a cafe or a hotel; a block wins over Docker Desktop's allow). Reading them needs no rights; changing them
+# needs an administrator, so an elevated PowerShell is asked for (one UAC prompt), and if that is refused the command is printed.
+function Get-FwScript([string]$rport, [bool]$on) {
+  $s = "Get-NetFirewallRule -DisplayName 'build remote access*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule"
+  if ($on) {
+    $s += "; New-NetFirewallRule -DisplayName 'build remote access (TCP $rport)' -Group 'build' -Direction Inbound -Protocol TCP -LocalPort $rport -Profile Domain,Private -Action Allow | Out-Null"
+    $s += "; New-NetFirewallRule -DisplayName 'build remote access, blocked on public networks (TCP $rport)' -Group 'build' -Direction Inbound -Protocol TCP -LocalPort $rport -Profile Public -Action Block | Out-Null"
+  }
+  return $s
+}
+function Get-FwState([string]$rport) {   # ok (both rules, this port) | none (no build rule) | other (build rules that differ) | "" (cannot read the firewall)
+  if (-not (Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue)) { return "" }
+  try { $rules = @(Get-NetFirewallRule -DisplayName 'build remote access*' -ErrorAction SilentlyContinue) } catch { return "" }
+  if (-not $rules.Count) { return "none" }
+  $allow = $false; $block = $false
+  foreach ($r in $rules) {
+    if ([string]$r.Enabled -ne 'True' -or [string]$r.Direction -ne 'Inbound') { continue }
+    $ports = @(($r | Get-NetFirewallPortFilter).LocalPort | ForEach-Object { [string]$_ }); $prof = [string]$r.Profile
+    if ($ports -notcontains $rport) { continue }
+    if ([string]$r.Action -eq 'Allow' -and $prof -match 'Domain' -and $prof -match 'Private' -and $prof -notmatch 'Public') { $allow = $true }
+    if ([string]$r.Action -eq 'Block' -and $prof -match 'Public') { $block = $true }
+  }
+  if ($allow -and $block) { return "ok" } else { return "other" }
+}
+function Set-Firewall([string]$rport, [bool]$on, [bool]$ask) {   # $ask: may ask for administrator rights now (-Bind or -Access lan given)
+  $state = Get-FwState $rport
+  if ($on -and $state -eq "ok") { Note "Windows Firewall: port $rport is open on Domain and Private networks, blocked on Public ones."; return }
+  if (-not $on -and ($state -eq "none" -or $state -eq "")) { return }
+  $cmd = Get-FwScript $rport $on
+  $what = $(if ($on) { "open port $rport for phones on Domain and Private networks (blocked on Public ones)" } else { "remove build's rules for the remote port" })
+  if ($DryRun) { Write-Host "+ Windows Firewall, as administrator: $cmd"; return }
+  if ($state -eq "") { Note "could not read the Windows Firewall here. If phones cannot reach build, run this once in PowerShell as administrator:"; Write-Host "    $cmd"; return }
+  if ($ask) {
+    try {
+      $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+      if ($admin) { & ([scriptblock]::Create($cmd)) }
+      else {
+        Note "Windows Firewall: asking for administrator rights to $what (a Windows prompt)..."
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+        Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", $enc) | Out-Null
+      }
+    } catch { }   # the prompt refused or cancelled: said below
+    $state = Get-FwState $rport
+    if (($on -and $state -eq "ok") -or (-not $on -and $state -eq "none")) { Note "Windows Firewall: done ($what)."; return }
+  }
+  Warn "Windows Firewall: not changed yet. To $what, run this once in PowerShell as administrator:"
+  Write-Host "    $cmd"
+}
+function Note-PublicNetworks {   # a network Windows calls Public keeps phones out (the block rule above, and Windows' own defaults)
+  if (-not (Get-Command Get-NetConnectionProfile -ErrorAction SilentlyContinue)) { return }
+  try { $pub = @(Get-NetConnectionProfile -ErrorAction Stop | Where-Object { [string]$_.NetworkCategory -eq 'Public' }) } catch { return }
+  foreach ($n in $pub) { Warn "the network '$($n.Name)' ($($n.InterfaceAlias)) is marked Public, so phones on it cannot reach build (on purpose: Public networks stay closed). If it is your home or office network, make it Private: Settings -> Network & internet -> $($n.InterfaceAlias) -> Network profile type -> Private." }
+}
+
 function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what was asked for, so a re-run with no flags keeps everything
   $rport = Get-Var "BUILD_REMOTE_PORT"; if (-not $rport) { $rport = "3011" }
   $bport = Get-Var "BUILD_PORT"; if (-not $bport) { $bport = "3009" }
@@ -399,15 +489,38 @@ function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what wa
   $lan = ($Access -eq "lan") -or ((@((Get-Var "COMPOSE_PROFILES") -split ',')) -contains "lan")
   $files = @(Get-Files); if (-not $files.Count) { $files = @("compose.yaml") }
   if ($lan) {
-    # a new -Bind moves the certificate's address too, unless it was set apart from the old bind by hand (or by -LanHost)
-    $h = $LanHost
-    if (-not $h -and $Bind -and (-not $oldHost -or $oldHost -eq $oldBind)) { $h = $Bind }
-    if (-not $h) { $h = $oldHost }; if (-not $h) { $h = $Bind }; if (-not $h) { $h = $oldBind }
-    if (-not $h) { Fail "-Access lan needs -Bind <this PC's LAN or VPN address>: the address the phone can reach (docs\windows.md, `"Using it from your phone`")" }
-    if ($h -eq "0.0.0.0") { Fail "-Access lan with -Bind 0.0.0.0 needs -LanHost: the address or name the phone will open" }
+    # where it listens: -Bind, else what .env has, else every interface (phone pairing plan, 2026-12-16: a bind to one DHCP address
+    # broke when the lease changed)
+    if (-not $Bind -and (-not $oldBind -or $oldBind -match '^127\.')) { Set-Var "BUILD_BIND" "0.0.0.0"; $bindNow = "0.0.0.0" }
+    if ($bindNow -eq "0.0.0.0") {
+      # a -LanHost NAME is kept in LAN_EXTRA, so a later -Access lan (to pick up a new address) keeps it; an ADDRESS is for this run only
+      # (kept, it would pin an old address for good); -LanHost none forgets the name (reviews, 2026-12-16)
+      $xname = Get-Var "LAN_EXTRA"; $xip = ""
+      if (-not $xname -and $oldBind -eq "0.0.0.0" -and $oldHost -and -not (Test-Ipv4 $oldHost)) { $xname = $oldHost }   # an older install's -LanHost
+      if ($LanHost -eq "none") { $xname = "" } elseif ($LanHost -and (Test-Ipv4 $LanHost)) { $xip = $LanHost } elseif ($LanHost) { $xname = $LanHost }
+      Set-Var "LAN_EXTRA" $xname
+      $ip = $(if ($xip) { $xip } else { Get-PcAddress })
+      $names = New-Object System.Collections.ArrayList
+      foreach ($n in (@($xname) + @(Get-PcNames))) { if ($n -and -not $names.Contains($n)) { [void]$names.Add($n) } }
+      if (-not $ip -and -not $names.Count) { Fail "could not find this PC's name or address: give the name or address the phone will open with -LanHost" }
+      # a public address: every interface would put the pairing page on the internet (review, 2026-12-16); -Bind says so on purpose
+      if ($ip -and -not $Bind -and -not (Test-PrivateIpv4 $ip)) { Fail "this PC's address $ip is a public one: -Access lan on every interface would put build's pairing page on the internet. Give -Bind <a private address of this PC>, or -Bind 0.0.0.0 to publish on every interface anyway." }
+      # LAN_HOST is the certificate a browser that opens an ADDRESS gets (it sends no name, and in Docker Caddy cannot tell which address
+      # was dialled), so the address when there is one; names get their own certificates by the name they send (docker\Caddyfile.lan)
+      $h = $(if ($ip) { $ip } else { $names[0] })
+      $list = @(@($names) + @($(if ($ip) { $ip })) | Where-Object { $_ })
+      Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" (($list | Where-Object { $_ -ne $h }) -join ' ')
+      Set-Var "REMOTE_URLS" (($list | ForEach-Object { "https://${_}:$rport" }) -join ',')
+    } else {
+      # one address (-Bind ADDR): the certificate and the QR code are for it (or -LanHost); a new -Bind moves them, unless LAN_HOST was set apart by hand
+      $h = $(if ($LanHost -eq "none") { "" } else { $LanHost })
+      if (-not $h -and $Bind -and (-not $oldHost -or $oldHost -eq $oldBind -or $oldBind -eq "0.0.0.0")) { $h = $Bind }
+      if (-not $h) { $h = $oldHost }; if (-not $h) { $h = $bindNow }
+      Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" ""; Set-Var "REMOTE_URLS" "https://${h}:$rport"
+    }
     Set-Profile "lan" $true
     if ($files -contains "compose.remote.yaml") { Set-Files @($files | Where-Object { $_ -ne "compose.remote.yaml" }) }
-    Set-Var "LAN_HOST" $h; Set-Var "REMOTE_TRUSTED_PROXY" "172.29.88.250"; Set-Var "REMOTE_URLS" "https://${h}:$rport"
+    Set-Var "REMOTE_TRUSTED_PROXY" "172.29.88.250"
   } elseif ($Bind) {
     if ($files -notcontains "compose.remote.yaml") { Set-Files ($files + @("compose.remote.yaml")) }
     if ($Bind -eq "0.0.0.0") { Note "-Bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." }
@@ -767,22 +880,34 @@ Write-Host "Next:"
 if ($hostOn) { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (it signs in the Windows Claude Code, the one chats use)." }
 else { Write-Host "  1. Open it and sign Claude in: Settings -> Claude account (or: docker compose exec -it build claude, then /login)." }
 Write-Host "  2. Read SECURITY.md: whoever can open this page can run commands as $(if ($hostOn) { $env:USERNAME + ' on this PC' } else { 'the container user, in the mounted folders' })."
-$ru = Get-Var "REMOTE_URLS"
-if ($ru -and ((Get-Var "BUILD_BIND") -or (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan"))) {
+$ru = Get-Var "REMOTE_URLS"; $rb = Get-Var "BUILD_BIND"; $isLan = (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan")
+$rpo = Get-Var "BUILD_REMOTE_PORT"; if (-not $rpo) { $rpo = "3011" }
+$remoteOn = ($rb -and $rb -notmatch '^127\.' -and $rb -ne "::1")
+if (-not $remoteOn -and ($isLan -or $Bind)) { Write-Host ""; Write-Host "Phones: the remote port is published on this PC only ($(if ($rb) { $rb } else { '127.0.0.1' })), so no phone can reach build. .\install.ps1 -Access lan opens it to your network." }
+if ($remoteOn) {
   Write-Host ""
-  Write-Host "Phone or other device on your network: $ru"
-  Write-Host "  Pair it from Settings -> Phones and other devices (open build on THIS PC); the phone opens that address and types the code."
-  if (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan") {
+  Write-Host "Phone or other device on your network:"
+  if ($ru) { foreach ($u in ($ru -split ',')) { Write-Host "    $u/pair/" } } else { Write-Host "    (no address set: type this PC's address in the pairing sheet, or set REMOTE_URLS in .env)" }
+  Write-Host "  Pair it from Settings -> Phones and other devices -> Pair a device (open build on THIS PC): scan a QR code there with the"
+  Write-Host "  phone's camera (the first that opens), or open one of these addresses on the phone and type the code."
+  if ($isLan) {
     $ca = Join-Path $Here "build-local-ca.crt"; $ok = $false
     if (-not $DryRun) { for ($i = 0; $i -lt 15 -and -not $ok; $i++) { docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt $ca *> $null; if ($LASTEXITCODE -eq 0 -and (Test-Path $ca)) { $ok = $true } else { Start-Sleep -Seconds 2 } } }
+    Write-Host "  The phone trusts this PC's own certificate once: the pairing page on the phone offers it (one tap, then the steps it shows)."
     if ($ok) {
-      Write-Host "  The phone must trust Caddy's local certificate authority once. It is saved here: $ca (a public certificate: safe to AirDrop or email)."
-      Write-Host "    fingerprint: $(Get-CertFingerprint $ca)"
-    } else { Write-Host "  Export the local CA yourself:  docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt" }
-    Write-Host "  iPhone: open the file, Settings -> Profile Downloaded -> Install; then Settings -> General -> About -> Certificate Trust Settings -> switch it on."
-    Write-Host "  Android: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate. Chrome on Android uses it; some apps ignore user CAs."
+      Write-Host "    Its fingerprint (the Pair a device sheet shows it too; compare before trusting): $(Get-CertFingerprint $ca)"
+      Write-Host "    Also saved here: $ca (a public certificate)"
+    }
+    if ($rb -eq "0.0.0.0") {
+      Write-Host "  The names keep working when this PC's address changes; an address QR code does not. Run .\install.ps1 -Access lan again to add a new address."
+      Write-Host "  The address is the one on this PC's default route. If that is a VPN's, give the network's address once: .\install.ps1 -Access lan -LanHost <address>."
+    }
+    elseif ($rb) { Write-Host "  Listening on $rb only: if this PC's address changes, phones lose it. .\install.ps1 -Access lan -Bind 0.0.0.0 follows the PC on every address." }
   } else { Write-Host "  This is plain http: anyone on the network can read it. -Access lan adds a certificate." }
+  Write-Host "  After this PC restarts, Docker Desktop and build start only once someone signs in to Windows: until then a phone says it cannot reach the PC."
 }
+if ($remoteOn) { Set-Firewall $rpo $true ([bool]($Bind -or $Access -eq "lan")); Note-PublicNetworks }
+elseif ($Bind) { Set-Firewall $rpo $false $true }   # -Bind 127.0.0.1: remote access off, so build's firewall rules go too
 Write-Host "Manage: docker compose ps | logs -f build | down (or .\install.ps1 -Down)"
 Write-Host "Update: extract the new bundle into this folder (it has one top folder, so strip it):"
 Write-Host "          tar -xzf build-<version>.tar.gz --strip-components=1 -C $Here"

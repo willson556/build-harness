@@ -235,6 +235,13 @@ export const REMOTE_URLS = [...new Set(csv('REMOTE_URLS').map(normOrigin).filter
 // the HOST port the remote listener is published on in Docker (compose's BUILD_REMOTE_PORT, which reaches the container through env_file .env);
 // 0 = not set (the default publishes 3011 as 3011). Only for the pairing sheet's address hints when REMOTE_URLS is empty (lib/remote-access.mjs pairReach)
 export const REMOTE_PUBLISHED_PORT = ((n) => (Number.isInteger(n) && n > 0 && n < 65536 ? n : 0))(Number(envOr('BUILD_REMOTE_PORT', '0')));
+// compose's host address for the remote port (BUILD_BIND in .env, which reaches the container through env_file); '' = compose's default 127.0.0.1.
+// Read only to tell the PC's Pair a device sheet that no phone can reach build yet (lib/remote-access.mjs pairBlocker), never to admit anyone
+export const REMOTE_BIND = envOr('BUILD_BIND');
+// the lan profile's primary certificate name (LAN_HOST in .env): build asks Caddy for its public root under this name (lib/local-ca.mjs)
+export const LAN_HOST = envOr('LAN_HOST');
+// where build asks for that root: Caddy's own https port on the compose network (default https://<REMOTE_TRUSTED_PROXY>:443); tests point it at a local Caddy
+export const LOCAL_CA_ORIGIN = envOr('LOCAL_CA_ORIGIN');
 // optional: only these client addresses (IPv4 or CIDR) may use the remote listener at all (works natively and on Linux Docker; not on Docker Desktop)
 export const REMOTE_ALLOW = csv('REMOTE_ALLOW');
 // the local TLS proxy in front of the remote port (Caddy `tls internal`: its own container address), the only peer whose X-Forwarded-For/-Proto

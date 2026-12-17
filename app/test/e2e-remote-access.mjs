@@ -7,7 +7,7 @@
 // 1. API: a pairing code made from loopback (build's own port), redeemed on the remote port, the cookie used there, the feed opened with
 //    it, the device revoked from the PC: the feed closes at once and the cookie is refused after.
 // 2. Page, in headless Chromium, the phone on http://pc.test:<remote port> (pc.test mapped to 127.0.0.1: a plain-http origin that is NOT
-//    a secure context, like a LAN address): the PC's Settings pairs a device (code, QR for a typed address, "Paired" once the phone is
+//    a secure context, like a LAN address): the PC's Settings says no phone can reach a loopback-only listener, then pairs a device anyway (code, QR for a typed address, "Paired" once the phone is
 //    in); the phone is sent to /pair/, types the code, and build boots without a service worker; Remove on the PC sends the open phone
 //    page back to /pair/; the QR link (/pair/#secret) pairs a second phone by itself and leaves no secret in the address bar.
 import http from 'node:http';
@@ -68,7 +68,11 @@ try {
 	await pc.evaluate(() => document.getElementById('open-settings').click()); await pc.waitForSelector('#sheet:not([hidden]) #app-settings');
 	await pc.evaluate(() => { document.querySelectorAll('#app-settings .sgroup').forEach((g) => { g.open = true; }); });
 	check('PC: Settings has "Phones and other devices"', Boolean(await pc.waitForSelector('#devices-box', { timeout: 5000 }).catch(() => null)));
+	// this instance listens on 127.0.0.1 only (HOST unset): the sheet says no phone can reach it, then offers the code anyway (phone pairing plan, 2026-12-16)
 	await pc.click('#devices-box .btn.go'); await pc.waitForSelector('#pair-sheet');
+	const blockedText = (await pc.textContent('#pair-sheet')) || '';
+	check('PC: on a loopback-only listener, Pair a device says no phone can reach build, and why', /No phone can reach build yet/.test(blockedText) && /127\.0\.0\.1 only/.test(blockedText) && !(await pc.$('#pair-sheet .pair-code')), blockedText.slice(0, 160));
+	await pc.click('#pair-sheet button:has-text("Show a code anyway")'); await pc.waitForSelector('#pair-sheet .pair-code');
 	const code = (await pc.textContent('#pair-sheet .pair-code')).trim();
 	check('PC: Pair a device shows an 8-character code', /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code), code);
 	await pc.fill('#pair-sheet .row input.field', `pc.test:${RPORT}`); await pc.click('#pair-sheet .row .btn.sm');

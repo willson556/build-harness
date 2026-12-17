@@ -1,18 +1,56 @@
-# Local TLS in front of build's remote port (compose profile "lan", install.sh --access lan).
-# Caddy signs its own certificate for LAN_HOST (an IP address or a name) with its own certificate authority ("tls internal"); the
-# phone trusts that authority once (the README, "A phone on your network"). The remote port is login-only: nothing but the pairing page is
-# served without a paired device.
+# Local TLS in front of build's remote port (compose profile "lan", install.sh --access lan, install.ps1 -Access lan).
+# Caddy signs its own certificates with its own certificate authority ("tls internal") for LAN_HOST and every name in LAN_NAMES
+# (space-separated, no scheme: the PC's domain name, <name>.local, its other addresses; installer -Access lan / --access lan fills them).
+# LAN_HOST is the PC's address: a browser that opens an IP address sends no server name, and in Docker Caddy cannot see which address
+# was dialled, so that visitor gets LAN_HOST's certificate (default_sni); names are told apart by the name the phone sends.
+# A phone trusts that authority once (the pairing page offers it; the README, "A phone on your network"). The remote port is
+# login-only: nothing but the pairing page and the public certificate below is served without a paired device.
 # No trusted_proxies on purpose: Caddy replaces any client-sent X-Forwarded-For with the real peer address. build believes it only
 # from this container (REMOTE_TRUSTED_PROXY=172.29.88.250).
 {
 	# a browser that opens an IP address sends no server name: this is the certificate it gets
 	default_sni {$LAN_HOST}
-	# nothing listens on port 80, and the CA is exported by hand
+	# nothing listens on port 80
 	auto_https disable_redirects
 	# do not try to install the root into this container's own trust store (it is not needed there; the phone gets the file)
 	skip_install_trust
 }
-https://{$LAN_HOST} {
+https://{$LAN_HOST} {$LAN_NAMES} {
 	tls internal
-	reverse_proxy build:3011
+
+	# The authority's PUBLIC root certificate, for a phone to download and trust (the pairing page links it; build makes the iPhone
+	# profile from this same file). The rewrite pins the one file whatever was asked: nothing else in Caddy's data folder (never
+	# root.key) can be reached through it. Sent as a download (octet-stream): Android's Chrome refuses to save a file it sees as
+	# application/x-x509-ca-cert ("Can't install CA certificates").
+	handle /pair/build-local-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/octet-stream
+		header Content-Disposition "attachment; filename=\"build-local-ca.crt\""
+		header Cache-Control no-store
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	handle {
+		reverse_proxy build:3011
+	}
+
+	# build itself not answering (stopping, starting, or stopped) while Caddy is up: say so, instead of an empty error page that
+	# looks like "pairing broke"
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control no-store
+		header Retry-After 10
+		respond <<HTML
+			<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>build is not answering</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:34em;margin:2em auto;padding:0 1em;color:#e8e6e3;background:#1a1917}h1{font-size:1.3em}li{margin:.3em 0}</style></head>
+			<body><h1>The PC answered, but build is not running</h1>
+			<p>This device reached the PC and its certificate, so the network is fine. build itself is stopped or still starting.</p>
+			<ul><li>Wait a minute and reload: build takes a little while to start after the PC restarts or updates.</li>
+			<li>On the PC: open Docker Desktop and check that the <b>build</b> containers are running.</li>
+			<li>After a restart nothing starts until someone signs in to the PC (Docker Desktop starts at sign-in).</li></ul>
+			<p>Pairings are kept: a device that was paired does not need to pair again.</p></body></html>
+			HTML 503
+	}
 }

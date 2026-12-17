@@ -19,3 +19,16 @@ input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .msg { min-height: 20px; margin: var(--sp-2) 0 0; font-size: var(--fs-14); line-height: 20px; color: var(--muted); }
 .msg.bad { color: var(--bad); }
 .msg.ok { color: var(--ok); }
+/* the local certificate (lan setup, https only): download and per-platform steps (phone pairing plan, 2026-12-16) */
+.go.link:not([hidden]) { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.ca { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--line); }
+.ca h2 { font-size: var(--fs-16); line-height: 24px; font-weight: 600; margin: 0 0 var(--sp-2); }
+.ca.warn h2 { color: var(--warn); }
+.ca-steps .go { margin-top: 0; }
+.ca ol { margin: var(--sp-4) 0 0; padding-left: var(--sp-5); font-size: var(--fs-14); line-height: 20px; color: var(--muted); }
+.ca li { margin: 0 0 var(--sp-2); }
+.ca b, .ca-more b { color: var(--fg); font-weight: 500; }
+.ca-more { margin-top: var(--sp-4); font-size: var(--fs-14); line-height: 20px; color: var(--muted); }
+.ca-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.ca-more a, .foot a { color: var(--accent); }
+form.done .go:not(.link), form.done input, form.done .lbl { display: none; }

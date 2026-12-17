@@ -28,7 +28,7 @@ import os from 'node:os';
 const PAIRED = new WeakSet(); // sockets a valid device cookie came in on (caller()); the soft cap never drops them
 export const LIMITS = { unpairedMs: 30_000, lingerMs: 2000, headersMs: 15_000, requestMs: 3600_000, maxConnections: 256, checkMs: 5000 };
 
-export const OPEN_REMOTE = /^\/(?:pair\/?|pair\/[\w-]+\.(?:js|css)|tokens\.css|fonts\/[\w.-]+\.woff2|favicon(?:-32\.png|\.ico|\.svg)|icon(?:-(?:180|192|512)\.png|\.svg)|api\/app\/info|api\/devices\/pair)$/;
+export const OPEN_REMOTE = /^\/(?:pair\/?|pair\/[\w-]+\.(?:js|css)|tokens\.css|fonts\/[\w.-]+\.woff2|favicon(?:-32\.png|\.ico|\.svg)|icon(?:-(?:180|192|512)\.png|\.svg)|api\/app\/info|api\/devices\/pair|pair\/build-local-ca\.mobileconfig)$/; // the last: the local TLS root's iPhone profile, a PUBLIC certificate (lib/local-ca.mjs)
 export const NOT_PAIRED = JSON.stringify({ error: 'This device is not paired with build. Pair it from the PC first.', pair: '/pair/' });
 
 export function remoteAccess({ devices, trusted = [], allow = [], unpairedMs = LIMITS.unpairedMs, lingerMs = LIMITS.lingerMs }) {
@@ -81,6 +81,21 @@ export function pairUrls({ urls = [], port = 0, host = '', inDocker = false, ifa
 	if (inDocker || !port) return [];
 	if (host && host !== '0.0.0.0' && host !== '::') return /^127\.|^::1$|^localhost$/.test(host) ? [] : [`http://${host.includes(':') ? `[${host}]` : host}:${port}`];
 	return Object.values(ifaces()).flat().filter((n) => n && (n.family === 'IPv4' || n.family === 4) && !n.internal).map((n) => `http://${n.address}:${port}`);
+}
+
+// why no phone can reach the remote listener, for the PC's Pair a device sheet (phone pairing plan, 2026-12-16: the sheet offered a QR code
+// that could not work). From config only. In Docker the listener always exists (the image sets REMOTE_PORT) but is published to the network
+// only when BUILD_BIND names a non-loopback address (compose.remote.yaml or the lan profile); natively it listens on HOST. -> null when a
+// phone may reach it, else { why, fix }. It never stops pairing (someone may forward the port by hand): the sheet offers the code anyway.
+const LOOPBACK = /^(?:127\.|::1$|localhost$|\[::1\]$)/i;
+export function pairBlocker({ inDocker = false, bind = '', host = '' } = {}) {
+	if (inDocker) {
+		if (bind && !LOOPBACK.test(bind)) return null;
+		return { why: bind ? `The remote port is published on ${bind} only, so no other device can reach it.` : 'The remote port is not published on this PC’s network, so no phone can reach build yet.',
+			fix: 'Turn it on by running the installer again with -Access lan (Windows: .\\install.ps1 -Access lan; Mac or Linux: ./install.sh --access lan). It keeps your settings and chats.' };
+	}
+	if (!host || LOOPBACK.test(host)) return { why: `build listens on ${host || '127.0.0.1'} only, so no other device can reach it.`, fix: 'Set HOST to this machine’s network address (or 0.0.0.0) and restart build; the README’s "A phone on your network" has the details.' };
+	return null;
 }
 
 // the scheme and port a phone uses to reach the remote listener, for the pairing sheet's hints and typed addresses (installer review,

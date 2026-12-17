@@ -74,7 +74,7 @@ const SMOKE_MAP = [
 	[/^app\/(public\/js\/quick-find-refs\.js|lib\/(find-refs|refs)\.mjs)$/, ['e2e-quick-find-refs', 'e2e-quick-find']],
 	[/^app\/public\/js\/notices\.js$/, ['sheets-more-stub', 'cards-stub', 'notice-swipe-stub', 'gesture-conflicts-stub']],
 	[/^app\/public\/js\/chatterbox-voice\.js$/, ['chatterbox-voice-stub']], // Chatterbox voices in App Settings (loaded on first use; the /voice/ page's sheet loads it too)
-	[/^app\/(public\/(js\/devices\.js|pair\/[\w.-]+)|lib\/(devices|remote-access|host-check|qr)\.mjs|routes\/devices\.mjs)$/, ['e2e-remote-access']], // remote access: pairing page, Settings → Phones and other devices (the check starts its own instance with a remote port)
+	[/^app\/(public\/(js\/devices\.js|pair\/[\w.-]+)|lib\/(devices|remote-access|host-check|qr|local-ca)\.mjs|routes\/devices\.mjs)$|^docker\/Caddyfile\.lan$/, ['e2e-remote-access', 'e2e-remote-lan']], // remote access: pairing page, Settings → Phones and other devices (the checks start their own instance with a remote port; -lan also a real Caddy with docker/Caddyfile.lan)
 	[/^app\/public\/js\/(settings|apicost|tools-sheet)\.js$/, ['chatterbox-voice-stub', 'sheets-more-stub', 'cards-stub', 'e2e-wall-power', 'usage-pace-stub']],
 	[/^app\/public\/js\/wallpower\.js$/, ['e2e-wall-power']], // the wall-power cell in the host meters
 	[/^app\/public\/js\/usage-pace\.js$/, ['usage-pace-stub']], // the pace tick on the plan usage bars

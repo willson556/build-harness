@@ -51,8 +51,18 @@ export function initDevices({ openSheet, closeSheet }) {
 				? 'A phone, tablet or another computer uses build on its remote address after pairing once with a code from this PC. It stays signed in until you remove it here; removing it closes its open pages at once.'
 				: 'Remote access is off on this install (no remote port), so these devices cannot reach build now.'),
 			st.devices.map(row),
-			st.canPair ? h('div', { class: 'row mt-1' }, h('button', { class: 'btn go', type: 'button', onclick: () => pairSheet(st, again) }, 'Pair a device'))
+			st.canPair ? h('div', { class: 'row mt-1' }, h('button', { class: 'btn go', type: 'button', onclick: () => (st.blocked ? blockedSheet(st, again) : pairSheet(st, again)) }, 'Pair a device'))
 				: st.remote ? h('div', { class: 'sub mt-2' }, 'New devices are paired from build’s page on the PC itself.') : null);
+	}
+
+	// No phone can reach build yet (lib/remote-access.mjs pairBlocker: the remote port is not published, or build listens on loopback only):
+	// say why and how to turn it on, instead of a QR code that cannot work. "Show a code anyway" for a port forwarded some other way.
+	function blockedSheet(st, again) {
+		openSheet(h('div', { id: 'pair-sheet' }, h('h2', null, 'No phone can reach build yet'),
+			h('div', { class: 'sub mb-3' }, st.blocked.why),
+			h('div', { class: 'sub mb-3' }, st.blocked.fix),
+			h('div', { class: 'row mt-3 gap-2' }, h('button', { class: 'btn', type: 'button', onclick: () => pairSheet(st, again) }, 'Show a code anyway'),
+				h('button', { class: 'btn go', type: 'button', onclick: () => { closeSheet(); again(); } }, 'Done'))));
 	}
 
 	// Pair a device: the code, its QR codes, a box for another address, and the wait for the device
@@ -75,6 +85,8 @@ export function initDevices({ openSheet, closeSheet }) {
 			qrs, codeEl, h('div', { class: 'sub pair-note' }, 'Works once. ', left),
 			h('div', { class: 'row mt-3 gap-2 ai-c' }, other, h('button', { class: 'btn sm', type: 'button', onclick: showOther }, 'Show QR')),
 			status,
+			c.ca ? h('div', { class: 'sub mt-3 pair-ca' }, 'If the phone asks to trust a certificate, check its SHA-256 fingerprint is exactly this (the pairing page on the phone offers the download): ',
+				h('code', { class: 'pair-fp', 'aria-label': 'Certificate fingerprint' }, c.ca.fingerprint)) : null,
 			h('div', { class: 'row mt-3' }, h('button', { class: 'btn', type: 'button', onclick: () => { closeSheet(); again(); } }, 'Done')));
 		openSheet(node);
 		const open = () => node.isConnected && !node.closest('[hidden]');

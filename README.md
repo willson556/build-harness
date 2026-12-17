@@ -104,7 +104,7 @@ troubleshooting, is in [docs/windows.md](docs/windows.md).
 | `local` (default) | the browser on this machine | `http://localhost:3009` |
 | `caddy --domain build.example.com` | phones on your network | bundled Caddy gets a TLS certificate; set `--allow` to your clients' IPs/CIDRs |
 | `proxy --domain …` | your own reverse proxy on this machine | forward to `127.0.0.1:3009`; the proxy must **overwrite** `X-Forwarded-For` |
-| `lan --bind 192.168.1.20` | a phone on the same network, no domain needed | a second, login-only port (3011) behind Caddy with its own certificate; the phone trusts that certificate once and pairs with a code (below) |
+| `lan` | a phone on the same network, no domain needed | a second, login-only port (3011) behind Caddy with its own certificate; the phone trusts that certificate once and pairs with a code (below) |
 
 Passkeys, Web Push and iOS "Add to Home Screen" need HTTPS, so use `caddy`, `proxy` or `lan` for phone use.
 
@@ -114,19 +114,27 @@ Port 3009 has no login and stays on `127.0.0.1`: the installer never publishes i
 was edited to do so. Phones use port 3011, which serves nothing but a pairing page until a device has paired.
 
 ```bash
-./install.sh --access lan --bind 192.168.1.20     # this machine's LAN or VPN address; add --lan-host NAME if the phone opens a name
+./install.sh --access lan     # every interface; or --bind ADDR for one address. --lan-host NAME adds a name of your own
 ```
 
-1. Open build on this machine: **Settings -> Notifications & security -> Phones and other devices -> Pair a device** (a QR code and a code).
-2. Trust Caddy's certificate on the phone once. The installer saves it as `build-local-ca.crt` in the install folder and prints its fingerprint; by hand:
-   `docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt`.
-   iPhone: open the file, **Settings -> Profile Downloaded -> Install**, then **General -> About -> Certificate Trust Settings**.
-   Android: **Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate** (Chrome uses it; some apps ignore user certificates).
-3. Scan the QR code on the phone (or open `https://192.168.1.20:3011` and type the code). It stays paired until you remove it in Settings.
+The certificate and the pairing QR codes use this machine's names (its DNS name, `NAME.local`) and its current addresses, names first, so a
+phone that uses a name keeps working when the address changes (run the installer with `--access lan` again to add a new address).
 
-`--bind ADDR` alone is the same without the certificate (plain http: use it only on a network you trust). Running the installer again keeps the bind
-address, the mode and the paired devices; `--bind` / `--access lan` also work on an existing install, which is how an install that was published
-by hand is moved over. In host mode a paired phone can run commands as you: pair only your own devices. Details: [docs/windows.md](docs/windows.md).
+1. Open build on this machine: **Settings -> Notifications & security -> Phones and other devices -> Pair a device** (QR codes and a code).
+   If no phone can reach build yet (the remote port is not published), the sheet says so and how to turn it on.
+2. Scan a QR code with the phone's camera (the first one that opens), or open one of the addresses the installer printed and type the code.
+   The phone's browser warns once that the connection is not private (it does not know this machine's certificate yet): continue to the page.
+3. The pairing page on the phone offers this machine's certificate: **Download for iPhone or iPad** (a profile) or **Download the certificate**
+   (Android and others), with the few steps for that device. Before you trust it, compare its SHA-256 fingerprint with the one on the
+   Pair a device sheet. After that the warning is gone, and notifications and the microphone work on the phone.
+   It stays paired until you remove it in Settings.
+
+If the phone cannot open the page: the pairing page and the error page say whether build is not running (Caddy answered) or nothing answered at
+all (another network, the machine asleep, or a firewall: the installer prints what to open for ufw or firewalld; on Windows it adds the rule).
+`--bind ADDR` without `--access lan` is the same without the certificate (plain http: use it only on a network you trust). Running the installer
+again keeps the bind address, the mode and the paired devices; `--bind` / `--access lan` also work on an existing install, which is how an
+install that was published by hand is moved over. In host mode a paired phone can run commands as you: pair only your own devices. Details:
+[docs/windows.md](docs/windows.md).
 For a private network, a tailnet (Tailscale, Headscale) plus DNS-01 certificates works well.
 
 ## Configure

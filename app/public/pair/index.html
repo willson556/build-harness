@@ -24,7 +24,41 @@
 		<input id="pair-name" class="field" type="text" maxlength="60" autocapitalize="words" spellcheck="false">
 		<button id="pair-go" class="go" type="submit">Pair</button>
 		<p id="pair-msg" class="msg" role="status" aria-live="polite"></p>
+		<a id="pair-open" class="go link" href="/" hidden>Open build</a>
 	</form>
+	<section id="pair-ca" class="ca" hidden aria-labelledby="pair-ca-h">
+		<h2 id="pair-ca-h">Trust this PC’s certificate</h2>
+		<p class="sub" id="pair-ca-why">Do this once per device. It stops the “connection is not private” warning, and lets build send notifications and use the microphone here.</p>
+		<div id="pair-ca-ios" class="ca-steps" hidden>
+			<a class="go link" id="pair-ca-ios-get" href="/pair/build-local-ca.mobileconfig">Download for iPhone or iPad</a>
+			<ol>
+				<li>Tap <b>Allow</b> when Safari asks about a configuration profile.</li>
+				<li>Open <b>Settings</b>, tap <b>Profile Downloaded</b> near the top, then <b>Install</b> (your passcode), and <b>Install</b> again.</li>
+				<li>In <b>Settings</b>, <b>General</b>, <b>About</b>, <b>Certificate Trust Settings</b>, turn on the <b>Caddy Local Authority</b> certificate.</li>
+				<li>Come back here and reload.</li>
+			</ol>
+		</div>
+		<div id="pair-ca-android" class="ca-steps" hidden>
+			<a class="go link" href="/pair/build-local-ca.crt" download="build-local-ca.crt">Download the certificate</a>
+			<ol>
+				<li>Open <b>Settings</b> and search for <b>CA certificate</b> (often under Security, Encryption &amp; credentials, Install a certificate).</li>
+				<li>Tap <b>CA certificate</b>, then <b>Install anyway</b>, and pick <b>build-local-ca.crt</b> from Downloads.</li>
+				<li>Come back here and reload. Chrome uses it; some apps and Firefox keep their own list and may not.</li>
+			</ol>
+		</div>
+		<div id="pair-ca-other" class="ca-steps" hidden>
+			<a class="go link" href="/pair/build-local-ca.crt" download="build-local-ca.crt">Download the certificate</a>
+			<ol>
+				<li>Mac: open the file, add it to the <b>login</b> keychain, double-click it in Keychain Access and set <b>Trust</b> to <b>Always Trust</b>.</li>
+				<li>Windows: open the file, <b>Install Certificate</b>, <b>Current User</b>, and place it in <b>Trusted Root Certification Authorities</b>.</li>
+				<li>Then reload this page.</li>
+			</ol>
+		</div>
+		<details class="ca-more"><summary>Other devices, and checking it is the right certificate</summary>
+			<p>iPhone or iPad: <a href="/pair/build-local-ca.mobileconfig">profile</a>. Android, Mac, Windows, Linux: <a href="/pair/build-local-ca.crt" download="build-local-ca.crt">certificate file</a>.</p>
+			<p>Before you trust it, compare its <b>SHA-256 fingerprint</b> with the one on the PC (Settings, Phones and other devices, Pair a device). On an iPhone it is under Settings, General, VPN &amp; Device Management, the profile, More Details. If they differ, do not install it.</p>
+		</details>
+	</section>
 	<p class="foot">Paired devices stay signed in until you remove them on the PC (Settings, Phones and other devices). Anyone who can reach this address sees only this page until they pair.</p>
 	<p class="foot" id="pair-http">This address is plain http, so browsers also send this device’s sign-in to any other web server on the same address (any port), and such a server could replace it. If the PC runs web servers you do not trust, use the https setup instead (install with <b>-Access lan</b>), which keeps the sign-in to Build alone.</p>
 </main>

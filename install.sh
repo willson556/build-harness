@@ -8,16 +8,21 @@
 #                          (full access as your user, like a terminal). Needs systemd --user and python3.
 #   --access local|caddy|proxy|lan
 #                          local (default): only this machine's browser, http://localhost:PORT.
-#                          lan: local, plus a phone or computer on your network through Caddy with its own certificate
-#                          (needs --bind). Every device must be paired first (Settings -> Phones and other devices).
+#                          lan: local, plus a phone or computer on your network through Caddy with its own certificate. Listens
+#                          on every interface (or only on --bind ADDR); the certificate and the pairing QR codes use this
+#                          machine's names (its DNS name, NAME.local) and its current address. Refuses a public address
+#                          unless --bind is given. Every device must be paired first
+#                          (Settings -> Phones and other devices); the pairing page offers the certificate.
 #                          caddy: the bundled Caddy gets a TLS certificate for --domain (ports 80/443 must reach it).
 #                          proxy: your own reverse proxy on this machine forwards to 127.0.0.1:PORT.
 #   --domain NAME          hostname for --access caddy/proxy (build.example.com)
 #   --allow LIST           client IPs/CIDRs allowed through a proxy (e.g. 192.168.1.0/24,100.64.0.0/10)
-#   --bind ADDR            publish build's login-only remote port (3011) on this machine's address ADDR (its LAN or VPN address) so a
-#                          phone can reach it. Port 3009 stays on 127.0.0.1 whatever this says. Without --access lan the remote port
-#                          is plain http: fine on a network you trust, not on public Wi-Fi. Applies to a kept .env too.
-#   --lan-host HOST        --access lan: the address or name the phone opens (default: the --bind address; needed for 0.0.0.0)
+#   --bind ADDR            publish build's login-only remote port (3011) only on this machine's address ADDR (its LAN or VPN address),
+#                          or 0.0.0.0 for every interface (the --access lan default), so a phone can reach it. Port 3009 stays on
+#                          127.0.0.1 whatever this says. Without --access lan the remote port is plain http: fine on a network you
+#                          trust, not on public Wi-Fi. Applies to a kept .env too. --bind 127.0.0.1 turns remote access off again.
+#   --lan-host HOST        --access lan: one more name for the certificate and the QR codes, listed first (kept for later runs), or the
+#                          address to use this time (--lan-host none forgets the name). With --bind ADDR: the one name or address the phone opens.
 #   --projects DIR         folder chats may work in (default: ./workspace sandboxed, ~/projects host)
 #   --data DIR             host mode: where build keeps its state (default ~/.local/state/build)
 #   --name NAME            your name, as prompts refer to you (default "the user")
@@ -183,7 +188,6 @@ if [[ -n $BIND ]]; then
 	# a re-run over a kept https (Caddy) install defaults to local: a plain-http remote port beside the https one would be a mixed setup
 	[[ $ACCESS == local && -e .env ]] && grep -qE '^COMPOSE_PROFILES=([^#]*,)?https(,|$|[[:space:]])' .env && die "--bind: this install uses the https profile (Caddy in front of port 3009). Leave --bind out, or add a phone with --access lan --bind ADDR."
 fi
-if [[ $ACCESS == lan && -z $BIND && ! -e .env ]]; then die "--access lan needs --bind ADDR: this machine's LAN or VPN address the phone can reach (see the README, \"A phone on your network\")."; fi
 [[ -z $LANHOST || $LANHOST =~ ^[A-Za-z0-9.-]+$ ]] || die "--lan-host takes an address or a host name, not '$LANHOST'"
 if [[ $MODE == host ]]; then
 	command -v python3 >/dev/null || die "host mode needs python3 on this machine (the runner is a small Python script)."
@@ -248,6 +252,20 @@ prof_set() { # prof_set NAME on|off: COMPOSE_PROFILES keeps its other entries
 	[[ $2 == on ]] && new+=${new:+,}$1
 	setvar COMPOSE_PROFILES "$new"
 }
+# this machine's names and address for --access lan on every interface (phone pairing plan, 2026-12-16): the pairing QR codes lead with
+# NAMES, because an address is often a DHCP lease that changes. Its DNS name (when it has a domain), NAME.local (mDNS, when avahi runs).
+# Then ONE address, the default route's: a browser that opens an address sends no name, and in Docker Caddy cannot tell which address was
+# dialled, so only LAN_HOST's address can get a matching certificate (review, 2026-12-16).
+pc_names() { # one per line, lower case
+	local short fq
+	{
+		fq=$(hostname -f 2>/dev/null || true); [[ $fq == *.* && $fq != *.local && $fq != localhost* ]] && echo "$fq"
+		short=$(uname -n); short=${short%%.*}
+		systemctl is-active --quiet avahi-daemon 2>/dev/null && echo "$short.local"
+	} | tr 'A-Z' 'a-z' | grep -E '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$' | awk '!seen[$0]++' || true
+}
+pc_address() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1 || true; }
+is_private_ipv4() { [[ $1 =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; }   # RFC 1918 and CGNAT
 apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for, so a re-run with no flags keeps everything
 	local rport bport bind lan=0 host oldbind oldhost
 	rport=$(envval .env.new BUILD_REMOTE_PORT); rport=${rport:-3011}; bport=$(envval .env.new BUILD_PORT); bport=${bport:-3009}
@@ -258,14 +276,41 @@ apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for,
 	bind=${BIND:-$(envval .env.new BUILD_BIND)}; bind=${bind:-127.0.0.1}
 	[[ $ACCESS == lan || ,$(envval .env.new COMPOSE_PROFILES), == *,lan,* ]] && lan=1
 	if ((lan)); then
-		# a new --bind moves the certificate's address too, unless it was set apart from the old bind by hand (or by --lan-host)
-		host=$LANHOST
-		if [[ -z $host && -n $BIND && ( -z $oldhost || $oldhost == "$oldbind" ) ]]; then host=$BIND; fi
-		host=${host:-$oldhost}; host=${host:-$BIND}; host=${host:-$oldbind}
-		[[ -n $host ]] || die "--access lan needs --bind <this machine's LAN or VPN address>: the address the phone can reach (see the README, \"A phone on your network\")"
-		[[ $host != 0.0.0.0 ]] || die "--access lan with --bind 0.0.0.0 needs --lan-host: the address or name the phone will open"
+		# where it listens: --bind, else what .env has, else every interface (phone pairing plan, 2026-12-16: a bind to one DHCP address
+		# broke when the lease changed)
+		if [[ -z $BIND ]] && { [[ -z $oldbind ]] || is_loopback "$oldbind"; }; then setvar BUILD_BIND 0.0.0.0; bind=0.0.0.0; fi
+		if [[ $bind == 0.0.0.0 ]]; then
+			# a --lan-host NAME is kept in LAN_EXTRA, so a later --access lan (to pick up a new address) keeps it; an ADDRESS is for this run only
+			# (kept, it would pin an old address for good); --lan-host none forgets the name (reviews, 2026-12-16)
+			local xname xip="" x others="" urls="" ip="" all
+			local -a names=()
+			xname=$(envval .env.new LAN_EXTRA)
+			if [[ -z $xname && $oldbind == 0.0.0.0 && -n $oldhost ]] && ! is_ipv4 "$oldhost"; then xname=$oldhost; fi   # an older install's --lan-host
+			if [[ $LANHOST == none ]]; then xname=""; elif [[ -n $LANHOST ]] && is_ipv4 "$LANHOST"; then xip=$LANHOST; elif [[ -n $LANHOST ]]; then xname=$LANHOST; fi
+			setvar LAN_EXTRA "$xname"
+			if [[ -n $xip ]]; then ip=$xip; else ip=$(pc_address); fi
+			all=$( { [[ -n $xname ]] && echo "$xname"; pc_names; } | awk 'NF && !seen[$0]++')
+			while IFS= read -r x; do [[ -n $x ]] && names+=("$x"); done <<< "$all"
+			[[ -n $ip || ${#names[@]} -gt 0 ]] || die "could not find this machine's name or address: give the name or address the phone will open with --lan-host"
+			# a public address: every interface would put the pairing page on the internet (review, 2026-12-16); --bind says so on purpose
+			if [[ -n $ip && -z $BIND ]] && ! is_private_ipv4 "$ip"; then die "this machine's address $ip is a public one: --access lan on every interface would put build's pairing page on the internet. Give --bind <a private address of this machine>, or --bind 0.0.0.0 to publish on every interface anyway."; fi
+			# LAN_HOST is the certificate a browser that opens an ADDRESS gets (it sends no name, and in Docker Caddy cannot tell which address
+			# was dialled), so the address when there is one; names get their own certificates by the name they send (docker/Caddyfile.lan)
+			if [[ -n $ip ]]; then host=$ip; else host=${names[0]}; fi
+			for x in ${names[@]+"${names[@]}"} $ip; do
+				[[ $x == "$host" ]] || others+=${others:+ }$x
+				urls+=${urls:+,}https://$x:$rport
+			done
+			setvar LAN_HOST "$host"; setvar LAN_NAMES "$others"; setvar REMOTE_URLS "$urls"
+		else
+			# one address (--bind ADDR): the certificate and the QR code are for it (or --lan-host); a new --bind moves them, unless LAN_HOST was set apart by hand
+			host=$LANHOST; [[ $host == none ]] && host=""
+			if [[ -z $host && -n $BIND && ( -z $oldhost || $oldhost == "$oldbind" || $oldbind == 0.0.0.0 ) ]]; then host=$BIND; fi
+			host=${host:-$oldhost}; host=${host:-$bind}
+			setvar LAN_HOST "$host"; setvar LAN_NAMES ""; setvar REMOTE_URLS "https://$host:$rport"
+		fi
 		prof_set lan on; cf_del compose.remote.yaml
-		setvar LAN_HOST "$host"; setvar REMOTE_TRUSTED_PROXY 172.29.88.250; setvar REMOTE_URLS "https://$host:$rport"
+		setvar REMOTE_TRUSTED_PROXY 172.29.88.250
 	elif [[ -n $BIND ]]; then
 		cf_add compose.remote.yaml
 		if [[ $BIND == 0.0.0.0 ]]; then echo "  note: --bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." >&2
@@ -507,19 +552,35 @@ Next:
   2. Read SECURITY.md: whoever can open this page can run commands as $( [[ $MODE == host ]] && echo "$(id -un) on this machine" || echo "the container user, in the mounted folders").
 Manage: docker compose ps | logs -f build | down    Update: git pull && ./install.sh
 EOF
-if [[ -n $(envval .env REMOTE_URLS) ]] && [[ -n $(envval .env BUILD_BIND) || ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]]; then
+rb=$(envval .env BUILD_BIND); islan=0; [[ ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]] && islan=1
+rpo=$(envval .env BUILD_REMOTE_PORT); rpo=${rpo:-3011}; remote_on=0; [[ -n $rb ]] && ! is_loopback "$rb" && remote_on=1
+if ((remote_on == 0)) && [[ $islan == 1 || -n $BIND ]]; then
+	echo; echo "Phones: the remote port is published on this machine only (${rb:-127.0.0.1}), so no phone can reach build. ./install.sh --access lan opens it to your network."
+fi
+if ((remote_on)); then
 	echo
-	echo "Phone or other device on your network: $(envval .env REMOTE_URLS)"
-	echo "  Pair it from Settings -> Phones and other devices (open build on THIS machine); the phone opens that address and types the code."
-	if [[ ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]]; then
+	echo "Phone or other device on your network:"
+	if [[ -n $(envval .env REMOTE_URLS) ]]; then tr ',' '\n' <<< "$(envval .env REMOTE_URLS)" | sed 's|$|/pair/|; s|^|    |'
+	else echo "    (no address set: type this machine's address in the pairing sheet, or set REMOTE_URLS in .env)"; fi
+	echo "  Pair it from Settings -> Phones and other devices -> Pair a device (open build on THIS machine): scan a QR code there with the"
+	echo "  phone's camera (the first that opens), or open one of these addresses on the phone and type the code."
+	if ((islan)); then
 		ca=build-local-ca.crt; ok=0
 		if ((DRY == 0)); then for _ in $(seq 1 15); do docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt "$ca" >/dev/null 2>&1 && { ok=1; break; }; sleep 2; done; fi
+		echo "  The phone trusts this machine's own certificate once: the pairing page on the phone offers it (one tap, then the steps it shows)."
 		if ((ok)); then
 			chmod 644 "$ca"
-			echo "  The phone must trust Caddy's local certificate authority once. It is saved here: $HERE/$ca (a public certificate: safe to AirDrop or email)."
-			echo "    fingerprint: $(openssl x509 -in "$ca" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)"
-		else echo "  Export the local CA yourself:  docker compose cp caddy-lan:/data/caddy/pki/authorities/local/root.crt build-local-ca.crt"; fi
-		echo "  iPhone: open the file, Settings -> Profile Downloaded -> Install; then Settings -> General -> About -> Certificate Trust Settings -> switch it on."
-		echo "  Android: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate. Chrome on Android uses it; some apps ignore user CAs."
+			echo "    Its fingerprint (the Pair a device sheet shows it too; compare before trusting): $(openssl x509 -in "$ca" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)"
+			echo "    Also saved here: $HERE/$ca (a public certificate)"
+		fi
+		if [[ $rb == 0.0.0.0 ]]; then echo "  The names keep working when this machine's address changes; an address QR code does not. Run ./install.sh --access lan again to add a new address."
+			echo "  The address is the one on this machine's default route. If that is a VPN's, give the network's address once: ./install.sh --access lan --lan-host <address>."
+		else echo "  Listening on $rb only: if this machine's address changes, phones lose it. ./install.sh --access lan --bind 0.0.0.0 follows it on every address."; fi
 	else echo "  This is plain http: anyone on the network can read it. --access lan adds a certificate."; fi
+	# a firewall on this machine (phone pairing plan, 2026-12-16): say what to open, never change it from here
+	if systemctl is-active --quiet ufw 2>/dev/null || grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then
+		echo "  ufw is on. Docker usually publishes ports past ufw's rules, so phones may reach port $rpo already; if one cannot: sudo ufw allow $rpo/tcp"
+	elif systemctl is-active --quiet firewalld 2>/dev/null; then
+		echo "  firewalld is on. If a phone cannot reach port $rpo: sudo firewall-cmd --permanent --add-port=$rpo/tcp && sudo firewall-cmd --reload"
+	fi
 fi
