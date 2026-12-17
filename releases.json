@@ -1,9 +1,44 @@
 {
   "channels": {
-    "edge": "2026.12.16-1",
+    "edge": "2026.12.16-2",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.16-2",
+      "date": "2026-12-17",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.16-2",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:5d403ef4d905970f9134b9776f70aaa7860c3209009ff8ed70796fe87384cad5",
+          "sizeBytes": 4021099261
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.16-2",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:48f031ac09e2e3d20431221161b226489cea3b29031b8b25553b1cba0740e95e",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Remote computers: Test no longer reports \"login failed\" after a successful RDP sign-in in the Docker image."
+      ]
+    },
     {
       "version": "2026.12.16-1",
       "date": "2026-12-17",

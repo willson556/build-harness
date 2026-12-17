@@ -43,6 +43,10 @@ const REFUSED = [[/ERRCONNECT_(LOGON_FAILURE|AUTHENTICATION_FAILED|WRONG_PASSWOR
 const FAILED = [[/ERRCONNECT_DNS_NAME_NOT_FOUND|Name or service not known|getaddrinfo/i, 'the address does not resolve from this machine (a .lan or full domain name may be needed)'],
 	[/ERRCONNECT_CONNECT_(TRANSPORT_)?FAILED|Connection refused|No route to host|Unable to connect|timed out/i, 'nothing answered at that address and port'],
 	[/ERRCONNECT_[A-Z_]+/, null]];
+// +auth-only success as FreeRDP logs it: 3.10 (Debian's, in the Docker image) prints "Authentication only, exit status 1" (1 = signed in) and still
+// exits non-zero (131), so the exit code alone called a good login "failed" (David, 2026-12-16; reproduced against a shadow server). A wrong
+// password logs ERRCONNECT_LOGON_FAILURE with "exit status 0", which fromLog already reads as refused first.
+export const AUTH_ONLY_OK = /Authentication only, exit status 1\b/;
 export const fromLog = (txt) => {
 	for (const [re, msg] of REFUSED) if (re.test(txt)) return { state: 'refused', msg };
 	for (const [re, msg] of FAILED) { const m = re.exec(txt); if (m && !/CONNECT_CANCELLED/.test(m[0])) return { state: 'failed', msg: msg || m[0] }; }
@@ -190,7 +194,7 @@ export class Remotes {
 			p.on('close', (code) => { clearTimeout(t); resolve({ code, buf }); });
 			p.stdin.on('error', () => {}); p.stdin.end(`${l.pw}\n`);
 		});
-		const r = fromLog(out.buf) || (out.code === 0 ? { state: 'ok', msg: 'signed in and out (test only: no session was opened)' } : { state: 'failed', msg: out.buf.trim().split('\n').at(-1)?.slice(0, 160) || `exit ${out.code}` });
+		const r = fromLog(out.buf) || (out.code === 0 || AUTH_ONLY_OK.test(out.buf) ? { state: 'ok', msg: 'signed in and out (test only: no session was opened)' } : { state: 'failed', msg: out.buf.trim().split('\n').at(-1)?.slice(0, 160) || `exit ${out.code}` });
 		this.setStatus(h, r.state, r.msg, l.mtime);
 		console.log(`[remote] test ${name}: ${r.state}`);
 		return { ...r, host: await this.pub(h) };
