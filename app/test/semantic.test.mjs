@@ -35,7 +35,7 @@ test('which lines give vectors: his words and Claude\'s replies, not reminders, 
 	assert.deepEqual(chunksOf(A('The deploy script copies the tree.')), [], 'a short reply is running commentary');
 	assert.equal(statusLine('Checking the logs now, then I will look at the deploy queue and the wake hooks to see which one is stuck here.'), true, 'opens like a progress note');
 	assert.equal(statusLine(long), false);
-	assert.equal(statusLine('Now the router reads the port from config and falls back to 3009 when nothing is set, which matches the unit file on vm100 exactly.'), false, 'not a progress note');
+	assert.equal(statusLine('Now the router reads the port from config and falls back to 3009 when nothing is set, which matches the unit file on the server exactly.'), false, 'not a progress note');
 	assert.deepEqual(chunksOf(U('[Message sent from another build chat abc]: please add a dark mode to the viewer')).length, 1, 'a delegated task is kept');
 	assert.deepEqual(chunksOf(U('yes')), []);
 	assert.deepEqual(chunksOf(U('[Wake-up 71b18035 from build: build restarted; live commit c07800b matches]')), [], 'build\'s own notes are not his words');

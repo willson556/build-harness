@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { MIME, HttpError, CSP, CSP_VOICE, SECURE, json, body, file, sse, setPageVersion, Routes, pageHtml, versionedPath } from './lib/http.mjs'; import { serve3d } from './lib/vendor3d.mjs'; // the viewer's 3D preview libraries under /vendor/3d/
+import { MIME, HttpError, CSP, CSP_VOICE, SECURE, json, body, file, sse, setPageVersion, setBeatExtra, Routes, pageHtml, versionedPath } from './lib/http.mjs'; import { serve3d } from './lib/vendor3d.mjs'; // the viewer's 3D preview libraries under /vendor/3d/
 import { jobsRoutes } from './routes/jobs.mjs';
 import { vscodeRoutes } from './routes/vscode.mjs';
 import { hostRoutes } from './routes/host.mjs';
@@ -54,7 +54,7 @@ import { toolsRoutes } from './routes/tools.mjs';
 import { promptsRoutes } from './routes/prompts.mjs';
 import { sharedPromptRoutes } from './routes/shared-prompt.mjs';
 import { accountsRoutes } from './routes/accounts.mjs';
-import { memoryRoutes } from './routes/memory.mjs'; import { recapRoutes } from './routes/recap.mjs';
+import { memoryRoutes } from './routes/memory.mjs'; import { recapRoutes } from './routes/recap.mjs'; import { releaseNotesRoutes } from './routes/release-notes.mjs'; import { wireReleaseNotes } from './lib/release-notes.mjs'; import { askModel } from './lib/autoname.mjs';
 import { Store } from './lib/store.mjs';
 import { ChatManager, projectName, setScratch, ACCOUNTS, DEFAULT_ACCOUNT, accountEnv, maxWorking, setMaxWorking } from './lib/chat.mjs';
 import { Auth } from './lib/auth.mjs';
@@ -228,7 +228,7 @@ const tools = new Tools({ accounts: ACCOUNTS, dataDir: DATA, home: HOME, editabl
 	onChange: ({ account }) => chat.feed.send({ t: 'tools', account }) });
 chat.onMcpStatus = (account, list, info) => tools.noteLive(account, list, info).catch(() => {});
 // one sign-in helper per account (the box used to renew only the default one)
-const hostClaude = startHostClaude(); /* host mode: the host's claude vs the SDK's (lib/claude-version.mjs) */ const logins = new Map(); const loginExpiry = startLoginExpiry({ file: path.join(DATA, 'login-expiry.json'), accounts: () => ACCOUNTS.map((a) => a.name), statusOf: (n) => loginFor(n).status(), origin: PUBLIC_ORIGIN, send: async (args, { mark } = {}) => (mark !== 'expired' && inQuiet(notifier.settings.quiet) ? 0 : notifier.external(args, { kind: 'ask', why: 'login expiry push', sw: 'LOGIN_EXPIRY_NOTIFY', toast: false })) }); const updates = startUpdates({ file: path.join(DATA, 'updates.json'), dataDir: DATA, version: BUILD_VERSION, channel: UPDATE_CHANNEL, busy: () => chat.restartInfo().busy, hostClaude: () => hostClaude?.status() || null, voiceSvc: () => voice.engines(), notify: (title, body, { kind } = {}) => notifier.external(['-t', title, '--click', `${PUBLIC_ORIGIN}/`, body], { kind: kind || 'done', why: 'update', sw: 'UPDATE_NOTIFY', toast: true }) }); /* in-app updates: lib/updates.mjs; only where an updater sidecar exists (UPDATER_TOKEN) */ // push at 7, 3, 1 days and when expired (lib/login-expiry.mjs); returns what the notifier reported (0 = not delivered: LOGIN_EXPIRY_NOTIFY=0, or quiet hours for the early warnings, which wait; only expired goes through them); toast false = always a push
+const hostClaude = startHostClaude(); /* host mode: the host's claude vs the SDK's (lib/claude-version.mjs) */ const logins = new Map(); const loginExpiry = startLoginExpiry({ file: path.join(DATA, 'login-expiry.json'), accounts: () => ACCOUNTS.map((a) => a.name), statusOf: (n) => loginFor(n).status(), origin: PUBLIC_ORIGIN, send: async (args, { mark } = {}) => (mark !== 'expired' && inQuiet(notifier.settings.quiet) ? 0 : notifier.external(args, { kind: 'ask', why: 'login expiry push', sw: 'LOGIN_EXPIRY_NOTIFY', toast: false })) }); const updates = startUpdates({ file: path.join(DATA, 'updates.json'), dataDir: DATA, version: BUILD_VERSION, waitHook: true, channel: UPDATE_CHANNEL, busy: () => chat.restartInfo().busy, hostClaude: () => hostClaude?.status() || null, voiceSvc: () => voice.engines(), notify: (title, body, { kind } = {}) => notifier.external(['-t', title, '--click', `${PUBLIC_ORIGIN}/`, body], { kind: kind || 'done', why: 'update', sw: 'UPDATE_NOTIFY', toast: true }) }); /* in-app updates: lib/updates.mjs; only where an updater sidecar exists (UPDATER_TOKEN) */ // push at 7, 3, 1 days and when expired (lib/login-expiry.mjs); returns what the notifier reported (0 = not delivered: LOGIN_EXPIRY_NOTIFY=0, or quiet hours for the early warnings, which wait; only expired goes through them); toast false = always a push
 const loginFor = (name) => {
 	const a = ACCOUNTS.find((x) => x.name === name); if (!a) throw new HttpError(400, 'unknown account');
 	if (!logins.has(a.name)) logins.set(a.name, new ClaudeLogin({ env: accountEnv(a.name), onSignedIn: () => { chat.restIdle(); loginExpiry.check(a.name, { fresh: true }).catch(() => {}); } }));
@@ -305,7 +305,7 @@ const notifier = new Notifier({ file: path.join(DATA, 'notify.json'), store,
 	appFailed: () => Boolean(push.lastAppFailed),
 	excluded: (id) => id === findConcierge(store),
 	askCount: () => { let n = 0; for (const [id, v] of chat.views) if (v.live?.state() === 'requires_action' || chat.openAsks(id) > 0) n++; return n; } });
-chat.notice = (sid, kind, info) => { try { /* a side chat (lib/sidechats.mjs): its replies show in its card, not as notices; an approval or card does notify ("Side chat: …"), and its link opens the side chat itself, where the card can be answered */ if (store.session(sid)?.sideOf) { if (kind !== 'ask') return; info = { ...info, text: `Side chat: ${info?.text || ''}` }; } notifier.event(sid, kind, info); } catch (e) { console.error('[notify]', e.message); } }; chat.sides = new SideChats(chat);
+chat.notice = (sid, kind, info) => { try { /* a side chat (lib/sidechats.mjs): its replies show in its card, not as notices; an approval or card does notify ("Side chat: …"), and its link opens the side chat itself, where the card can be answered */ if (store.session(sid)?.sideOf) { if (kind !== 'ask') return; info = { ...info, text: `Side chat: ${info?.text || ''}` }; } notifier.event(sid, kind, info); } catch (e) { console.error('[notify]', e.message); } }; chat.sides = new SideChats(chat); const releaseNotes = wireReleaseNotes({ dir: path.join(DATA, 'release-notes'), notifier, feed: chat.feed, link: `${PUSH_ORIGIN}/#/whats-new`, updates, setBeatExtra, version: pageVersion, ask: (prompt, o) => askModel(prompt, { env: accountEnv(DEFAULT_ACCOUNT), cwd: HOME, model: 'haiku', ...o }) }); /* What's new: lib/release-notes.mjs */
 // spare-login and API-spend alerts (earlier ones, raised during boot, are sent now); toast: false = always a push, even while a page is in use (they never come back as one)
 chat.spares.attach((args) => { notifier.external(args, { kind: 'ask', why: 'spares', sw: 'SPARES_NOTIFY', toast: false }).catch((e) => console.error('[notify] spares', e.message)); });
 board.send = (args) => { notifier.external(args, { kind: /^Needs you/.test(args[args.length - 1] || '') || /needing you/.test(args[1] || '') ? 'ask' : 'done', why: 'board push', sw: 'BOARD_NOTIFY' }).catch((e) => console.error('[notify] board', e.message)); };
@@ -368,7 +368,7 @@ function refreshProjects() {
 	PROJ.flight = done.finally(() => { PROJ.flight = null; });
 	return wait();
 }
-refreshProjects();
+const nestedProjects = new NestedProjects({ root: PROJECTS, tops: () => PROJ.dirs }); refreshProjects().then(() => nestedProjects.refresh()); // + the Move sheet's nested suggestions (lib/nested-projects.mjs)
 function projects() {
 	if (Date.now() - PROJ.at > PROJ_TTL) refreshProjects();
 	const out = [{ name: 'Home', path: HOME, hint: '~' }];
@@ -405,7 +405,7 @@ import { execFile } from 'node:child_process';
 import net from 'node:net';
 import { Duplex, Writable } from 'node:stream';
 import { Vscode } from './lib/vscode.mjs'; import { setDeployedCommit } from './lib/site.mjs';
-import { cleanPinnedProjects, PIN_PROJECTS_MAX, PIN_PROJECT_NAME_MAX } from './lib/pinned-projects.mjs'; import { prefsCompact } from './lib/compaction.mjs'; import { DefaultFolders } from './lib/default-folder.mjs'; import { cardDraftPut } from './lib/card-drafts.mjs';
+import { cleanPinnedProjects, PIN_PROJECTS_MAX, PIN_PROJECT_NAME_MAX } from './lib/pinned-projects.mjs'; import { prefsCompact } from './lib/compaction.mjs'; import { DefaultFolders } from './lib/default-folder.mjs'; import { NestedProjects } from './lib/nested-projects.mjs'; import { cardDraftPut } from './lib/card-drafts.mjs';
 const RUN_DIR = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid()}`;
 const vscode = new Vscode({ runDir: process.env.VSCODE_RUN_DIR || RUN_DIR, home: FILE_HOME, cli: process.env.VSCODE_CLI || null, tunnelUnit: process.env.VSCODE_TUNNEL_UNIT || 'code-tunnel.service', tunnelCli: process.env.VSCODE_TUNNEL_CLI || undefined, systemctl: process.env.VSCODE_SYSTEMCTL || 'systemctl' });
 /* build restarting itself: the restart has to run OUTSIDE build's cgroup (stopping build stops everything in it), so it is a transient
@@ -493,7 +493,7 @@ const runningBy = () => { const n = {}; for (const v of chat.views.values()) if 
 /* ---------- routes ---------- */
 const ROUTES = new Routes([
 	...memoryRoutes({ ACCOUNTS, HOME, PROJECTS, DATA, live: SP_LINK, projects, projectName, chat, store, SP, SP_EDIT, projectsFile: board.projectsFile }), // the memory explorer (#/projects): only the live instance writes real profiles
-	...jobsRoutes({ jobs, jobTimes, JOB_NAME, chat, notifier, accounts: ACCOUNTS.map((a) => a.name) }), ...recapRoutes({ DATA, board, store, chat, jobs, notifier, link: (week) => `${PUSH_ORIGIN}/?recap=${week}#/projects` }), // weekly recap: lib/recap.mjs
+	...jobsRoutes({ jobs, jobTimes, JOB_NAME, chat, notifier, accounts: ACCOUNTS.map((a) => a.name) }), ...releaseNotesRoutes({ notes: releaseNotes }), ...recapRoutes({ DATA, board, store, chat, jobs, notifier, link: (week) => `${PUSH_ORIGIN}/?recap=${week}#/projects` }), // weekly recap: lib/recap.mjs
 	...authRoutes({ auth, unlockedBy, ORIGINS, originOk: (req, who) => (who.remote ? who.https && RA.wsOk(req, who) : ORIGINS.has(req.headers.origin)), mayManage: (req, who) => !who.remote || Boolean(auth.verifyCookie(req.headers.cookie)) }), // remote: https only; passkeys added or removed only after Face ID there (never the first: it would lock the PC's own browser out)
 	...pushRoutes({ push, notifier, chat }), ...widgetRoutes({ widget }),
 	...fontRoutes({ DATA }),
@@ -508,7 +508,7 @@ const ROUTES = new Routes([
 	...modelsRoutes({ chat }),
 	...meRoutes({ auth }),
 	...usageRoutes({ chat, DEFAULT_ACCOUNT }),
-	...projectsRoutes({ projects, root: PROJECTS, home: HOME, defaults }),
+	...projectsRoutes({ projects, root: PROJECTS, home: HOME, defaults, nested: nestedProjects }),
 	...pinsRoutes({ chat }), ...sectionsRoutes({ sections, chat, store, UUID }),
 	...restartRoutes({ chat, restartSelf }), ...updatesRoutes({ updates }),
 	...shareRoutes({ setShareEnabled: (on) => shares.setEnabled(on), shareInfo, chat }), ...shareItemRoutes({ items: () => SHI, chat, HOME, DATA, FILE_ROOTS, FILE_RULES, base: () => SHARE_BASE, isOn: () => shares.enabled }), ...shareUploadRoutes({ chat, board, defaults, DATA, HOME, PROJECTS, SCRATCH, ACCOUNTS, DEFAULT_ACCOUNT, UUID }), // phone share: lib/share-upload.mjs

@@ -48,6 +48,8 @@
 #                         latest release, edge = the newest including pre-releases.
 #   -Version V            one-liner only: install release V (overrides -Channel for the download)
 #   -Dir FOLDER           one-liner only: where the bundle is unpacked (default %USERPROFILE%\build)
+#   -InsecureNoVerify     one-liner only: skip checking the release's signature (releases made before signing began have none). Not
+#                         recommended: the checksum then only shows the download is intact, not who made it.
 #
 # Storage: the app's state and home are Docker named volumes (compose.windows.yaml), your projects a normal folder.
 param(
@@ -57,7 +59,7 @@ param(
   [string]$Domain = "", [string]$Allow = "", [switch]$Voice, [string]$Name = "",
   [int]$Port = 0, [string]$Owner = "", [string]$Tag = "", [switch]$Build, [switch]$LocalImages,
   [string]$ClaudeBin = "", [switch]$Force, [switch]$Now, [int]$Wait = 45, [switch]$DryRun, [switch]$Down,
-  [string]$Channel = "", [string]$Version = "", [string]$Dir = ""
+  [string]$Channel = "", [string]$Version = "", [string]$Dir = "", [switch]$InsecureNoVerify
 )
 # ---------- one-line install: when this file is not inside a release bundle (irm | iex, or the file on its own) ----------
 # $PSScriptRoot is empty when the text comes from iex or a script block, and a bundle has compose.yaml next to install.ps1.
@@ -66,6 +68,11 @@ param(
 # would close the user's PowerShell window. Under iex the param() block above is plain assignments in the user's session, so no
 # [Validate*] attribute may reject its own default (the values are checked by hand), and the variables are removed again below.
 # BUILD_RELEASE_BASE / BUILD_RELEASE_RAW override the addresses (tests, mirrors).
+# Releases are signed (ECDSA P-256 / SHA-256, DER, made by scripts/release.sh): releases.json and build-<v>.tar.gz.sha256 each have a .sig next to
+# them, checked below against the public keys in $trustedKeys (the same keys as release-keys/ in the repo; a test keeps them in step; a second key
+# is how a key is rotated). The check works in Windows PowerShell 5.1 and PowerShell 7: the key is built from the SubjectPublicKeyInfo's raw point
+# as a CNG blob (no ImportSubjectPublicKeyInfo, which 5.1 lacks) and the DER signature is converted to the r||s form .NET verifies.
+# BUILD_RELEASE_PUBKEY (a PEM file) replaces the keys for a test, and only when an address is overridden, so it cannot weaken a real install.
 function Invoke-Bootstrap($bound) {
   $ErrorActionPreference = "Continue"   # local to this function
   $base = $env:BUILD_RELEASE_BASE; if (-not $base) { $base = "https://github.com/xbenng/build-harness/releases" }
@@ -74,6 +81,56 @@ function Invoke-Bootstrap($bound) {
   $tmp = $null
   function Http-Status($ex) { while ($ex) { if ($ex -is [System.Net.WebException] -and $ex.Response) { return [int]$ex.Response.StatusCode }; $ex = $ex.InnerException }; return 0 }
   function Q($v) { return "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent([string]$v) + "'" }   # also the curly quotes PowerShell treats as single quotes
+  # ---- release signatures ----
+  $trustedKeys = @(
+    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEK5G2O3CE+cH/FpmUSR4Myr0ZvK57psVBp22JIzVKSjNJu6EXebNJpTSIInwh75FKG5rEZHUcjoWf1Luj1USF5A=="   # 89d9d4a31937a1f0 (release-2026)
+  )
+  if ($env:BUILD_RELEASE_PUBKEY -and ($env:BUILD_RELEASE_BASE -or $env:BUILD_RELEASE_RAW)) {
+    $trustedKeys = @((@(Get-Content -LiteralPath $env:BUILD_RELEASE_PUBKEY) | Where-Object { $_ -notmatch '^-----' }) -join "")
+  }
+  # DER SEQUENCE { INTEGER r, INTEGER s } (what openssl writes) -> 64 bytes r||s (what .NET verifies); $null when it is not that shape
+  function Convert-DerSignature([byte[]]$der) {
+    if (-not $der -or $der.Length -lt 8 -or $der.Length -gt 72 -or $der[0] -ne 0x30 -or $der[1] -ge 0x80 -or ($der[1] + 2) -ne $der.Length) { return $null }
+    $out = New-Object byte[] 64
+    $i = 2
+    foreach ($half in 0, 1) {
+      if (($i + 2) -gt $der.Length -or $der[$i] -ne 0x02) { return $null }
+      $len = [int]$der[$i + 1]; $i += 2
+      if ($len -lt 1 -or ($i + $len) -gt $der.Length) { return $null }
+      $start = $i; $i += $len
+      while ($len -gt 32 -and $der[$start] -eq 0) { $start++; $len-- }
+      if ($len -gt 32) { return $null }
+      [Array]::Copy($der, $start, $out, (32 * $half) + 32 - $len, $len)
+    }
+    if ($i -ne $der.Length) { return $null }
+    return ,$out
+  }
+  # a P-256 SubjectPublicKeyInfo (91 bytes: a fixed 26-byte header, then 04 || X || Y) as a CNG key; $null when it is anything else
+  function Import-P256Key([string]$b64) {
+    try { $spki = [Convert]::FromBase64String($b64) } catch { return $null }
+    $head = [byte[]](0x30,0x59,0x30,0x13,0x06,0x07,0x2A,0x86,0x48,0xCE,0x3D,0x02,0x01,0x06,0x08,0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x07,0x03,0x42,0x00,0x04)
+    if ($spki.Length -ne 91) { return $null }
+    for ($k = 0; $k -lt $head.Length; $k++) { if ($spki[$k] -ne $head[$k]) { return $null } }
+    $blob = New-Object byte[] 72
+    [Array]::Copy([byte[]](0x45,0x43,0x53,0x31,0x20,0x00,0x00,0x00), $blob, 8)   # "ECS1" (BCRYPT_ECDSA_PUBLIC_P256_MAGIC), then the key length 32
+    [Array]::Copy($spki, 27, $blob, 8, 64)
+    try { return [System.Security.Cryptography.CngKey]::Import($blob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob) } catch { return $null }
+  }
+  # $true when sigBytes (DER) is a valid signature of data by one of the trusted keys
+  function Test-ReleaseSignature([byte[]]$data, [byte[]]$sigBytes) {
+    $rs = Convert-DerSignature $sigBytes
+    if (-not $rs) { return $false }
+    foreach ($b64 in $trustedKeys) {
+      $ck = Import-P256Key $b64
+      if (-not $ck) { continue }
+      $ec = New-Object System.Security.Cryptography.ECDsaCng($ck)
+      try {
+        try { if ($ec.VerifyData($data, $rs, [System.Security.Cryptography.HashAlgorithmName]::SHA256)) { return $true } }
+        catch { if ($ec.VerifyData($data, $rs)) { return $true } }   # the key's own hash (SHA-256 for P-256) on an older .NET
+      } catch { } finally { $ec.Dispose(); $ck.Dispose() }
+    }
+    return $false
+  }
   try {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }   # TLS 1.2 on Windows PowerShell 5.1
     $Channel = $bound["Channel"]; $Version = $bound["Version"]; $Dir = $bound["Dir"]
@@ -108,7 +165,7 @@ function Invoke-Bootstrap($bound) {
     # the installer inside the bundle (or the one already there, for -Down) gets the user's other options; -Dir and -Version are only for this step
     $fwd = @()
     foreach ($k in $bound.Keys) {
-      if ($k -eq "Dir" -or $k -eq "Version") { continue }
+      if ($k -eq "Dir" -or $k -eq "Version" -or $k -eq "InsecureNoVerify") { continue }
       $v = $bound[$k]
       if ($k -eq "History" -or $k -eq "ClaudeBin") { if ($v) { $v = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($v) } }   # relative to where the user is
       if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v.IsPresent) { $fwd += "-$k" } }
@@ -143,15 +200,27 @@ function Invoke-Bootstrap($bound) {
     if (-not (Test-Path $tarExe)) { $c = Get-Command tar -ErrorAction SilentlyContinue; if ($c) { $tarExe = $c.Source } else { throw "tar is needed (Windows 10 build 17063 or newer has it)" } }
     $wc = New-Object System.Net.WebClient
     $wc.Encoding = [System.Text.Encoding]::UTF8
+    $insecure = [bool]$bound["InsecureNoVerify"]
+    if ($insecure) { Write-Host "install: WARNING: -InsecureNoVerify: the release signature is NOT checked" -ForegroundColor Yellow }
+    # the file's bytes, only when its .sig next to it is a valid signature (a missing signature is as bad as a wrong one)
+    function Get-Signed([string]$u) {
+      $data = $wc.DownloadData($u)
+      if (-not $insecure) {
+        $sig = $null
+        try { $sig = $wc.DownloadData("$u.sig") } catch { }
+        if (-not $sig -or -not (Test-ReleaseSignature $data $sig)) { throw "$u is not signed by a trusted release key: not installing from it (releases made before signing began have no signature; -InsecureNoVerify skips this check)" }
+      }
+      return $data
+    }
     $ver = $Version
     if (-not $ver) {
       $idx = $null
       if ($ch -eq "stable") {
-        try { $idx = $wc.DownloadString("$base/latest/download/releases.json") }
-        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no stable release yet at $base (try -Channel edge)" } else { throw "network error reading $base/latest/download/releases.json: $($_.Exception.Message)" } }
+        try { $idx = [System.Text.Encoding]::UTF8.GetString((Get-Signed "$base/latest/download/releases.json")) }
+        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no stable release yet at $base (try -Channel edge)" } elseif ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } else { throw "network error reading $base/latest/download/releases.json: $($_.Exception.Message)" } }
       } else {
-        try { $idx = $wc.DownloadString("$raw/releases.json") }
-        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no release list at $raw/releases.json" } else { throw "network error reading $raw/releases.json: $($_.Exception.Message)" } }
+        try { $idx = [System.Text.Encoding]::UTF8.GetString((Get-Signed "$raw/releases.json")) }
+        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no release list at $raw/releases.json" } elseif ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } else { throw "network error reading $raw/releases.json: $($_.Exception.Message)" } }
       }
       try { $j = ($idx.TrimStart([char]0xFEFF) | ConvertFrom-Json) } catch { throw "the release list is not readable: $($_.Exception.Message)" }
       if ($j -and $j.channels) { $ver = [string]$j.channels.$ch }
@@ -167,8 +236,10 @@ function Invoke-Bootstrap($bound) {
     $tgz = Join-Path $tmp $n
     try { $wc.DownloadFile("$url/$n", $tgz) } catch { throw "could not download $url/$n ($($_.Exception.Message))" }
     $want = $null
-    try { $want = ($wc.DownloadString("$url/$n.sha256").Trim() -split '\s+')[0] } catch { }
+    $wantFor = $null
+    try { $sumParts = ([System.Text.Encoding]::UTF8.GetString((Get-Signed "$url/$n.sha256")).Trim() -split '\s+'); $want = $sumParts[0]; if ($sumParts.Count -gt 1) { $wantFor = $sumParts[1].TrimStart('*') } } catch { if ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } }
     if (-not $want) { throw "no checksum published for $ver ($url/$n.sha256): not installing an unchecked download" }
+    if ($wantFor -ne $n) { throw "the checksum file is for '$wantFor', not $n (a signed checksum of another release is not accepted)" }
     $have = (Get-FileHash -Algorithm SHA256 -Path $tgz).Hash
     if ($have -ne $want) { throw "the download does not match its checksum" }
     Write-Host "install: checksum ok"
@@ -551,7 +622,7 @@ elseif ($Build) {
 # ---------- host mode: everything that can fail is checked BEFORE the wait below (it can take 45 minutes) ----------
 $have = ""; $want = ""; $rport = "7339"
 if ($hostOn) {
-  $img = (docker compose config --images 2>$null | Where-Object { $_ -match '-app:' } | Select-Object -First 1)
+  $img = (docker compose config --images 2>$null | Where-Object { $_ -match '-app[:@]' } | Select-Object -First 1)
   if (-not $img) { Fail "could not work out the app image name (docker compose config --images)" }
   if (-not $DryRun) { $want = ((docker run --rm --entrypoint claude $img --version 2>$null) -replace '^(\d+\.\d+\.\d+).*', '$1') }
   $have = ((& $ClaudeBin --version) -replace '^(\d+\.\d+\.\d+).*', '$1')

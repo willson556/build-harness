@@ -65,7 +65,7 @@ function connect() {
 		if (S.es !== es) return;
 		S.lastBeat = Date.now(); S.retry = 0;
 		const ev = JSON.parse(m.data);
-		if (ev.t === 'beat') return checkVersion(ev.version);
+		if (ev.t === 'beat') return checkVersion(ev.version, ev.notes);
 		if (ev.t === 'hello') { checkVersion(ev.version); if (S.current) loadSuggests(S.current); /* a suggestion that came in while the stream was down */
 			if (ev.reset || !app.R) { // starting over: behind a cached copy that is on screen, the fresh one is built off screen and swapped in at caughtup
 				if (S.shown && $log.children.length) { app.R = newR(); app.R.target = document.createElement('div'); } else resetRender();

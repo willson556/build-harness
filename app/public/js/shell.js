@@ -6,10 +6,10 @@
 // inits). test/boot-stub.mjs checks that order. `stale` and `stuck` are `let`s that app.js owns, read and written through `app`. What
 // later inits return (meetDrop, meetBusy, saveDraft, connect) arrives as a wrapper; app.js's own function declarations (go, loadSessions,
 // feed) are hoisted, so they come by value.
-import { $, h, api, toast, fail } from '/js/core.js'; import { letter, layoutChar } from '/js/keys.js';
+import { $, h, api, toast, fail, lsGet } from '/js/core.js'; import { letter, layoutChar } from '/js/keys.js';
 import { askConfirm } from '/js/confirm.js';
 export function initShell(ctx) {
-const { app, S, $input, go, meetDrop, meetBusy, saveDraft, loadSessions, connect, feed, chatShown, beforePop } = ctx; // beforePop(chat id?): the viewer hands its file and place to the window about to open
+const { app, S, $input, go, meetDrop, meetBusy, saveDraft, loadSessions, connect, feed, chatShown, beforePop, syncViewSel } = ctx; // beforePop(chat id?): the viewer hands its file and place to the window about to open
 /* pop a conversation out (Ben, 2026-11-17: "control click on a conversation and pop it out into a discrete tabless browser
    window", then "don't need ^ click"): ⌘-click or middle-click on a sidebar row (⌃/⌘Enter on a list-focused row) opens /?pop=1#/s/<id> as a
    popup window (no tab strip). That window is the full app with the sidebar gone (html.popout) and the chat's title as the
@@ -134,12 +134,26 @@ if (matchMedia('(pointer: fine)').matches && !POPOUT) {
 // a send still in flight, a Quick thought being typed, a hands-free conversation: the update pill shows and the reload waits (architecture review, 2026-11-25)
 function otherTyping() { const a = document.activeElement; return Boolean(a && a !== $input && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value?.trim()); }
 function convoLive() { try { const p = $('convo').querySelector('iframe')?.contentWindow?.voicePhase?.(); return Boolean(p) && p !== 'off'; } catch { return false; } }
-function checkVersion(v) {
+const CARD_IN = '.card .qopt.on, .card input:not(:placeholder-shown), .card textarea:not(:placeholder-shown)';
+/* What's new (js/whats-new.js, loaded on first use): a beat or {t:'notes'} event carries the newest note id worth a toast; a number
+   compare here, the module only when it is newer than this device's wn-told. The same guards as the reload below. */
+let wnP = null; const wn = () => (wnP ||= import('/js/whats-new.js').then((m) => m.initWhatsNew({ S, $app: $('app'), go, syncViewSel, loadSessions, canToast: () => $('sheet').hidden && $('toast').hidden && !document.querySelector(CARD_IN) && !meetBusy() && !convoLive() && document.visibilityState === 'visible' }), (e) => { wnP = null; throw e; }));
+const wnBeat = (n) => { if (Number(n) > (Number(lsGet('wn-told')) || 0)) wn().then((w) => w.beat(Number(n)), () => {}); };
+const wnBack = () => wn().then((w) => w.back());
+const wnSettings = (o) => wn().then((w) => w.settings(o), () => {});
+// app.js's route(): #/whats-new shows the page (the others go through `hide`); anything else hides it. True when it is ours.
+function routeWn(hash, hide) {
+	if (hash !== '#/whats-new') { wnP?.then((w) => w.show(false), () => {}); return false; }
+	for (const f of hide) f(false);
+	wn().then((w) => w.show(true), (e) => fail(e)); return true;
+}
+function checkVersion(v, notes) {
 	if (v && window.BUILD_VERSION && !window.BUILD_VERSION.startsWith('__') && v !== window.BUILD_VERSION) app.stale = true;
+	if (notes && !app.stale) wnBeat(notes);
 	if (!app.stale) return;
 	// never reload over something Sean would lose: a draft, an attachment, an open sheet, a half-answered
 	// card, or his place in a conversation he has scrolled up to read
-	const cardInProgress = document.querySelector('.card .qopt.on, .card input:not(:placeholder-shown), .card textarea:not(:placeholder-shown)');
+	const cardInProgress = document.querySelector(CARD_IN);
 	if (!$input.value.trim() && !S.files.length && $('sheet').hidden && !cardInProgress && app.stuck && document.visibilityState === 'visible' && !meetBusy() && !S.sending && !otherTyping() && !convoLive()) { saveDraft(); location.reload(); return; } // never over a meeting that is listening or watching a screen
 	showUpdatePill();
 }
@@ -176,7 +190,7 @@ async function unlock() {
 // EventSource hides HTTP status codes, so when a stream dies ask whether the lock is why.
 async function lockedOut() { try { const st = await api('GET', '/api/auth/state'); S.hasPasskeys = st.hasPasskeys; if (st.hasPasskeys && !st.unlocked) { showLock(); return true; } } catch {} return false; }
 const deviceName = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows PC' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'A device');
-return { POPOUT, APPWIN, popWindow, popOut, popTarget, checkVersion, reloadApp, WA, showLock, unlock, lockedOut, deviceName };
+return { POPOUT, APPWIN, popWindow, popOut, popTarget, checkVersion, reloadApp, WA, showLock, unlock, lockedOut, deviceName, routeWn, wnBack, wnSettings };
 }
 
 export function initRestart(ctx) {

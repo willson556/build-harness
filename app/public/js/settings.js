@@ -14,7 +14,7 @@ const appName = () => (isAndroid() ? 'Android app' : 'iPhone app'); // the Andro
 const NATIVE_APP = Boolean(window.webkit?.messageHandlers?.build); // the native iPhone app: no Web Push, its own APNs push (js/notices.js)
 export function initSettings(ctx) {
 const { st, S, $app, wide, fine, WA, POPOUT, APPWIN, NATIVE, NV, MIC_SENS, CTRL, TAB, RS, RD, LM, ACCENTS, setFont, pickAccent, acctTag, setAcctColors, setHideScratch, setShowJobs, lmSet, popWindow, reloadApp, showLock, deviceName,
-	readStop, apiKeySheet, spareSheet, signInSheet, LX, pickedModel, loadSessions, nativePost, openSheet, closeSheet, radioList, optBtn, keyList, go, keysSheet, vizBgBox, restartLoad, restartNowAsk } = ctx;
+	readStop, apiKeySheet, spareSheet, signInSheet, LX, pickedModel, loadSessions, nativePost, openSheet, closeSheet, radioList, optBtn, keyList, go, keysSheet, vizBgBox, restartLoad, wnSettings, restartNowAsk } = ctx;
 let NM_ACCT = ''; // App Settings → Model for new chats: the profile whose list is shown
 function accentBox() {
 	const box = h('div', { class: 'accbox', role: 'radiogroup', 'aria-label': 'Accent colour' });
@@ -303,6 +303,8 @@ async function appSettingsSheet(o) {
 	const saveNs = async (b, msg) => { try { await api('POST', '/api/push/settings', b); toast(msg); again(); } catch (e) { fail(e); } };
 	const qFrom = h('input', { class: 'field w-auto', type: 'time', value: ns.quiet?.from || '23:00', 'aria-label': 'Quiet from' });
 	const qTo = h('input', { class: 'field w-auto', type: 'time', value: ns.quiet?.to || '07:00', 'aria-label': 'Quiet until' });
+	const wnRow = h('div', { class: 'wn-row' }), wnTell = h('div', { class: 'wn-tell mt-3' }); // filled by wnSettings (js/whats-new.js) once the sheet is up
+	wnSettings({ row: wnRow, tell: wnTell, radioList, closeSheet, again });
 	const notifications = [h('h3', null, 'Notifications'),
 		h('div', { class: 'sub mb-3' }, 'Build tells you when a chat needs you (a question, an approval, a secret form) or stops with an error, and, for chats set to Everything, when work finishes. An open page shows a toast instead; each chat’s bell can change this.'),
 		NATIVE_APP ? nativePushBox(again)
@@ -317,7 +319,7 @@ async function appSettingsSheet(o) {
 			h('button', { class: 'btn', type: 'button', onclick: () => saveNs({ quiet: { from: qFrom.value, to: qTo.value } }, 'Quiet hours saved.') }, ns.quiet ? 'Change' : 'Set'),
 			ns.quiet ? h('button', { class: 'btn', type: 'button', onclick: () => saveNs({ quiet: null }, 'Quiet hours off.') }, 'Turn off') : null),
 		pu.devices.length ? [h('div', { class: 'sub mt-3 mb-1' }, 'Signed up:'), pu.devices.map((d) => h('div', { class: 'kv' }, h('span', { class: 'ol' }, h('b', null, d.device || 'A device'), h('span', null, `added ${ago(d.createdAt)}${d.lastOkAt ? ` · last reached ${ago(d.lastOkAt)}` : ''}`)),
-			h('button', { class: 'pill-btn', type: 'button', onclick: async () => { if (!(await askConfirm({ title: `Stop notifications to ${d.device || 'this device'}?`, ok: 'Stop', danger: true }))) return; if (sub && sub.endpoint.startsWith(d.endpoint)) await sub.unsubscribe().catch(() => {}); await api('POST', '/api/push/remove', { id: d.id }).catch(fail); again(); } }, 'Remove')))] : null, pushLogBox(pu)];
+			h('button', { class: 'pill-btn', type: 'button', onclick: async () => { if (!(await askConfirm({ title: `Stop notifications to ${d.device || 'this device'}?`, ok: 'Stop', danger: true }))) return; if (sub && sub.endpoint.startsWith(d.endpoint)) await sub.unsubscribe().catch(() => {}); await api('POST', '/api/push/remove', { id: d.id }).catch(fail); again(); } }, 'Remove')))] : null, pushLogBox(pu), wnTell];
 
 	// Who the box is signed in to Claude as. Asked after the sheet is up: the answer comes from running `claude auth status`.
 	// every Claude account this box runs (Ben, 2026-11-16: "show the login for both work and personal"), and Add profile
@@ -406,7 +408,7 @@ async function appSettingsSheet(o) {
 	const jobsPref = [h('h3', null, 'Scheduled job runs in the list'), radioList('Scheduled job runs in the list', [
 		{ value: false, name: 'Hide them', desc: 'The list says how many are hidden, with a button to show them. Search still finds them.', on: !sj },
 		{ value: true, name: 'Own section', desc: 'One folded "Scheduled runs" row under Pinned that opens into a row per job.', on: sj }], (it) => setSj(it.value)),
-		h('div', { class: 'sub' }, 'Runs of scheduled jobs and other claude -p runs (memory dream, calcutta, robinhood…). Also the button on the Recent label of the list. On all your browsers.')];
+		h('div', { class: 'sub' }, 'Runs of scheduled jobs and other claude -p runs (memory dream, backups, digests…). Also the button on the Recent label of the list. On all your browsers.')];
 	// the model new chats start on (Ben, 2026-11-17): stored as each new chat's own pick, so its sheet (⌃M) can still change it
 	const nmodels = S.models.length ? S.models : [{ value: 'default', name: 'Default' }, { value: 'opus', name: 'Opus' }, { value: 'sonnet', name: 'Sonnet' }, { value: 'haiku', name: 'Haiku' }];
 	// one pick per profile (Ben, 2026-11-17: "should have default model by profile"): the chips choose whose list is shown; a profile
@@ -548,7 +550,7 @@ async function appSettingsSheet(o) {
 		group('prompts', 'Prompts', false, sec('shared', h('h3', null, 'Shared prompt (every profile)'), shared), sec('system', h('h3', null, 'System prompts'), promptsSum)),
 		group('device', 'This device', false, iphone && sec('iphone', iphone), appWindow && sec('window', appWindow), fine && sec('media-open', mediaOpenPref()), keys && sec('keys', keys),
 			sec('address', h('h3', null, 'Address and version'), h('div', { class: 'sub' }, `Tailnet address ${me.ip || 'unknown'} · build ${window.BUILD_VERSION}`),
-				updatesBox(),
+				updatesBox(), wnRow,
 				h('div', { class: 'sub', id: 'about-version' }, `Version ${SITE.version || 'dev'}${SITE.channel ? ` · channel ${SITE.channel}` : ''}`),
 				h('button', { class: 'pill-btn mt-3', type: 'button', onclick: reloadApp }, 'Reload app'), h('button', { class: 'pill-btn mt-3', type: 'button', onclick: () => { ctx.resetHints?.(); toast('Gesture hints will show again.'); } }, 'Show gesture hints again')),
 			sec('hold', restartHold)),

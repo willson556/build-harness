@@ -66,7 +66,7 @@ export const EVENT_TYPES = {
 	// the stream's own frames (server.mjs GET /api/sessions/<id>/events, lib/http.mjs)
 	hello: { meaning: 'first frame of a connection: version, log epoch and whether the page must start over', fields: 'version epoch reset older status partial project models', stored: false, via: 'stream' },
 	caughtup: { meaning: 'the replay is complete; live events follow', fields: '', stored: false, via: 'stream' },
-	beat: { meaning: 'keep-alive every 15 s, carries the page version', fields: 'version', stored: false, via: 'stream' },
+	beat: { meaning: 'keep-alive every 15 s, carries the page version and the newest What\'s new entry worth a toast', fields: 'version notes', stored: false, via: 'stream' },
 	status: { meaning: 'the whole View.status() object, after any change', fields: 'status', stored: false, via: 'log' },
 	// the conversation
 	user: { meaning: `a message ${USER_NAME} sent`, fields: 'uuid text images files midTurn command delivery', stored: true, via: 'log' },
@@ -106,7 +106,8 @@ export const EVENT_TYPES = {
 // t -> { meaning, fields }. GET /api/feed: every open page, about all chats.
 export const FEED_TYPES = {
 	version: { meaning: 'first frame: the page version (a page on another hash reloads)', fields: 'version' },
-	beat: { meaning: 'keep-alive every 15 s; a feed silent for 40 s is reopened', fields: 'version' },
+	beat: { meaning: 'keep-alive every 15 s; a feed silent for 40 s is reopened; notes = the newest What\'s new entry worth a toast', fields: 'version notes' },
+	notes: { meaning: 'What\'s new (lib/release-notes.mjs): an entry worth a toast arrived, or entries were marked seen', fields: 'id seen version' },
 	changed: { meaning: 'the chat list or a chat changed (debounced 150 ms): reload the list', fields: '' },
 	restart: { meaning: 'build is restarting or restart state changed', fields: '' },
 	tools: { meaning: 'the tools and connectors list of an account changed', fields: 'account' },

@@ -5,7 +5,7 @@ build's app runs in Docker Desktop on Windows. Claude Code runs either inside th
 
 ## Install
 
-**One line.** `install.ps1` on its own (not inside an unpacked bundle) downloads the release bundle, checks its SHA-256, unpacks it
+**One line.** `install.ps1` on its own (not inside an unpacked bundle) downloads the release bundle, checks its signature (an ECDSA signature of the checksum list, against the key built into the script; `-InsecureNoVerify` skips it) and its SHA-256, unpacks it
 into `%USERPROFILE%\build` (`-Dir FOLDER` picks another; an existing `.env` and your data are kept) and runs the `install.ps1`
 inside, with your other options. Nothing in an existing install is touched until the download has been checked.
 

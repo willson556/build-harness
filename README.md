@@ -27,21 +27,29 @@ Needs Docker with Compose 2.24 or newer, and a Claude subscription (or an API ke
 **Linux** (Mac and Windows: see below), one line:
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/xbenng/build-harness/main/install.sh | bash -s -- --channel edge
+```
+
+This installs the newest release (edge). Once a release has been promoted to stable, the short form installs that one instead:
+
+```bash
 curl -fsSL https://github.com/xbenng/build-harness/releases/latest/download/install.sh | bash
 ```
 
-It downloads the latest *stable* release into `~/build` (`--dir` picks another folder), then runs the installer, which asks a few
-questions, writes `.env` (with `UPDATE_CHANNEL=stable`), pulls the images and starts the stack. Add options after `bash -s --`,
+It downloads the release into `~/build` (`--dir` picks another folder), then runs the installer, which asks a few
+questions, writes `.env` (with `UPDATE_CHANNEL` = the channel), pulls the images and starts the stack. Add options after `bash -s --`,
 for example `| bash -s -- --mode host --channel edge`. Edge is every release that passes the checks; stable is an edge release
 that has run for a day without trouble. To update, run the same line again: it unpacks the new release over the folder, keeps `.env` and your data, moves the pinned image version up, and waits for running chats to finish.
 
 **Updates by themselves.** The stack includes a small `updater` container (the only one with the Docker socket; it only pulls images and restarts this project). It reads the release list for your channel every hour and, inside the update window (01:00-06:00 local time) or after 30 quiet minutes, downloads the release, waits until no chat or job is busy (new messages wait; at most 45 minutes, then it tries again later), replaces the compose files and installers in the folder (never `.env`, your data or projects), restarts, checks the new version works, and puts the old one back if it does not. Settings → This device → Address and version → Updates shows the version, the channel (stable or edge), what is new, the history, and has Update now and Pause. `UPDATE_MODE` in `.env`: `auto` (default), `notify` (only tells you) or `off` (does nothing); delete the `updater` service to remove it. In host mode the runner is not restarted by an update: when a release changes it, Settings says so and you re-run `install.sh`.
 
+**Releases are signed.** Each release list and each bundle's checksum has a signature (ECDSA P-256) that the one-line installer and the updater check against the public key in `release-keys/` (the installer carries a copy; it needs `openssl`, or `--insecure-no-verify` to skip the check), and the bundle names its images by digest, so what you run is what the maintainer released.
+
 From a clone instead: `git clone https://github.com/xbenng/build-harness.git build && cd build && ./install.sh` (builds nothing by itself: it
 pulls the images; add `--build` to build them here).
 
 **Mac:** Docker Desktop runs the stack in a VM, and the installer is still Linux-only, so use the bundle by hand: download
-`build-<version>.tar.gz` from the [latest release](https://github.com/xbenng/build-harness/releases/latest), unpack it, copy
+`build-<version>.tar.gz` from the newest release on the [Releases page](https://github.com/xbenng/build-harness/releases), unpack it, copy
 `.env.example` to `.env`, set `PUBLIC_ORIGIN`, and run `docker compose up -d`.
 **Windows:** Docker Desktop, then `install.ps1` from the bundle in PowerShell: see [Windows](#windows) below and
 [docs/windows.md](docs/windows.md), which also covers shared history and host mode (chats as Windows processes).
@@ -160,7 +168,7 @@ running.
 docker compose ps                 # status
 docker compose logs -f build      # logs
 docker compose down               # stop (data stays in ./data, ./home or your host folders)
-curl -fsSL https://github.com/xbenng/build-harness/releases/latest/download/install.sh | bash   # update (or: git pull && ./install.sh)
+curl -fsSL https://raw.githubusercontent.com/xbenng/build-harness/main/install.sh | bash   # update now (keeps your channel; the updater also does it by itself)
 ```
 
 Locked out by the passkey lock: delete `auth.json` in the data folder and restart.

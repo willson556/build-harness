@@ -207,10 +207,59 @@ function subagentSheet(sessionId, t) {
 	load();
 }
 
+// The output of a background command, with a small model's read of how it is going above it (Ben, 2026-12-16: "show a Haiku-written
+// summary of its status in addition to the raw output ... label it as an AI summary"; lib/task-summary.mjs). While the sheet is open
+// and the task runs, the output is re-read every 4 s; the summary is asked for again when the output changed (or a minute passed): the
+// server answers from its cache when nothing moved, paces its model calls and says when to ask again (`retryInMs`). Nothing while closed.
+const SUM_STATE = { progressing: ['Progressing', 'r-low'], waiting: ['Waiting', 'r-medium'], stuck: ['Looks stuck', 'r-high'], finished: ['Finished', 'r-low'], failed: ['Failed', 'r-high'], unclear: ['Unclear', 'r-none'] };
+const ago = (at) => { const s = Math.round((Date.now() - at) / 1000); return s < 10 ? 'just now' : s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+function sumBox() {
+	const badge = h('span', { class: 'ana-risk', hidden: true }), body = h('div', { class: 'ana-b pending' }, 'Summarising…');
+	const el = h('div', { class: 'ana tsum', role: 'group', 'aria-label': 'AI summary', 'aria-live': 'polite' }, h('div', { class: 'ana-h' }, h('span', null, 'AI summary'), badge), body);
+	return Object.assign(el, { _badge: badge, _body: body, _had: false });
+}
+function paintSum(el, r) {
+	const s = r.summary;
+	if (!s) { if (!el._had) { el._body.className = 'ana-b pending'; el._body.textContent = r.error || 'Summary unavailable'; } return; }
+	el._had = true;
+	const [label, cls] = SUM_STATE[s.state] || SUM_STATE.unclear;
+	el._badge.hidden = false; el._badge.className = `ana-risk ${cls}`; el._badge.textContent = label;
+	const row = (k, v) => (v ? h('div', { class: 'ana-row' }, h('b', null, k), ' ', v) : null);
+	const who = /haiku/i.test(r.model || 'haiku') ? 'Haiku' : r.model;
+	el._body.className = 'ana-b';
+	el._body.replaceChildren(...[h('div', { class: 'ana-sum' }, s.doing), row('Waiting on:', s.waitingOn), s.state === 'finished' || s.state === 'failed' ? null : row('Time left:', s.eta),
+		h('div', { class: 'ana-foot' }, `Written by ${who} from the command and its last output, ${ago(r.at)}. It can be wrong.${r.behind ? ' Updating…' : ''}`)].filter(Boolean));
+}
+
 async function taskOutputSheet(sessionId, t) {
-	const pre = h('pre', { class: 'outpre' }, 'Loading');
-	const load = async () => { try { const r = await api('POST', `/api/sessions/${sessionId}/task-output`, { taskId: t.id }); pre.textContent = r.text || '(nothing printed yet)'; pre.scrollTop = pre.scrollHeight; } catch (e) { pre.textContent = e.message; } };
-	openSheet(h('div', null, h('h2', null, t.description || 'Background task'), pre, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: load }, 'Refresh'), h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))));
+	const pre = h('pre', { class: 'outpre' }, 'Loading'), sum = sumBox();
+	openSheet(h('div', null, h('h2', null, t.description || 'Background task'), sum, pre, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => load(true) }, 'Refresh'), h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))));
+	const gen = app.sheetGen, gone = () => !pre.isConnected || $('sheet').hidden || app.sheetGen !== gen; // closeSheet() only hides the sheet
+	let shown = null, sumFor = null, sumAt = 0, sumHold = 0, sumFails = 0, sumBusy = false, sumOff = false, sumTimer = 0, poll = 0;
+	const askSum = async () => {
+		if (sumOff || sumBusy || gone()) return;
+		sumBusy = true; clearTimeout(sumTimer); const asked = shown; sumAt = Date.now();
+		try {
+			const r = await api('POST', `/api/sessions/${sessionId}/task-summary`, { taskId: t.id }); if (gone()) return;
+			if (r.off) { sumOff = true; sum.hidden = true; return; }
+			sumFor = asked; paintSum(sum, r);
+			sumFails = r.error ? sumFails + 1 : 0; const wait = (r.retryInMs || 15_000) * (r.error ? 2 ** sumFails : 1); sumHold = Date.now() + wait; // the server makes one call per 15 s per task at most: no point asking sooner; failing: back off
+			if (r.retryInMs && (r.behind || !r.summary) && sumFails < 3) sumTimer = setTimeout(() => { sumFor = null; askSum(); }, wait + 250); // stop after 3 failures (Refresh asks again)
+		} catch { sumFails++; sumHold = Date.now() + 15_000 * 2 ** sumFails; if (!gone()) paintSum(sum, { error: 'Summary unavailable' }); } finally { sumBusy = false; }
+	};
+	const load = async (force) => {
+		clearTimeout(poll); if (gone()) return; let running = false;
+		try {
+			const r = await api('POST', `/api/sessions/${sessionId}/task-output`, { taskId: t.id }); if (gone()) return;
+			running = Boolean(r.running);
+			const text = r.text || '(nothing printed yet)';
+			if (text !== shown) { const atEnd = shown == null || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; pre.textContent = text; shown = text; if (atEnd) pre.scrollTop = pre.scrollHeight; }
+		} catch (e) { if (gone()) return; pre.textContent = e.message; shown = null; }
+		const want = shown !== sumFor || (running && Date.now() - sumAt > 60_000);
+		if (force === true) askSum();
+		else if (want && sumFails < 3) { if (Date.now() >= sumHold) askSum(); else if (!sumBusy) { clearTimeout(sumTimer); sumTimer = setTimeout(askSum, sumHold - Date.now() + 50); } } // held: ask when the hold ends (a task that just ended still gets its last summary)
+		if (running) poll = setTimeout(load, 4000);
+	};
 	load();
 }
 

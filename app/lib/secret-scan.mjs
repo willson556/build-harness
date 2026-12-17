@@ -15,6 +15,7 @@ const PATTERNS = [
 	['GitHub token', /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b/g],
 	['GitLab token', /\b(glpat-[A-Za-z0-9_-]{20,})\b/g],
 	['Slack token', /\b(xox[abposr]-[A-Za-z0-9-]{10,})\b/g],
+	['Slack token', /\b(xapp-\d-[A-Za-z0-9]{2,}-\d+-[A-Za-z0-9]{10,})\b/g], // an app-level token
 	['Slack webhook', /(https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]{20,})/g],
 	['Discord webhook', /(https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{20,})/g],
 	['Stripe key', /\b((?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})\b/g],
@@ -71,8 +72,13 @@ const RANDOM = /(?<![A-Za-z0-9+/_=-])([A-Za-z0-9+/_-]{32,200}={0,2})(?![A-Za-z0-
 function entropy(s) { const f = new Map(); for (const c of s) f.set(c, (f.get(c) || 0) + 1); let e = 0; for (const n of f.values()) { const p = n / s.length; e -= p * Math.log2(p); } return e; }
 const randomLooking = (s) => !/^sha(1|256|384|512)-/i.test(s) && !((/[._-]/.test(s) || s.length < 40) && /[A-Za-z]{3,}\/[A-Za-z]{3,}/.test(s)) && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s) && !/^[0-9a-f-]+$/i.test(s) && !/^[A-Za-z]+[-_][A-Za-z_-]+$/.test(s) && entropy(s) >= 4.3; // not an SRI hash or a path (a long pure-base64 run with slashes is not a path)
 
+/* The vendor-token kinds only (a fixed prefix, almost no false positives): what the public export is scanned for (scripts/scan-export-secrets.mjs).
+   The "name = value" and random-string kinds would flag ordinary source code, so they stay out of this one. */
+const TOKEN_KIND = /^(?:Private key|AWS access key|GitHub token|GitLab token|Slack (?:token|webhook)|Discord webhook|Stripe key|Google (?:API key|OAuth secret|OAuth token)|Anthropic API key|OpenAI API key|Hugging Face token|npm token|PyPI token|SendGrid key|Twilio key|Telegram bot token|ntfy token|Tailscale key|DigitalOcean token)$/;
+export function scanTokens(text) { return scanText(text, TOKEN_KIND); }
+
 /* text -> [{ kind, line, sample }] (at most 50, in order of appearance; one per value). Linear in the text: line numbers in one pass. */
-export function scanText(text) {
+export function scanText(text, only = null) {
 	text = String(text ?? '');
 	const out = [], seen = new Set();
 	const add = (kind, at, value) => {
@@ -80,6 +86,7 @@ export function scanText(text) {
 		out.push({ kind, at, sample: kind === 'Private key' ? (value.startsWith('-----') ? 'a PEM private key block' : 'a private key') : mask(value) });
 	};
 	for (const [kind, re] of PATTERNS) {
+		if (only && !only.test(kind)) continue;
 		re.lastIndex = 0;
 		for (let m; (m = re.exec(text));) {
 			if (m[0].length === 0) { re.lastIndex++; continue; }
@@ -88,10 +95,14 @@ export function scanText(text) {
 			add(kind, m.index, v);
 		}
 	}
+	if (only) return finish(out, text);
 	CARD.lastIndex = 0;
 	for (let m; (m = CARD.exec(text));) { const d = m[0].replace(/[ -]/g, ''); if (d.length >= 13 && d.length <= 19 && luhn(d) && !/^(\d)\1+$/.test(d)) add('Payment card number', m.index, d); }
 	RANDOM.lastIndex = 0; let rnd = 0;
 	for (let m; (m = RANDOM.exec(text)) && rnd < 10;) if (!seen.has(m[1]) && ![...seen].some((s) => s.includes(m[1]) || m[1].includes(s)) && randomLooking(m[1])) { add('Random-looking string (a key?)', m.index, m[1]); rnd++; }
+	return finish(out, text);
+}
+function finish(out, text) {
 	out.sort((a, b) => a.at - b.at);
 	// line numbers: one walk over the text for all findings (sorted by place)
 	const res = out.slice(0, MAX_FINDINGS); let line = 1, k = 0;

@@ -318,7 +318,8 @@ html.wide-tables .log .prose .tblbox.over > .tablewrap > table, html.wide-tables
 .card .ana.high { border-color: var(--bad); }
 .ana-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: var(--fs-13); color: var(--muted); margin-bottom: 4px; }
 .ana-risk { font-size: var(--fs-12); font-weight: 700; padding: 1px 8px; border-radius: var(--r-pill); color: var(--on-accent); }
-.ana-risk.r-low { background: var(--ok); } .ana-risk.r-medium { background: var(--warn); } .ana-risk.r-high { background: var(--bad); }
+.ana-risk.r-low { background: var(--ok); } .ana-risk.r-medium { background: var(--warn); } .ana-risk.r-high { background: var(--bad); } .ana-risk.r-none { background: var(--muted); }
+.ana.tsum { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--sunken); font-size: var(--fs-14); }
 .ana-b.pending { color: var(--muted); }
 .ana-sum { font-weight: 600; margin-bottom: 4px; }
 .ana-row { margin-top: 2px; } .ana-row b { font-weight: 600; }
@@ -598,9 +599,9 @@ input, textarea, select { font-size: max(16px, 1em); }
 .compactlist { margin-top: var(--sp-2); }
 .cpick { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
 .cpick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.cpick .btn-chip { font-weight: 500; color: var(--fg); }
-.cpick .btn-chip.on { background: var(--surface); border-color: var(--line-strong); font-weight: 600; }
-.cpick .btn-chip:focus-visible, .cpick-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cpick .btn-chip, .mv-chips .btn-chip { font-weight: 500; color: var(--fg); }
+.cpick .btn-chip.on, .mv-chips .btn-chip.on { background: var(--surface); border-color: var(--line-strong); font-weight: 600; }
+.cpick .btn-chip:focus-visible, .mv-chips .btn-chip:focus-visible, .cpick-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cpick-own { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .cpick-in { width: 8em; flex: none; }
 .cpick-err { color: var(--bad); margin-top: 4px; }
@@ -779,13 +780,13 @@ input, textarea, select { font-size: max(16px, 1em); }
 	.view-head > .vbtn:first-child { left: -8px; width: 34px; }
 	.view-head > .vclose { right: -8px; width: 38px; }
 	.view-head > .vsplitbtn { right: 30px; width: 36px; }
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) { flex-direction: column; }
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) > .viewer { position: relative; inset: auto; z-index: var(--z-sticky); order: -1; flex: 0 0 calc(var(--vsplit, .45) * 100%); min-height: min(150px, 35%); max-height: max(35%, calc(100% - 210px)); /* a few lines of chat and the message box always fit, keyboard up or not (a very short screen splits 35/65) */ border-bottom: 1px solid var(--line); box-shadow: var(--shadow-2); animation: vshade-in .24s cubic-bezier(.2, .8, .2, 1); }
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) > #chat { flex: 1 1 0; min-height: 0; }
-	html:not(.popout) #app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) #top { display: none; } /* Ben, 2026-11-30: "dont need chat header displayed": the shade sits right on the transcript */
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) > .viewer { padding-top: env(safe-area-inset-top, 0px); } /* no header in the shade: the file starts under the status bar */
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) .view-head { display: none; } /* Ben, 2026-11-30: "just show the file at top, dont even show the file menu header bar" */
-	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging) .vshade-grip { position: relative; display: flex; align-items: center; gap: 2px; flex: none; height: 34px; padding: 0 6px; margin-top: -1px; cursor: row-resize; touch-action: none; background: var(--bg); border-top: 1px solid var(--line); }
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) { flex-direction: column; }
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) > .viewer { position: relative; inset: auto; z-index: var(--z-sticky); order: -1; flex: 0 0 calc(var(--vsplit, .45) * 100%); min-height: min(150px, 35%); max-height: max(35%, calc(100% - 210px)); /* a few lines of chat and the message box always fit, keyboard up or not (a very short screen splits 35/65) */ border-bottom: 1px solid var(--line); box-shadow: var(--shadow-2); animation: vshade-in .24s cubic-bezier(.2, .8, .2, 1); }
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) > #chat { flex: 1 1 0; min-height: 0; }
+	html:not(.popout) #app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) #top { display: none; } /* Ben, 2026-11-30: "dont need chat header displayed": the shade sits right on the transcript */
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) > .viewer { padding-top: env(safe-area-inset-top, 0px); } /* no header in the shade: the file starts under the status bar */
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) .view-head { display: none; } /* Ben, 2026-11-30: "just show the file at top, dont even show the file menu header bar" */
+	#app.vsplit.viewing:not(.boarding, .jobsing, .terming, .vizing, .desking, .memming, .mtging, .wning) .vshade-grip { position: relative; display: flex; align-items: center; gap: 2px; flex: none; height: 34px; padding: 0 6px; margin-top: -1px; cursor: row-resize; touch-action: none; background: var(--bg); border-top: 1px solid var(--line); }
 	.vshade-grip::before { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 4px; border-radius: var(--r-4); background: var(--muted); opacity: .55; pointer-events: none; }
 	.vshade-grip .vsgap { flex: 1; align-self: stretch; }
 	.vshade-grip .vslive { min-width: 0; overflow: hidden; }
@@ -1634,6 +1635,7 @@ html.userfont body, html[data-theme="obsidian"].userfont body { font-family: var
 .meetpill.rec .mdot { background: var(--bad); }
 .meetpill.talk .mdot { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 5px color-mix(in srgb, var(--bad) 35%, transparent); }
 .meetpill.away { max-width: 260px; }
+.meetpill.away[style*="--mc"] { --accent: var(--mc); --accent-soft: color-mix(in srgb, var(--mc) 24%, var(--bg)); --accent-fg: #14131a; } /* the meeting chat's colour (js/convo.js): its pill, border, recording-dot ring and card count, as paintAccent() mixes them; identicon colours are light, so dark text on the count */
 .meetpill.away .ml { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 899px) { .meetpill.away { max-width: 150px; } } /* a phone header: the title keeps room */
 .meetpill.err { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
@@ -2555,6 +2557,7 @@ html[data-theme="obsidian"] .startedchat { color: color-mix(in srgb, var(--pc, v
 #log .steps [data-at] { --ts-in: 20px; } /* a step sits inside its group's indent (8 px margin + 10 px padding + 2 px line) */
 @media (hover: hover) { #log [data-at]:hover::before { opacity: 1; } }
 #log.ts-all [data-at]::before { opacity: 1; }
+#log.ts-all:is(.ts-gutter, .ts-slide) [data-at][data-dup]:not(:hover)::before { opacity: 0; } /* same minute as the row before: blank */
 #log:not(.ts-gutter) [data-at]::before { content: attr(data-ts1); top: -10px; right: 6px; padding: 1px 8px; border-radius: var(--r-8); background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow-1); text-align: left; white-space: nowrap; }
 #log:not(.ts-gutter) .steps [data-at]::before { top: -6px; }
 #log:not(.ts-gutter).ts-slide [data-at]::before { content: attr(data-ts); white-space: pre; top: 3px; right: auto; left: calc(100% + 10px); padding: 0; border: 0; background: none; box-shadow: none; }
@@ -2807,7 +2810,7 @@ html[data-theme="obsidian"] .prose.reply.pinnedmsg { border-left-color: var(--ac
 #sessions.keyhints .srow .dot { z-index: 3; } /* the working / waiting / unread badge stays readable over the number's plate */
 
 /* the memory explorer (#/projects, js/memory.js; 2026-11-30) */
-#app.memming > #chat, #app.memming > .viewer, #app.mtging > #chat, #app.mtging > .viewer { display: none; }
+#app.memming > #chat, #app.memming > .viewer, #app.mtging > #chat, #app.mtging > .viewer, #app.wning > #chat, #app.wning > .viewer { display: none; }
 .mm-top .mm-filter { flex: 1 1 160px; max-width: 320px; margin: 0; padding: 6px 12px; font-size: var(--fs-14); border-radius: var(--r-8); }
 .mm-m { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-13); color: var(--muted); margin-top: 4px; }
 .mm-cap.warn { color: var(--warn); } .mm-cap.bad { color: var(--bad); font-weight: 600; }
@@ -2817,6 +2820,14 @@ html[data-theme="obsidian"] .prose.reply.pinnedmsg { border-left-color: var(--ac
 .mm-gap:hover, .mm-target:hover, .mm-nrow:hover { background: var(--sunken); }
 .mm-gap b, .mm-target b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .mm-lefts > summary { cursor: pointer; list-style: none; } .mm-lefts > summary::-webkit-details-marker { display: none; } .mm-lefts > summary > b { font-weight: inherit; } .mm-lefts > summary > b::before { content: '▸ '; } .mm-lefts[open] > summary > b::before { content: '▾ '; }
+/* the list's folder tree (js/memory-tree.js): a folder with projects inside is a fold, its contents indented under a thin guide line */
+.mm-tree { margin-top: 8px; }
+.mm-tsum { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px; border-radius: var(--r-8); cursor: pointer; list-style: none; font-size: var(--fs-14); }
+.mm-tsum::-webkit-details-marker { display: none; } .mm-tsum:hover { background: var(--sunken); } .mm-tsum:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mm-tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mm-tn::before { content: '▸ '; color: var(--muted); } .mm-tree[open] > .mm-tsum .mm-tn::before { content: '▾ '; }
+.mm-tsum .jb-st { margin-left: auto; } .mm-tw { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.mm-tree-b { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); }
+.mm-tree-b > .jb-grid:first-child { margin-top: 4px; }
 .mm-left { padding: 8px 2px; border-bottom: 1px solid var(--line); }
 .mm-lh { display: flex; align-items: center; gap: 8px; min-width: 0; } .mm-lh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-folder { display: block; font-size: var(--fs-11); color: var(--muted); overflow-wrap: anywhere; margin: 4px 0 6px; }
@@ -3399,3 +3410,30 @@ html.shine[data-theme="obsidian"] .upace.upace > :is(.ubar, .bar) > i.heat { bac
 #pair-sheet .pair-code.used { color: var(--muted-2); text-decoration: line-through; }
 #pair-sheet .pair-note { text-align: center; margin-top: var(--sp-1); }
 #pair-sheet .row .field { margin-bottom: 0; flex: 1; min-width: 0; }
+
+/* What's new (#/whats-new, js/whats-new.js; 2026-12-15): a centred column like the transcript, the unseen bar is the straight ::before one */
+#wn-menu { display: none; }
+@media (max-width: 899px) { #wn-menu { display: inline-flex; } }
+.wn-chips { display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; flex: none; width: 100%; max-width: 760px; margin-inline: auto; box-sizing: border-box; }
+.wn-chips .chip-f { white-space: nowrap; padding: 4px 12px; }
+.wn-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 24px; width: 100%; max-width: 760px; margin-inline: auto; box-sizing: border-box; }
+.wn-day { margin: 16px 0 4px; font-size: var(--fs-13); font-weight: 600; color: var(--muted); }
+.wn-entry { position: relative; padding: 8px 0 8px 12px; border-bottom: 1px solid var(--line); }
+.wn-entry.unseen::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: var(--bar-w); border-radius: 2px; background: var(--accent); pointer-events: none; }
+.wn-eh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-13); }
+.wn-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.wn-meta { color: var(--muted); font-size: var(--fs-12); } .wn-sha { font: var(--fs-11) var(--mono, ui-monospace, monospace); color: var(--muted); }
+.wn-note { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 8px 0; font-size: var(--fs-14); min-width: 0; }
+.wn-note.gen .wn-text { font-style: italic; } .wn-sum { color: var(--muted); font-size: var(--fs-12); }
+.wn-text { overflow-wrap: anywhere; min-width: 0; }
+.wn-area { justify-self: start; } .wn-area.fixed { color: var(--ok); }
+.wn-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 8px 72px; font-size: var(--fs-13); }
+.wn-subject { font: var(--fs-12) var(--mono, ui-monospace, monospace); color: var(--muted); overflow-wrap: anywhere; }
+.wn-chat { color: var(--accent); font-weight: 600; }
+.wn-quiet { font-size: var(--fs-13); color: var(--muted); padding: 4px 0; } .wn-quiet summary { cursor: pointer; }
+.wn-pend { padding: 4px 0; } .wn-older { text-align: center; padding: 16px 0; }
+.wn-count { margin-left: 8px; }
+.wn-toast { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+/* Move chat: profile chips above the project box (js/chat-sheets.js moveSheet, 2026-12-16; the chips share .cpick's chip rules) */
+.mvsheet .mv-label { font-size: var(--fs-11); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
+.mvsheet .mv-chips { display: flex; flex-wrap: wrap; gap: 8px; }

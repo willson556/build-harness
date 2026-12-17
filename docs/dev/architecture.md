@@ -117,7 +117,7 @@ stdio back. On Windows, `runner/windows/build-runner.mjs` speaks the same protoc
 
 Optional compose overlays: `compose.history.yaml` shares the host's Claude Code history with the container (macOS and
 Linux), `compose.history-windows.yaml` does the same for a Windows host with path mapping. The `https` compose profile adds a Caddy TLS
-proxy (`install.sh --access caddy`). The images are built by `.github/workflows/images.yml` for `linux/amd64` and `linux/arm64`.
+proxy (`install.sh --access caddy`). The images are built for `linux/amd64` and `linux/arm64` by the maintainer's release pipeline (gated, scanned, then pushed to GHCR); this repository has no workflow that builds or pushes images.
 
 ## The page
 

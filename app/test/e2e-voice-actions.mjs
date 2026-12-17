@@ -39,9 +39,9 @@ ok(await p.evaluate(() => location.hash.startsWith('#/board')), 'show board: wen
 await act({ action: 'show', what: 'close', cur: id }); await p.waitForTimeout(300);
 ok(await p.evaluate((id) => location.hash === `#/s/${id}`, id), 'close: back to the chat from the board');
 
-await p.evaluate((id) => import('/js/voice-actions.js').then((m) => m.chip({ text: 'Switching to Job search plan.', heard: 'next chat', decision: 7, undo: true, ms: 20000, session: id }, { S: { current: id } })), id);
+await p.evaluate((id) => import('/js/voice-actions.js').then((m) => m.chip({ text: 'Switching to Kitchen remodel plan.', heard: 'next chat', decision: 7, undo: true, ms: 20000, session: id }, { S: { current: id } })), id);
 const chipText = await p.locator('.vchip').textContent().catch(() => '');
-ok(/Voice: Switching to Job search plan\./.test(chipText) && /Undo/.test(chipText) && /Send as message/.test(chipText), `chip shows the words and both buttons (${chipText})`);
+ok(/Voice: Switching to Kitchen remodel plan\./.test(chipText) && /Undo/.test(chipText) && /Send as message/.test(chipText), `chip shows the words and both buttons (${chipText})`);
 await p.locator('.vchip button', { hasText: 'Send as message' }).click(); await p.waitForTimeout(300);
 ok(corrected.length === 1 && corrected[0].body.decision === 7 && corrected[0].body.how === 'message' && corrected[0].url.includes(id), 'chip: Send as message posts the decision to /api/voice/correct');
 ok(!(await p.locator('.vchip').count()), 'chip: gone after the tap');

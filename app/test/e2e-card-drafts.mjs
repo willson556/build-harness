@@ -29,7 +29,7 @@ const until = async (f, t = 4000) => { const d = Date.now() + t; for (;;) { cons
 const SECRET = 'hunter2-Zq9-not-a-real-key';
 const status = (id) => ({ id, cwd: '/tmp/render-test', epoch: 'ep1', awake: true, state: 'idle', bgTasks: [], pending: [], queued: [], model: 'claude-haiku-4-5-20251001', chosen: null, mode: 'bypassPermissions', context: null, title: id === A ? 'Chat A' : 'Chat B', since: null, activity: null });
 const Q = (question, header, labels, multiSelect = false) => ({ question, header, multiSelect, options: labels.map((label) => ({ label, description: `About ${label}.` })) });
-const QS = [Q('Which database?', 'Database', ['Postgres', 'SQLite', 'MySQL']), Q('Which features?', 'Features', ['Auth', 'Search', 'Export'], true), Q('Deploy where?', 'Hosting', ['vm100', 'Pi', 'Cloud'])];
+const QS = [Q('Which database?', 'Database', ['Postgres', 'SQLite', 'MySQL']), Q('Which features?', 'Features', ['Auth', 'Search', 'Export'], true), Q('Deploy where?', 'Hosting', ['Server', 'Pi', 'Cloud'])];
 let seq = 0; const H = (ev) => ({ ...ev, seq: ++seq });
 const hist = {
 	[A]: [H({ t: 'user', uuid: 'u1', text: 'set it up' }), H({ t: 'question', reqId: 'q1', async: true, questions: QS })],

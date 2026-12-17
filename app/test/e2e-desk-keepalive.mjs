@@ -13,7 +13,7 @@
 import { chromium, webkit } from 'playwright';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
-// WebKit needs Playwright's own WebKit build (not on vm100 as of 2026-11-30), so Chromium unless asked
+// WebKit needs Playwright's own WebKit build (not on the maintainer's server as of 2026-11-30), so Chromium unless asked
 const [BASE, LOG, SECS = '60', WHICH = 'chromium'] = process.argv.slice(2);
 if (!BASE || !LOG) { console.error('usage: e2e-desk-keepalive.mjs <base> <server.log> [seconds] [chromium|webkit|chromium,webkit]'); process.exitCode = 2; }
 else {

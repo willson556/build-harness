@@ -20,7 +20,7 @@ const MEDIA_OF = new Map(Object.entries(MEDIA_EXT).flatMap(([k, v]) => v.split('
 export const mediaOf = (name) => MEDIA_OF.get(path.extname(String(name).split(/[?#]/)[0]).slice(1).toLowerCase()) || null;
 const UPLOAD = /^\/(?:uploads|cache)\//;
 const STAT_BUDGET = 150, RETRY_MS = 15, POOL = Math.max(1, MAX_PROBES - 1), TTL = 30_000, DAY = 86400_000, CACHE_MAX = 5000, DEADLINE = 1200;
-const PRIVATE_HOST = /^(?:[^.:[\]]+|.*\.(?:local|localhost|lan|internal|home\.arpa)|\[?::1\]?|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+|169\.254\.[\d.]+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.[\d.]+)$/i; // a bare name (vm100), *.lan, tailnet 100.64/10 too // links to this machine or the home network: of no use out of context
+const PRIVATE_HOST = /^(?:[^.:[\]]+|.*\.(?:local|localhost|lan|internal|home\.arpa)|\[?::1\]?|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+|169\.254\.[\d.]+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.[\d.]+)$/i; // a bare name (myserver), *.lan, tailnet 100.64/10 too // links to this machine or the home network: of no use out of context
 const isPrivate = (href) => { try { return PRIVATE_HOST.test(new URL(href).hostname); } catch { return true; } };
 
 // every word in the name / link text / path: 3 for a name start, 2 name or link text, 1 path; null when a word is nowhere

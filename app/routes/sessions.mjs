@@ -15,6 +15,7 @@ import { moveFolder } from '../lib/folders.mjs';
 import { askBtw } from '../lib/btw.mjs';
 import { askChat } from '../lib/askchat.mjs';
 import { setCompact, compactNow } from '../lib/compaction.mjs';
+import { readTail, taskSummary } from '../lib/task-summary.mjs';
 
 // the names server.mjs hands over that are defined after the table is built (shares, suggestions, ctlWhen) arrive as functions
 export function sessionsRoutes({ chat, store, sections = null, auth, wakes, watcher, records, bgReplies, UUID, defaults = null, moveRoots, pageVersion, HISTORY_TAIL, historyCut, LOCK_LOCAL, suggestions, suggestionList, suggestPing, shares, shareOf, ctlWhen }) {
@@ -357,7 +358,11 @@ export function sessionsRoutes({ chat, store, sections = null, auth, wakes, watc
 			await v.live?.q.stopTask(String(b.taskId)); return json(res, 200, { ok: true });
 		}), { where }],
 		['POST', '/api/sessions/:id/task-output/**', postOnly(async ({ res, v, b }) => {
-			const file = v.live?.taskOutputs.get(String(b.taskId)); if (!file) throw new HttpError(404, 'No output file is known for that task.'); const buf = await fs.readFile(file).catch(() => Buffer.alloc(0)); return json(res, 200, { text: buf.subarray(Math.max(0, buf.length - 16000)).toString('utf8'), bytes: buf.length });
+			const id = String(b.taskId), file = v.live?.taskOutputs.get(id); if (!file) throw new HttpError(404, 'No output file is known for that task.'); const t = await readTail(file).catch(() => ({ text: '', bytes: 0 })); return json(res, 200, { text: t.text, bytes: t.bytes, running: Boolean(v.live?.tasks?.has(id)) });
+		}), { where }],
+		// a small model's read of a background command's status, beside its raw output (Ben, 2026-12-16; lib/task-summary.mjs)
+		['POST', '/api/sessions/:id/task-summary/**', postOnly(async ({ res, v, b }) => {
+			const r = await taskSummary(v.id, v.live, String(b.taskId)); if (!r) throw new HttpError(404, 'No output file is known for that task.'); return json(res, 200, r);
 		}), { where }],
 		// a subagent's own conversation, read-only (Ben, 2026-11-16: tap it in the activity panel)
 		['POST', '/api/sessions/:id/subagent/**', postOnly(async ({ res, v, b }) => {

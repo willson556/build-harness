@@ -386,9 +386,9 @@ setInterval(tsRepaint, 5 * 60_000); document.addEventListener('visibilitychange'
 	let colLeft = 0; // the message column's left edge, from the chat's left edge
 	const measure = () => { const pad = parseFloat(getComputedStyle($log).paddingLeft) || 0; colLeft = Math.max(pad, ($log.clientWidth - 760) / 2); $log.classList.toggle('ts-gutter', colLeft >= GUTTER); };
 	new ResizeObserver(measure).observe($log); measure();
-	const narrow = () => !$log.classList.contains('ts-gutter');
+	const narrow = () => !$log.classList.contains('ts-gutter'); const markDups = () => { let prev = ''; for (const el of $log.querySelectorAll('[data-at]')) { const m = String(Math.floor(+el.dataset.at / 6e4)); if (m === prev) el.dataset.dup = ''; else delete el.dataset.dup; prev = m; } }; // all-times view: only the first row of each minute keeps its time
 	// slide: the phone's pinned view (narrow chat slides left, times on the right); the desktop hover shows them in place (Ben, 2026-11-23)
-	const setAll = (on, slide = false) => { $log.classList.toggle('ts-all', on); $log.classList.toggle('ts-slide', on && slide); };
+	const setAll = (on, slide = false) => { if (on && !$log.classList.contains('ts-all')) markDups(); $log.classList.toggle('ts-all', on); $log.classList.toggle('ts-slide', on && slide); };
 	// desktop: the margin, or a left bar: a rail, or within a few px of an element's own left border
 	const onBar = (e) => {
 		const x = e.clientX - $log.getBoundingClientRect().left;

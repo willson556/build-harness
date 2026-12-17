@@ -75,7 +75,7 @@ try {
 	for (let i = 0; i < 100 && !subs.size; i++) await sleep(100); await sleep(600);
 	push({ t: 'user', uuid: 'u1', text: 'set it up' });
 	push({ t: 'assistant', uuid: 'a1', blocks: [{ type: 'thinking', text: 'Line one of the thought.\nLine two.\nLine three.\nLine four.\nLine five.\nLine six, the reason for asking.', took: 1000, tokens: 50 }, { type: 'tool_use', id: 't1', name: 'AskUserQuestion', input: {} }] });
-	push({ t: 'question', reqId: 'q1', questions: [Q('Which database?', 'Database', ['Postgres', 'SQLite', 'MySQL', 'DuckDB']), Q('Which features?', 'Features', ['Auth', 'Search', 'Export', 'Billing'], true), Q('Deploy where?', 'Hosting', ['vm100', 'Pi', 'Cloud', 'Nowhere'])] });
+	push({ t: 'question', reqId: 'q1', questions: [Q('Which database?', 'Database', ['Postgres', 'SQLite', 'MySQL', 'DuckDB']), Q('Which features?', 'Features', ['Auth', 'Search', 'Export', 'Billing'], true), Q('Deploy where?', 'Hosting', ['Server', 'Pi', 'Cloud', 'Nowhere'])] });
 	await sleep(500);
 	check('a batch is answered right in the chat, no "Answer them" sheet', (await card(page).locator('.qform').count()) === 1 && (await page.locator('button', { hasText: 'Answer them' }).count()) === 0);
 	check('one dot per question and a counter', (await card(page).locator('.qdot').count()) === 3 && (await counter(page)) === '1 / 3', await counter(page));

@@ -160,7 +160,7 @@ test('pair from the PC, use the cookie on the remote port, CSRF, managing rules,
 	assert.equal(await Promise.race([feed2.closed, new Promise((r) => setTimeout(() => r('still open'), 300))]), 'still open');
 	assert.equal((await req(R, '/api/sessions', { headers: H })).status, 401);
 	assert.deepEqual((await req(s.PORT, '/api/push/state')).json.devices.map((d) => d.device).sort(), ['dev2', 'pc'], 'device 1\u2019s Web Push and app sign-ups went with it');
-	assert.match(s.log, /revoked "Renamed" \(\w{6}\), [1-9]\d* connection\(s\) closed/);
+	assert.match(s.log, /revoked "Renamed" \([\w-]{6}\), [1-9]\d* connection\(s\) closed/);
 	// "Forget this device" on the device itself: the answer arrives, the cookie is cleared, the connection closes
 	const self = await req(R, `/api/devices/${id2}/revoke`, { method: 'POST', body: {}, headers: { ...H2, origin: O } });
 	assert.equal(self.status, 200); assert.equal(self.json.pair, '/pair/'); assert.match(self.headers['set-cookie'][0], /^build_device=; .*Max-Age=0/); assert.equal(self.headers.connection, 'close');

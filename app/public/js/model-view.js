@@ -10,7 +10,7 @@ import { h } from '/js/core.js';
 const V3 = '/vendor/3d/';
 // what each extension is read as, and its size limit: meshes are cheap to show; a STEP file grows 10-50x when tessellated in WASM
 const FMT = { stl: 'stl', obj: 'obj', glb: 'glb', '3mf': '3mf', step: 'step', stp: 'step', iges: 'iges', igs: 'iges' };
-// (a 22 MB STEP assembly took 12 s and 1.3 GB to read on vm100); a phone gets lower limits, a tab there is killed sooner
+// (a 22 MB STEP assembly took 12 s and 1.3 GB to read on the maintainer's server); a phone gets lower limits, a tab there is killed sooner
 export const MODEL_CAP = { mesh: 150 << 20, cad: 30 << 20, phoneMesh: 60 << 20, phoneCad: 15 << 20 };
 const EDGE_MAX = 1_500_000, EDGE_AUTO = 300_000; // triangles: above the first Edges is not offered (EdgesGeometry runs on the main thread), above the second it is not the default
 const MERGE_OVER = 50; // a STEP assembly with more parts than this has its same-coloured parts merged: one draw call per colour

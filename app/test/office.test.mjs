@@ -1,5 +1,5 @@
 // lib/office.mjs: Word/PowerPoint to PDF, spreadsheets to HTML through LibreOffice in bwrap (Ben, 2026-12-02). The real conversions
-// run only where soffice and bwrap are installed (they are on vm100); the limits use a fake soffice and need neither.
+// run only where soffice and bwrap are installed (they are on the maintainer's server); the limits use a fake soffice and need neither.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { promises as fs, existsSync } from 'node:fs';

@@ -12,9 +12,11 @@
 import { h, api, toast, fail } from '/js/core.js';
 
 export const looksLikePath = (t) => /^(~(\/|$)|\/)/.test(t) || (t.includes('/') && !/\s/.test(t)); // keep in step with pathLike in lib/folders.mjs
-export const folderComplete = (newRow = null) => ({ test: looksLikePath, fetch: async (text) => {
+// `self` (Move, 2026-12-16): a typed folder ending in / gets a first row for that folder itself, so Tab into a project then Enter moves there
+export const folderComplete = (newRow = null, { self = false } = {}) => ({ test: looksLikePath, fetch: async (text) => {
 	const r = await api('GET', `/api/folders?q=${encodeURIComponent(text)}`);
 	const rows = r.items.map((it) => ({ name: it.show, desc: 'folder', path: it.path, fill: it.show + '/' }));
+	if (self && r.exists && /\/$|^~$/.test(text) && r.base) rows.unshift({ name: text.length > 1 ? text.replace(/\/$/, '') : text, desc: 'this folder', path: r.base });
 	const extra = !r.exists && !r.slow && newRow ? newRow(r, text) : null;
 	if (r.more) rows.push({ name: `${r.more} more`, desc: 'type more of the name', path: null, inert: true });
 	if (r.slow) rows.unshift({ name: 'The folder list is busy or slow', desc: 'type the whole path, or wait and type on', path: null, inert: true });

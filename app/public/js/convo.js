@@ -5,6 +5,7 @@
 // initConvo() runs. `stuck` is a `let` app.js reassigns, so it is written through `app`, never copied.
 import { h, $, api, trunc, toast, fail } from '/js/core.js';
 import { icon, iconSvg } from '/js/icons.js';
+import { identColor } from '/js/marks.js';
 export function initConvo(ctx) {
 const { app, S, $input, go, loadSessions, openById, paintSessions, readStop, sendText, grow, paintComposer, saveDraft, openViewer } = ctx;
 // conversation mode is on in a chat (Ben, 2026-11-18: "a little indicator to show conversation mode is on"): sound bars after the
@@ -163,6 +164,9 @@ function meetLayout() {
 	pill.hidden = !on && !away;
 	$('meetstart').hidden = on || Boolean(away) || !meetSt; pill.classList.toggle('away', Boolean(away)); pill.classList.toggle('off', hid);
 	pill.dataset.go = away?.dataset.id || '';
+	// a meeting in another chat wears that chat's colour (its identicon's, as its own header does when open), so it reads as that chat
+	// (Ben, 2026-12-16: "meeting pill when other chats focused should be the color of the meeting chat"); app.css .meetpill.away
+	if (away) pill.style.setProperty('--mc', identColor(away.dataset.id)); else pill.style.removeProperty('--mc');
 	pill.setAttribute('aria-pressed', String(on && !hid));
 	const awayTitle = away ? (S.sessions.find((x) => x.id === away.dataset.id)?.title || 'another chat') : '';
 	pill.querySelector('.ml').textContent = away ? `Meeting · ${awayTitle}` : 'Meeting';

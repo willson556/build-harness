@@ -88,10 +88,14 @@ if (want('drawer') || want('reload') || want('row')) {
 }
 
 /* ---- (d) open a long conversation and scroll it, (e) type 30 characters ---- */
-if (want('convo') || want('type')) {
+const SESSION = opt('session', ''); // the id of a long transcript on the instance (~10 MB makes a good test); no default
+if ((want('convo') || want('type')) && !SESSION) {
+	if (ONLY.length) { console.error('perf: convo and type need --session=<id> (a long conversation on that instance)'); process.exitCode = 1; }
+	else console.log('perf: convo and type skipped (pass --session=<id> to run them)');
+} else if (want('convo') || want('type')) {
 	const { ctx, page, cdp } = await mk();
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
-	const id = opt('session', 'de076f16-97d4-4261-bfe6-a83343dd4aed'); // a ~10 MB transcript on vm100; pass --session=<id> elsewhere
+	const id = SESSION;
 	if (want('convo')) {
 		const o = [], sc = [];
 		for (let i = 0; i < RUNS; i++) {

@@ -98,7 +98,7 @@ try {
 		await sleep(200);
 
 		check(`${run}: the sidebar's plan usage line is drawn`, (await page.locator('#usage .uline').count()) >= 1 && /42%/.test(await page.locator('#usage').textContent()));
-		if (kind === 'desktop') check('desktop: the vm100 meters are drawn', Boolean(await waitFor(() => page.locator('#hostbar .hm').count().then((n) => n === 3), { timeout: 6000 })));
+		if (kind === 'desktop') check('desktop: the host meters are drawn', Boolean(await waitFor(() => page.locator('#hostbar .hm').count().then((n) => n === 3), { timeout: 6000 })));
 		const ways = kind === 'desktop' ? ['gear', 'ctrl-comma', 'usage', 'failover'] : ['gear', 'usage', 'failover'];
 		for (const how of ways) { check(`${run}: App Settings opens by ${how}`, await openBy(how)); if (how !== ways.at(-1)) await close(); }
 		await waitFor(() => page.locator('#app-settings #prompt-summary .acct').count().then((n) => n > 0));

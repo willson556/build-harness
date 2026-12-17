@@ -9,19 +9,19 @@ const m = (t) => { const r = matchCommand(t); return r && (r.escape !== undefine
 
 console.log('-- commands');
 const yes = [
-	['switch to Nash Energy', ['switch', 'nash energy']],
-	['Switch to Nash Energy.', ['switch', 'nash energy']],
-	['Okay, build, switch to the nash energy chat please.', ['switch', 'nash energy chat']],
-	['hey build switch to chat called taxes', ['switch', 'taxes']],
+	['switch to Walsh Energy', ['switch', 'walsh energy']],
+	['Switch to Walsh Energy.', ['switch', 'walsh energy']],
+	['Okay, build, switch to the walsh energy chat please.', ['switch', 'walsh energy chat']],
+	['hey build switch to chat called boxes', ['switch', 'boxes']],
 	['open chat build voice', ['switch', 'build voice']],
-	['go to chat maple agent', ['switch', 'maple agent']],
-	['go to maple agent', ['switch', 'maple agent', true]],
-	['open maple agent', ['switch', 'maple agent', true]],
+	['go to chat birch agent', ['switch', 'birch agent']],
+	['go to birch agent', ['switch', 'birch agent', true]],
+	['open birch agent', ['switch', 'birch agent', true]],
 	['next chat', ['next', null]], ['Next chat.', ['next', null]], ['go to the next conversation', ['next', null]], ['switch to next chat', ['next', null]],
 	['previous chat', ['previous', null]], ['last chat', ['previous', null]], ['okay previous session please', ['previous', null]],
 	['back', ['back', null]], ['Go back.', ['back', null]], ['go back to the previous chat', ['back', null]],
 	['new chat', ['new', null]], ['Start a new chat.', ['new', null]], ['new conversation', ['new', null]],
-	['new chat in scratch', ['new', 'scratch']], ['start a new chat in the maple agent project', ['new', 'maple agent']],
+	['new chat in scratch', ['new', 'scratch']], ['start a new chat in the birch agent project', ['new', 'birch agent']],
 	["what's running", ['status', null]], ['What is running?', ['status', null]], ['status', ['status', null]], ["what's going on", ['status', null]],
 	['list chats', ['list', null]], ['list my chats', ['list', null]], ['show recent conversations', ['list', null]],
 	['pin this', ['pin', 'pin']], ['Pin this chat.', ['pin', 'pin']], ['unpin this', ['pin', 'unpin']],
@@ -30,8 +30,8 @@ const yes = [
 	['help', ['help', null]], ['what can I say', ['help', null]], ['What can I say?', ['help', null]], ['list commands', ['help', null]],
 	// looser phrasings (2026-11-17)
 	['go to my last chat', ['previous', null]], ['switch over to the next chat', ['next', null]], ['skip to the next chat', ['next', null]], ['go to the chat before this one', ['previous', null]],
-	['take me back', ['back', null]], ['switch over to nash energy', ['switch', 'nash energy']], ['pull up the taxes chat', ['switch', 'the taxes chat', true]],
-	['pull up chat taxes', ['switch', 'taxes']], ['take me to maple agent', ['switch', 'maple agent', true]], ['bring up taxes', ['switch', 'taxes', true]],
+	['take me back', ['back', null]], ['switch over to walsh energy', ['switch', 'walsh energy']], ['pull up the boxes chat', ['switch', 'the boxes chat', true]],
+	['pull up chat boxes', ['switch', 'boxes']], ['take me to birch agent', ['switch', 'birch agent', true]], ['bring up boxes', ['switch', 'boxes', true]],
 	['what chats do I have', ['list', null]], ['what are my chats?', ['list', null]], ['show me my conversations', ['list', null]],
 	["what's currently running", ['status', null]], ['status update', ['status', null]], ['is anything running', ['status', null]], ['What is running right now?', ['status', null]],
 	['say that again', ['reread', null]], ['Say it again.', ['reread', null]], ['read that one more time', ['reread', null]], ['what did you say', ['reread', null]],
@@ -61,63 +61,63 @@ check('every command has a doc line', COMMANDS.every((c) => c.doc), true);
 
 console.log('-- names');
 const rows = [
-	{ id: 'a', title: 'Nash Energy', project: 'nash-energy' },
-	{ id: 'b', title: 'Nash Energy dashboard redesign', project: 'nash-energy' },
-	{ id: 'c', title: 'Maple agent training log', project: 'maple-agent' },
+	{ id: 'a', title: 'Walsh Energy', project: 'walsh-energy' },
+	{ id: 'b', title: 'Walsh Energy dashboard redesign', project: 'walsh-energy' },
+	{ id: 'c', title: 'Birch agent training log', project: 'birch-agent' },
 	{ id: 'd', title: 'Fix the voice bar swipe', project: 'build-harness' },
-	{ id: 'e', title: 'Taxes 2026', project: 'Home' },
+	{ id: 'e', title: 'Boxes 2026', project: 'Home' },
 	{ id: 'f', title: 'Voice commands', project: 'build-harness' },
 	{ id: 'g', title: 'Check the file viewer', project: 'build-harness' }
 ];
 const ids = (x) => x.status === 'match' ? ['match', x.best.id] : x.status === 'ambiguous' ? ['ambiguous', x.candidates.map((c) => c.id).sort()] : ['none'];
 const r = (q) => ids(resolveChat(q, rows));
-check('exact title wins over a longer title containing it', r('nash energy'), ['match', 'a']);
-check('partial words', r('maple training'), ['match', 'c']);
-check('speech noise: near spelling', r('nash energies'), ['match', 'a']);
-check('misheard letter in a long word', r('maple agant'), ['match', 'c']);
-check('case and filler words', r('the Taxes chat'), ['match', 'e']);
-check('prefix of a word', r('tax'), ['match', 'e']);
-check('longer unique query picks the longer title', r('nash energy dashboard'), ['match', 'b']);
+check('exact title wins over a longer title containing it', r('walsh energy'), ['match', 'a']);
+check('partial words', r('birch training'), ['match', 'c']);
+check('speech noise: near spelling', r('walsh energies'), ['match', 'a']);
+check('misheard letter in a long word', r('birch agant'), ['match', 'c']);
+check('case and filler words', r('the Boxes chat'), ['match', 'e']);
+check('prefix of a word', r('box'), ['match', 'e']);
+check('longer unique query picks the longer title', r('walsh energy dashboard'), ['match', 'b']);
 check('several chats about equally: ambiguous', r('voice'), ['ambiguous', ['d', 'f']]);
-check('project name is a weaker signal (title match beats it)', r('maple agent'), ['match', 'c']);
+check('project name is a weaker signal (title match beats it)', r('birch agent'), ['match', 'c']);
 check('project-only word keeps both voice chats in play', r('build harness voice'), ['ambiguous', ['d', 'f']]);
 check('nothing matches', r('quantum gardening'), ['none']);
-check('one stray word no longer rules out a chat that matches the rest (hard command)', r('nash energy gardening'), ['match', 'a']);
-check('but most words unmatched do', r('nash quantum gardening'), ['none']);
+check('one stray word no longer rules out a chat that matches the rest (hard command)', r('walsh energy gardening'), ['match', 'a']);
+check('but most words unmatched do', r('walsh quantum gardening'), ['none']);
 check('ordinary sentence finds no chat', r('the other approach'), ['none']);
 const many = ['1', '2', '3', '4', '5'].map((i) => ({ id: i, title: `Report ${i}`, project: '' }));
 check('ambiguous candidates capped at 3', resolveChat('report', many).candidates.length, 3);
-check('filler words are ignored', r('the taxes one'), ['match', 'e']);
+check('filler words are ignored', r('the boxes one'), ['match', 'e']);
 check('empty query', nameScore('', 'x'), 0);
 check('filler-only query', nameScore('the chat', 'x'), 0);
 console.log('-- fuzzy names: speech-to-text mishearings, weighted coverage, phonetics, split/merged words, recency');
 {
 	const R = (id, title, project = 'Home', pinned = false) => ({ id, title, project, pinned });
 	const list = [
-		R('cur', 'Current thing'), R('models', 'Claude models comparison'), R('job', 'Job search plan'), R('nash', 'Nash Energy', 'nash-energy'),
+		R('cur', 'Current thing'), R('models', 'Claude models comparison'), R('job', 'Kitchen remodel plan'), R('nash', 'Walsh Energy', 'walsh-energy'),
 		R('opus', 'Opus 5 pricing'), R('eff', 'Effort levels for subagents'), R('bh', 'buildharness deploy script', 'build-harness'),
-		R('tax', 'Taxes 2026'), R('maple', 'Maple agent training log', 'maple-agent'), R('cal', 'Calcutta auction sheet'), R('fan', 'Fanatec CSL DD setup', 'vm100')
+		R('tax', 'Boxes 2026'), R('maple', 'Birch agent training log', 'birch-agent'), R('cal', 'Pasadena auction sheet'), R('fan', 'Lumatec XRL DD setup', 'devbox')
 	];
 	const heard = (q, rows = list, opts) => ids(resolveChat(q, rows, opts));
 	const table = [
-		['the job search one', 'job'], ['models chat', 'models'], ['claude model comparison', 'models'], ['the models comparison chat', 'models'],
-		['nash energies', 'nash'], ['nash energy', 'nash'], ['nasch energy', 'nash'], ['gnash energy', 'nash'],
+		['the kitchen remodel one', 'job'], ['models chat', 'models'], ['claude model comparison', 'models'], ['the models comparison chat', 'models'],
+		['walsh energies', 'nash'], ['walsh energy', 'nash'], ['walch energy', 'nash'], ['wolsh energy', 'nash'],
 		['focus', 'opus'], ['opus pricing', 'opus'], ['the opus chat', 'opus'], ['expert levels', 'eff'], ['expert', 'eff'], ['effort', 'eff'], ['sub agents effort', 'eff'],
 		['build harness deploy', 'bh'], ['buildharness', 'bh'], ['bill harness deploy', 'bh'], ['deploy script', 'bh'],
-		['taxis', 'tax'], ['tacks 2026', 'tax'], ['maple training', 'maple'], ['maple agent', 'maple'], ['mapel agent log', 'maple'],
-		['calcutta', 'cal'], ['cal cutter auction', 'cal'], ['fanatic', 'fan'], ['fanatec setup', 'fan'], ['fanatic csl', 'fan']
+		['boxis', 'tax'], ['bocks 2026', 'tax'], ['birch training', 'maple'], ['birch agent', 'maple'], ['burch agent log', 'maple'],
+		['pasadena', 'cal'], ['pass a dena auction', 'cal'], ['lumatic', 'fan'], ['lumatec setup', 'fan'], ['lumatic xrl', 'fan']
 	];
 	for (const [q, want] of table) check(`heard "${q}"`, heard(q), ['match', want]);
 	// split / merged words, both ways
 	check('spoken merged, title split', heard('buildharness script'), ['match', 'bh']);
 	check('spoken split, title merged', heard('build harness script'), ['match', 'bh']);
-	check('spoken split, title split ("nashenergy")', heard('nashenergy'), ['match', 'nash']);
+	check('spoken split, title split ("walshenergy")', heard('walshenergy'), ['match', 'nash']);
 	// negatives: nothing in the list is meant
 	for (const q of ['quantum gardening', 'the other approach', 'dinosaur migration', 'weather forecast tomorrow', 'banana bread recipe']) check(`no chat for "${q}"`, heard(q), ['none']);
 	// SOFT ("go to X" / "open X") acts only on a confident match
-	check('soft: exact words act', heard('job search', list, { soft: true }), ['match', 'job']);
+	check('soft: exact words act', heard('kitchen remodel', list, { soft: true }), ['match', 'job']);
 	check('soft: a misheard word does not', heard('focus', list, { soft: true }), ['none']);
-	check('soft: one word of two found does not', heard('job gardening', list, { soft: true }), ['none']);
+	check('soft: one word of two found does not', heard('kitchen gardening', list, { soft: true }), ['none']);
 	check('soft: "the file and check" is no chat', heard('the file and check', list, { soft: true }), ['none']);
 	check('soft: bed', heard('bed', list, { soft: true }), ['none']);
 	// near-ties: pinned wins, then a clear winner wins, otherwise ambiguous (up to 3 listed)
@@ -126,11 +126,11 @@ console.log('-- fuzzy names: speech-to-text mishearings, weighted coverage, phon
 	check('near-tie: the pinned chat wins', heard('voice', [R('a', 'Voice work'), R('b', 'Voice notes', 'Home', true), R('c', 'Voice tests')]), ['match', 'b']);
 	check('a clear winner beats a pinned weaker match', heard('voice tests', [R('a', 'Voice work', 'Home', true), R('c', 'Voice tests')]), ['match', 'c']);
 	check('same title twice stays ambiguous', heard('report', [R('x', 'Report'), R('y', 'Report')]), ['ambiguous', ['x', 'y']]);
-	check('exact title beats a longer one', heard('nash energy', [R('l', 'Nash Energy dashboard redesign'), R('s', 'Nash Energy')]), ['match', 's']);
+	check('exact title beats a longer one', heard('walsh energy', [R('l', 'Walsh Energy dashboard redesign'), R('s', 'Walsh Energy')]), ['match', 's']);
 }
-const projects = [{ name: 'Home', path: '/h' }, { name: 'maple-agent', path: '/m' }, { name: 'build-harness', path: '/b' }, { name: 'Scratch', path: '/s' }];
+const projects = [{ name: 'Home', path: '/h' }, { name: 'birch-agent', path: '/m' }, { name: 'build-harness', path: '/b' }, { name: 'Scratch', path: '/s' }];
 check('project: scratch', resolveProject('scratch', projects).best?.path, '/s');
-check('project: maple', resolveProject('maple', projects).best?.path, '/m');
+check('project: birch', resolveProject('birch', projects).best?.path, '/m');
 check('project: none', resolveProject('zebra', projects).status, 'none');
 
 console.log('-- model fallback (hear) with a stubbed model: one call, command + chat label');
@@ -140,7 +140,7 @@ console.log('-- model fallback (hear) with a stubbed model: one call, command + 
 	const { mkdtempSync, readFileSync, readdirSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
 	const dir = mkdtempSync(join(tmpdir(), 'vnlu-'));
 	const sent = [];
-	const chatRows = [{ id: 'cur', title: 'Current thing', project: 'Home' }, { id: 'jb', title: 'Job search plan', project: 'Home' }, { id: 'tx', title: 'Taxes 2026', project: 'Home' }];
+	const chatRows = [{ id: 'cur', title: 'Current thing', project: 'Home' }, { id: 'jb', title: 'Kitchen remodel plan', project: 'Home' }, { id: 'tx', title: 'Boxes 2026', project: 'Home' }];
 	const chat = { list: async () => chatRows, message: async (v, x) => { sent.push(x.text); return {}; }, pingFeed() {}, pin() {}, archive: async () => {}, create: async () => ({ id: 'n' }) };
 	const store = { session: () => ({}), upsertSession() {} };
 	const voice = new Voice({ chat, store, file: join(dir, 'voice.json'), account: 'personal', projects: () => [] });
@@ -153,13 +153,13 @@ console.log('-- model fallback (hear) with a stubbed model: one call, command + 
 
 	check('gate: ordinary replies make no model call', ['Go ahead.', 'Run the tests again.', 'Yeah, go ahead.', 'Are we back up?', 'start the build and read the log'].map((t) => plausibleCommand(t)), [false, false, false, false, false]);
 	check('gate: command-ish phrasings still do', ['what chats have I got', 'Wait, say that again.', 'What are we working on now?', 'switch over to the maple one', 'is anything running', 'go to the last chat'].map((t) => plausibleCommand(t)), [true, true, true, true, true, true]);
-	check('gate: short + command-ish', [plausibleCommand('take me to the job search one'), plausibleCommand('the weather is nice today'), plausibleCommand('go ' + 'word '.repeat(12))], [true, false, false]);
-	check('gate (stage 1): replies to Claude never wait', ['Yes, go ahead', 'Why didn\'t it start?', 'Can you help me order DoorDash?', 'Can you check what Maple Agent was doing last?', 'No, don\'t make it read-only.', 'Yeah, let\'s go for that'].map((t) => plausibleCommand(t)), [false, false, false, false, false, false]);
+	check('gate: short + command-ish', [plausibleCommand('take me to the kitchen remodel one'), plausibleCommand('the weather is nice today'), plausibleCommand('go ' + 'word '.repeat(12))], [true, false, false]);
+	check('gate (stage 1): replies to Claude never wait', ['Yes, go ahead', 'Why didn\'t it start?', 'Can you help me order DoorDash?', 'Can you check what Birch Agent was doing last?', 'No, don\'t make it read-only.', 'Yeah, let\'s go for that'].map((t) => plausibleCommand(t)), [false, false, false, false, false, false]);
 	check('gate (stage 1): unless they name a chat or an app action', ['Can you list chats?', 'Okay, can we switch to concierge chat?', 'Can you start a new chat?', 'No, list my chats.'].map((t) => plausibleCommand(t)), [true, true, true, true]);
-	let x = await run('bring me over to job search', wrap(A('switch', 'c2', 'job search')));
+	let x = await run('bring me over to kitchen remodel', wrap(A('switch', 'c2', 'kitchen remodel')));
 	check('model: switch by label', [x.r.command, x.r.id, sent.length], ['open', 'jb', 0]);
-	check('model got the labelled list and the open chat', [calls[0][1], calls[0][2]], [['Current thing', 'Job search plan', 'Taxes 2026'], 'c1']);
-	x = await run('bring me over to job search', wrap(A('switch', null, 'job search')));
+	check('model got the labelled list and the open chat', [calls[0][1], calls[0][2]], [['Current thing', 'Kitchen remodel plan', 'Boxes 2026'], 'c1']);
+	x = await run('bring me over to kitchen remodel', wrap(A('switch', null, 'kitchen remodel')));
 	check('model: switch with words only resolves through the title matcher', [x.r.command, x.r.id], ['open', 'jb']);
 	x = await run('bring me over to gardening', wrap(A('switch', null, 'gardening')));
 	check('model: unresolved switch falls through to Claude', [x.r.command, sent], [undefined, ['bring me over to gardening']]);
@@ -201,19 +201,19 @@ console.log('-- model fallback (hear) with a stubbed model: one call, command + 
 	check('pick: low confidence is refused', x.r.command, 'say');
 	x = await run('switch to the hiring thing', wrap(() => { throw new Error('boom'); }));
 	check('pick: error keeps today\'s answer', x.r.said, 'I could not find a chat called hiring thing. Nothing changed.');
-	chatRows.push({ id: 'jb2', title: 'Job search notes', project: 'Home' });
-	x = await run('switch to job search', wrap((u, rows) => A('switch', 'c' + (rows.findIndex((q) => q.id === 'jb2') + 1))));
-	check('pick: ambiguous -> the model\'s pick among the candidates (it sees only them)', [x.r.id, calls.at(-1)[1]], ['jb2', ['Job search plan', 'Job search notes']]);
-	x = await run('switch to job search', wrap(A('switch', 'c3')));
-	check('pick: ambiguous -> a pick outside the candidates is refused, they are listed', x.r.said, 'I found Job search plan and Job search notes. Which one? Say switch to, and more of the name.');
+	chatRows.push({ id: 'jb2', title: 'Kitchen remodel notes', project: 'Home' });
+	x = await run('switch to kitchen remodel', wrap((u, rows) => A('switch', 'c' + (rows.findIndex((q) => q.id === 'jb2') + 1))));
+	check('pick: ambiguous -> the model\'s pick among the candidates (it sees only them)', [x.r.id, calls.at(-1)[1]], ['jb2', ['Kitchen remodel plan', 'Kitchen remodel notes']]);
+	x = await run('switch to kitchen remodel', wrap(A('switch', 'c3')));
+	check('pick: ambiguous -> a pick outside the candidates is refused, they are listed', x.r.said, 'I found Kitchen remodel plan and Kitchen remodel notes. Which one? Say switch to, and more of the name.');
 	chatRows.pop();
 	x = await run('open the file and check', wrap(A('switch', 'c2')));
 	check('soft sentence with no chat never asks the model, goes to Claude', [calls.length, sent], [0, ['open the file and check']]);
 	x = await run('go to the hiring thing', wrap(A('switch', 'c2')));
 	check('soft "go to X" with nothing found never asks the model', [calls.length, sent.length], [0, 1]);
-	x = await run('I think the job search plan needs more work', wrap(A('none')));
-	check('a sentence that is not a command still goes to Claude', sent, ['I think the job search plan needs more work']);
-	x = await run('can you switch to the job search approach', wrap(A('none')));
+	x = await run('I think the kitchen remodel plan needs more work', wrap(A('none')));
+	check('a sentence that is not a command still goes to Claude', sent, ['I think the kitchen remodel plan needs more work']);
+	x = await run('can you switch to the kitchen remodel approach', wrap(A('none')));
 	check('"can you switch to..." still goes to Claude', sent.length, 1);
 
 	console.log('-- speculation: the snapshot starts the call, /turn uses it');
@@ -238,7 +238,7 @@ console.log('-- model fallback (hear) with a stubbed model: one call, command + 
 	const last = lines.at(-1);
 	console.log('   log lines:', lines.length);
 	check('every hear() is logged, with an id that comes back', [lines.length > 25, typeof x.r.decision, last.id === x.r.decision, last.out], [true, 'number', true, 'message']);
-	const sw = lines.find((l) => l.text === 'bring me over to job search');
+	const sw = lines.find((l) => l.text === 'bring me over to kitchen remodel');
 	check('a model decision records path, model answer and outcome', [sw.path, sw.model.command, sw.model.chat, sw.out], ['model', 'switch', 'c2', 'open']);
 	const g = lines.find((l) => l.text === 'next chat');
 	check('a grammar decision records the grammar row', [g.path, g.grammar], ['grammar', 'next']);

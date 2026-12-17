@@ -1,0 +1,17 @@
+# OpenSSL config for FreeRDP only (FREERDP_OPENSSL_CONF in the Dockerfile; build sets it as OPENSSL_CONF for xfreerdp3, never for Node).
+# OpenSSL 3 keeps MD4 and RC4 in the legacy provider, off by default; FreeRDP's NTLM (a domain sign-in, no Kerberos from a container)
+# needs both, or it logs "md4: NTLM support not available" and the login fails (David, 2026-12-16).
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+legacy = legacy_sect
+
+[default_sect]
+activate = 1
+
+[legacy_sect]
+activate = 1

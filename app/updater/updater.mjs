@@ -1,7 +1,9 @@
 // The updater sidecar (docs/features/packaging.md "Updates"; plan 2026-12-15 section 3). The one container with the Docker socket, so it is
 // small and has a FIXED list of things it does, all for ITS OWN compose project:
 //   - download a release bundle (only a version listed in the channel's releases.json, only from the configured release address),
-//     check its sha256, unpack it to a staging folder, `docker compose pull`                        POST /prepare {version}
+//     check the SIGNATURES of releases.json and of the bundle's .sha256 (ECDSA keys in release-keys/, lib/release-sign.mjs; unsigned = refused),
+//     check the sha256, unpack it to a staging folder, refuse compose files that ask for more than the shipped ones ever do (lib/compose-check.mjs:
+//     privileged, host namespaces, binds outside the install folder, other images), `docker compose pull`      POST /prepare {version}
 //   - back up the files the bundle replaces, lay the bundle over the install folder (never .env), move BUILD_TAG, `docker compose up -d`
 //     for every service except itself, check /healthz, `claude --version` and the SDK handshake (tools/sdk-handshake.mjs) in the new app,
 //     in Linux host mode put the new image's claude in <install>/runner/bin (lib/host-claude-swap.mjs), and put the old files, tag and claude back if that
@@ -18,6 +20,8 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { swapHostClaude, restoreHostClaude } from '../lib/host-claude-swap.mjs';
+import { loadKeys, requireSigned, DEFAULT_KEYS_DIR } from '../lib/release-sign.mjs';
+import { checkCompose } from '../lib/compose-check.mjs';
 import { validVersion, cmpVersion, tagMoves, envGet, envSet, composeFiles, hostModeOf, windowsOf, runnerChanged, RUNNER_FILES, parseSha, indexUrl, bundleUrl, CHANNELS } from '../lib/updates-core.mjs';
 
 const E = process.env;
@@ -25,21 +29,22 @@ const MOUNT = E.BUILD_INSTALL_MOUNT || '/install';
 const TOKEN = E.UPDATER_TOKEN || '';
 const PORT = Number(E.UPDATER_PORT || 3010);
 const WORK = path.join(MOUNT, '.updates');
+const KEYS_DIR = E.RELEASE_KEYS_DIR || DEFAULT_KEYS_DIR; // the trusted release keys in the image; RELEASE_KEYS_DIR is for tests (the compose file does not pass it on)
 const HEALTH_S = Number(E.UPDATE_HEALTH_TIMEOUT_S || 180);
 const UID = E.BUILD_UID ? Number(E.BUILD_UID) : null, GID = E.BUILD_GID ? Number(E.BUILD_GID) : null;
 const log = (...a) => console.log('[updater]', ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- running commands (docker only, fixed argument lists) ---------- */
-function run(cmd, args, { env = null, timeoutMs = 600_000, cwd = MOUNT } = {}) {
+function run(cmd, args, { env = null, timeoutMs = 600_000, cwd = MOUNT, split = false } = {}) { // split: out is stdout only (for JSON), err the stderr tail
 	return new Promise((resolve) => {
-		const out = []; let size = 0;
+		const out = [], errs = []; let size = 0; const keep = split ? 4_000_000 : 12_000;
 		const p = spawn(cmd, args, { cwd, env: env || { PATH: E.PATH, HOME: '/tmp', DOCKER_HOST: E.DOCKER_HOST || '' }, stdio: ['ignore', 'pipe', 'pipe'] });
 		const t = setTimeout(() => p.kill('SIGKILL'), timeoutMs);
-		const eat = (b) => { out.push(b); size += b.length; while (size > 12_000 && out.length > 1) size -= out.shift().length; };
-		p.stdout.on('data', eat); p.stderr.on('data', eat);
+		const eat = (b) => { out.push(b); size += b.length; while (size > keep && out.length > 1) size -= out.shift().length; };
+		p.stdout.on('data', eat); p.stderr.on('data', split ? (b) => { errs.push(b); if (errs.length > 20) errs.shift(); } : eat);
 		p.on('error', (e) => { clearTimeout(t); resolve({ code: 127, out: String(e.message) }); });
-		p.on('close', (code) => { clearTimeout(t); resolve({ code: code ?? 1, out: Buffer.concat(out).toString('utf8').trim() }); });
+		p.on('close', (code) => { clearTimeout(t); resolve({ code: code ?? 1, out: Buffer.concat(out).toString('utf8').trim(), err: Buffer.concat(errs).toString('utf8').trim() }); });
 	});
 }
 let ownInfo = null;
@@ -47,7 +52,7 @@ async function own() { // this container's compose project and mounts, from its 
 	if (ownInfo) return ownInfo;
 	const r = await run('docker', ['inspect', '--format', '{{json .}}', E.HOSTNAME || ''], { timeoutMs: 20_000 });
 	let j = null; try { j = JSON.parse(r.out); } catch {}
-	ownInfo = { project: j?.Config?.Labels?.['com.docker.compose.project'] || E.COMPOSE_PROJECT_NAME || 'build', image: j?.Image || null, id: j?.Id || null, mounts: j?.Mounts || [] };
+	ownInfo = { project: j?.Config?.Labels?.['com.docker.compose.project'] || E.COMPOSE_PROJECT_NAME || 'build', image: j?.Image || null, imageRef: j?.Config?.Image || '', id: j?.Id || null, mounts: j?.Mounts || [] };
 	return ownInfo;
 }
 // The install folder must be mounted where the docker CLI in here can hand its relative paths (./data, ./workspace) to the daemon: at its own
@@ -84,6 +89,7 @@ async function settings() {
 		base: envGet(text, 'BUILD_RELEASE_BASE') || E.BUILD_RELEASE_BASE || '', raw: envGet(text, 'BUILD_RELEASE_RAW') || E.BUILD_RELEASE_RAW || '' };
 }
 const MAX_BYTES = 200 * 1024 * 1024; // a bundle is a few hundred KB; this container has 256 MB
+const fetchOpt = async (url) => { try { return await fetchBuf(url, 30_000); } catch { return null; } }; // a signature that cannot be had is "no signature", which requireSigned refuses
 async function fetchBuf(url, ms = 600_000) {
 	const r = await fetch(url, { signal: AbortSignal.timeout(ms), redirect: 'follow' });
 	if (!r.ok) throw new Error(`${url} answered ${r.status}`);
@@ -97,14 +103,18 @@ async function prepare(version, channel) {
 	const cur = tagMoves(s.tag) ? s.tag : E.BUILD_VERSION;
 	if (validVersion(cur) && cmpVersion(version, cur) !== 1) throw new Error(`${version} is not newer than ${cur}`); // never a downgrade
 	if (CHANNELS.includes(channel)) s.channel = channel; // the channel the app shows, so the two cannot disagree after a hand edit of .env
+	const keys = await loadKeys(KEYS_DIR);
 	setStep('reading the release list');
-	const index = JSON.parse((await fetchBuf(indexUrl(s.channel, s), 30_000)).toString('utf8'));
+	const iu = indexUrl(s.channel, s);
+	const index = JSON.parse(requireSigned(keys, await fetchBuf(iu, 30_000), await fetchOpt(`${iu}.sig`), 'the release list', '').toString('utf8'));
 	if (!(index.releases || []).some((r) => r.version === version)) throw new Error(`${version} is not in the ${s.channel} release list`);
 	const u = bundleUrl(version, s);
 	const dir = path.join(WORK, 'stage', version);
 	await fs.rm(dir, { recursive: true, force: true }); await fs.mkdir(dir, { recursive: true });
 	setStep(`downloading ${u.name}`);
-	const tar = await fetchBuf(u.tar), want = parseSha((await fetchBuf(u.sha, 30_000)).toString('utf8'));
+	const tar = await fetchBuf(u.tar), shaBuf = await fetchBuf(u.sha, 30_000);
+	requireSigned(keys, shaBuf, await fetchOpt(`${u.sha}.sig`), 'the release checksum', index.keyId || '');   // the checksum is trusted only with a valid signature: it is what ties the bundle to the key
+	const want = parseSha(shaBuf.toString('utf8'));
 	if (!want) throw new Error('no checksum published for this release');
 	if (crypto.createHash('sha256').update(tar).digest('hex') !== want) throw new Error('the download does not match its checksum');
 	const tf = path.join(WORK, 'stage', `${version}.tar.gz`); await fs.writeFile(tf, tar);
@@ -117,12 +127,28 @@ async function prepare(version, channel) {
 	if (x.code) throw new Error(`could not unpack the bundle: ${x.out.slice(-200)}`);
 	const v = (await fs.readFile(path.join(dir, 'VERSION'), 'utf8').catch(() => '')).trim();
 	if (v !== version || !(await sha256(path.join(dir, 'compose.yaml')))) throw new Error('the bundle is not the release it should be');
+	setStep('checking the compose files');
+	await composeSafe(dir, s);
 	if (E.UPDATE_PULL !== '0') {
 		setStep('pulling the images');
 		const p = await compose(['pull', '--ignore-buildable'], { env: tagMoves(s.tag) ? { BUILD_TAG: version } : {}, timeoutMs: 30 * 60_000 });
 		if (p.code) throw new Error(`docker compose pull failed: ${p.out.slice(-300)}`);
 	}
 	await writeJson(path.join(dir, '.prepared.json'), { version, at: Date.now() });
+}
+
+// The staged compose files (the install's own COMPOSE_FILE list, taken from the bundle where it has them) must not ask for more than the shipped
+// ones do. docker compose merges them, fills in ${VAR}s from the install's .env and makes bind sources absolute; lib/compose-check.mjs reads the result.
+async function composeSafe(dir, s) {
+	const { project, imageRef } = await own();
+	const files = [];
+	for (const f of s.files) for (const base of [dir, MOUNT]) { const p = path.join(base, f); if (await sha256(p)) { files.push(p); break; } }
+	if (!files.length) throw new Error('the bundle has no compose file');
+	const r = await run('docker', ['compose', '-p', project, '--project-directory', MOUNT, '--profile', '*', ...files.flatMap((f) => ['-f', f]), 'config', '--format', 'json'], { env: await composeEnv(), timeoutMs: 60_000, split: true });
+	if (r.code) throw new Error(`the release's compose files do not load, so they were not checked: ${r.err.slice(-250)}`);
+	let cfg; try { cfg = JSON.parse(r.out); } catch { throw new Error('docker compose config did not print JSON for the release\'s compose files'); }
+	const bad = checkCompose(cfg, { installDir: MOUNT, envText: await readEnv(), ownImage: imageRef });
+	if (bad.length) throw new Error(`refused: the release's compose files ask for what updates never allow (${bad.length}): ${bad.slice(0, 3).join('; ')}`);
 }
 
 /* ---------- apply ---------- */
@@ -137,7 +163,7 @@ async function walk(dir, base = dir) {
 async function buildCid() { const r = await compose(['ps', '-q', 'build']); return r.code ? '' : r.out.split('\n')[0].trim(); }
 async function claudeVersion(cid) { if (!cid) return null; const r = await run('docker', ['exec', cid, 'claude', '--version'], { timeoutMs: 30_000 }); return r.code ? null : r.out.split('\n').pop().trim(); }
 async function services() { const r = await compose(['config', '--services']); return r.code ? [] : r.out.split('\n').map((x) => x.trim()).filter((x) => x && x !== 'updater'); }
-async function upAll() { const sv = await services(); if (!sv.length) return { code: 1, out: 'no services to start (docker compose config --services)' }; return compose(['up', '-d', ...sv], { timeoutMs: 10 * 60_000 }); }
+async function upAll() { const sv = await services(); if (!sv.length) return { code: 1, out: 'no services to start (docker compose config --services)' }; return compose(['up', '-d', '--no-build', ...sv], { timeoutMs: 10 * 60_000 }); } // --no-build: only images that were pulled (or are here), never a build from the bundle's files
 // the SDK handshake (app/tools/sdk-handshake.mjs): claude started the way chats start it (through the host runner in host mode) answers the
 // SDK's initialize, no model call; an older app without the tool (a rollback to a release from before it) is not asked
 async function handshake(cid, timeoutS) {

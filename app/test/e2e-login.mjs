@@ -53,7 +53,7 @@ try {
 	const st0 = await real.status();
 	check('real `claude auth status` is understood (signed out in the empty config)', st0.known && st0.loggedIn === false, JSON.stringify(st0));
 	const first = await real.start();
-	check('real `claude auth login` hands over a complete claude.com link', /^https:\/\/claude\.(com|ai)\/\S*oauth\/authorize\?\S*code_challenge=\S+&\S*state=[\w-]{20,}$/.test(first.url), first.url.slice(0, 60) + '…' + first.url.slice(-24));
+	check('real `claude auth login` hands over a complete claude.com link', /^https:\/\/claude\.(com|ai)\/\S*oauth\/authorize\?(\S*code_challenge=\S+&\S*state=[\w-]{20,}|[\w-]{30,})$/.test(first.url), first.url.slice(0, 60) + '…' + first.url.slice(-24));
 	check('the pending link is reported, so a reopened sheet could show it', (await real.status()).pending === first.url);
 	const refused = await real.finish('not-a-real-code#nor-a-state').then(() => null, (e) => e);
 	check('a wrong code is refused by Claude and says so plainly', refused && refused.status === 400 && /did not accept that code/.test(refused.message), refused?.message);

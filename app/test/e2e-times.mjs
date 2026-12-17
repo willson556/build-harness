@@ -29,7 +29,7 @@ const SID = randomUUID();
 	const dir = path.join(process.env.HOME, '.claude/projects', CWD.replace(/[^A-Za-z0-9]/g, '-')); mkdirSync(dir, { recursive: true });
 	writeFileSync(path.join(dir, SID + '.jsonl'), lines.join('\n') + '\n');
 }
-const HS = path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-linux64/chrome-headless-shell'); // the dev deps' own build is not downloaded on vm100
+const HS = path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-linux64/chrome-headless-shell'); // the dev deps' own build is not downloaded on the maintainer's server
 const SHOTS = '/tmp/ts-shots'; mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch(existsSync(HS) ? { executablePath: HS } : {});
 const errors = [];

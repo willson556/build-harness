@@ -173,11 +173,26 @@ class Parakeet:
         self.model_name = model_dir.name
         self.load_s = time.monotonic() - t0
 
-    def _one(self, a16: np.ndarray) -> str:
+    def decode(self, a16: np.ndarray):
+        """One decode -> the recognizer's result (text, tokens, timestamps, durations). Parakeet now and then returns
+        nothing for a clip that has speech (the same audio every time; ~1-3 % of 2-18 s meeting slices, 2026-12-16 review):
+        such a clip is decoded once more with 0.3 s of silence after it, which brings the words back. The padding is at the
+        end, so times are unchanged."""
+        r = self._decode(a16)
+        if not r.tokens and len(a16) >= 1600 and float(np.sqrt((a16 ** 2).mean())) >= 1e-4:
+            r2 = self._decode(np.concatenate([a16, np.zeros(4800, np.float32)]))
+            if r2.tokens:
+                return r2
+        return r
+
+    def _decode(self, a16: np.ndarray):
         st = self.asr.create_stream()
         st.accept_waveform(16000, a16)
         self.asr.decode_stream(st)
-        return st.result.text.strip()
+        return st.result
+
+    def _one(self, a16: np.ndarray) -> str:
+        return self.decode(a16).text.strip()
 
     def transcribe(self, audio: np.ndarray) -> str:
         """/stt: silence (or < 0.1 s) is "", long clips are cut near every 30 s."""

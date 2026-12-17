@@ -73,8 +73,9 @@ export function parseAnalysis(text) {
 	return out.does || out.summary ? out : null;
 }
 
-async function askModel(prompt, { env, model, timeoutMs, signal }) {
-	const q = query({ prompt, options: { spawnClaudeCodeProcess: runnerSpawner(), cwd: os.homedir(), env, model, tools: [], allowedTools: [], maxTurns: 1, persistSession: false, settingSources: [], systemPrompt: SYS, permissionMode: 'default', mcpServers: {}, strictMcpConfig: true, thinking: { type: 'disabled' }, effort: 'low' } });
+// one small no-tools model call; also lib/task-summary.mjs's (with its own `system`)
+export async function askModel(prompt, { env, model, timeoutMs, signal, system = SYS }) {
+	const q = query({ prompt, options: { spawnClaudeCodeProcess: runnerSpawner(), cwd: os.homedir(), env, model, tools: [], allowedTools: [], maxTurns: 1, persistSession: false, settingSources: [], systemPrompt: system, permissionMode: 'default', mcpServers: {}, strictMcpConfig: true, thinking: { type: 'disabled' }, effort: 'low' } });
 	let said = '';
 	const run = (async () => { for await (const m of q) if (m.type === 'result') { if (m.subtype !== 'success' || m.is_error) throw new Error(`analysis failed: ${String((m.is_error && m.result) || m.errors?.join('; ') || m.subtype).slice(0, 200)}`); said = m.result || ''; } })();
 	let timer, onAbort;

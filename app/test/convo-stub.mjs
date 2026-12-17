@@ -128,8 +128,13 @@ try {
 		// leaving the chat keeps its meeting frame in the background; the other chat shows an away pill
 		await page.evaluate((id) => { location.hash = `#/s/${id}`; }, B); await sleep(600);
 		check(`${kind}: the meeting frame stays in the background in another chat, the pill says so`, (await n(sel)) === 1 && /Meeting · /.test(await page.locator('#meetpill .ml').innerText()) && (await layout()) === 'hidden');
+		// …in the meeting chat's colour, not the open chat's (Ben, 2026-12-16)
+		const pc = await page.evaluate(async ([a, b]) => { const { identColor } = await import('/js/marks.js'), p = document.getElementById('meetpill'), cs = getComputedStyle(p); return { got: cs.getPropertyValue('--accent').trim().toLowerCase(), a: identColor(a).toLowerCase(), b: identColor(b).toLowerCase(), bg: cs.backgroundColor, page: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() }; }, [A, B]);
+		check(`${kind}: the away pill wears the meeting chat's colour, not the open chat's`, pc.got === pc.a && pc.a !== pc.b && pc.page === pc.b, JSON.stringify(pc));
+		if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-away-${kind}.png`, clip: { x: 0, y: 0, width: kind === 'phone' ? 390 : 1280, height: 64 } });
 		await page.evaluate((id) => { location.hash = `#/s/${id}`; }, A); await sleep(600);
 		await stub.push(EV(A), { t: 'status', status: { ...status(A), meeting: true } }); await sleep(200);
+		check(`${kind}: back in the meeting chat the pill has no override (the page accent is that chat's already)`, await page.evaluate(() => !document.getElementById('meetpill').style.getPropertyValue('--mc')));
 		m = mark(); await post(sel, { t: 'meeting-off' }, 'http://evil.test'); await sleep(200);
 		check(`${kind}: meeting-off from a wrong origin does nothing`, sent(m).length === 0 && (await n(sel)) === 1);
 		await post(sel, { t: 'meeting-off' }); await sleep(500);

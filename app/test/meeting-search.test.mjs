@@ -17,7 +17,7 @@ const tree = () => {
 	for (const d of ['docs', 'node_modules/x', 'data', '.hidden']) mk(path.join(proj, d), { recursive: true }); mk(out);
 	const w = (f, t) => writeFileSync(path.join(proj, f), t);
 	w('docs/pins.md', 'The pins are 12 mm wide.\n'); w('.env', 'pinsecret=hunter2 pins\n'); w('docs/api-token.txt', 'pins token abc\n'); w('docs/creds.pem', 'pins -----BEGIN\n'); w('node_modules/x/a.md', 'pins in modules\n');
-	w('data/log.md', 'pins in data\n'); w('.hidden/h.md', 'pins hidden\n'); w('docs/notes.md', 'pins password: hunter2hunter2 and key sk-abcdefghijklmnopqrstuvwx\n'); w('docs/img.png', 'pins');
+	w('data/log.md', 'pins in data\n'); w('.hidden/h.md', 'pins hidden\n'); w('docs/notes.md', 'pins password: hunter2hunter2 and key sk-abcdefghijklmnopqrstuvwx\n'); w('docs/img.png', 'pins'); // secret-scan:fake
 	writeFileSync(path.join(out, 'o.md'), 'pins outside\n'); symlinkSync(out, path.join(proj, 'docs', 'link')); symlinkSync(path.join(out, 'o.md'), path.join(proj, 'docs', 'olink.md'));
 	return { root, proj, out };
 };
@@ -61,7 +61,7 @@ test('read_file: only under the roots, document types, no secret names (as given
 
 test('redact: the shapes a note may hold a secret in', () => {
 	const cases = [
-		['"db_password": "hunter2hunter2"', /hunter2hunter2/], ['STRIPE_SECRET_KEY=sk_live_abcdefghijklmnop', /sk_live_abcdefghijklmnop/], ['POSTGRES_PASSWORD=s3cr3tpass', /s3cr3tpass/],
+		['"db_password": "hunter2hunter2"', /hunter2hunter2/], ['STRIPE_SECRET_KEY=sk_live_abcdefghijklmnop', /sk_live_abcdefghijklmnop/], ['POSTGRES_PASSWORD=s3cr3tpass', /s3cr3tpass/], // secret-scan:fake
 		['client_secret: abcd1234efgh', /abcd1234efgh/], ['my_token = zzzz9999yyyy', /zzzz9999yyyy/], ['aws_secret_access_key=wJalrXUtnFEMI/K7MDENG', /wJalrXUtnFEMI/],
 		['DATABASE_URL=postgres://admin:pw0rd-long@db.example.com/prod', /pw0rd-long/], ['Authorization: Bearer abcdefghijklmnop.qrstuv', /abcdefghijklmnop/],
 		['password: "p4ss w0rd"', /p4ss/], ["API_KEY='k3y-valu3-1234'", /k3y-valu3/], ['-----BEGIN RSA PRIV' + 'ATE KEY-----\nMIIEabc\n-----END RSA PRIV' + 'ATE KEY-----', /MIIEabc/], ['token=gh' + 'p_abcdefghijklmnopqrstuvwx', /ghp_abcdefgh/]];

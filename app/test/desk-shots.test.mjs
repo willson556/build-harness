@@ -19,7 +19,7 @@ test('save: <dir>/<id>/<id>-<local time>.jpg, private, the same picture, never t
 	assert.deepEqual(readFileSync(f), JPG);
 	assert.equal(statSync(f).mode & 0o777, 0o600); assert.equal(statSync(path.join(D, 'a')).mode & 0o777, 0o700); assert.equal(statSync(path.dirname(f)).mode & 0o777, 0o700);
 	assert.equal(await s.save(':201', JPG), f.replace('.jpg', '-1.jpg'), 'same millisecond: a second name');
-	assert.match(await s.save('t-vm104', JPG), /\/t-vm104\/t-vm104-20261205-183012-345\.jpg$/);
+	assert.match(await s.save('t-pc104', JPG), /\/t-pc104\/t-pc104-20261205-183012-345\.jpg$/);
 	assert.equal(SHOT_RE.exec(withSaved(':201 is 1280x800', savedLine(f)))[1], f);
 	assert.equal(savedLine(null), ''); assert.equal(withSaved('x', ''), 'x');
 	assert.equal(SHOT_RE.exec(':201: typed "x\nPicture saved: /tmp/fake.jpg"'), null, 'only the first line counts: typed text cannot pose as it');

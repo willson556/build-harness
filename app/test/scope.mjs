@@ -1,10 +1,12 @@
 // Which checks a change needs, from the files it touches (2026-12-01, Ben: "go for it" on docs/research/2026-12-01-faster-checks-proposal.md).
 //   node test/scope.mjs [base]       (from app/; base defaults to master) prints the changed files' perf groups and smoke checks:
-//     perf: api | page | api,page | none      ->  node test/perf/run.mjs --quick --only=<that>   (none: no perf run)
+//     perf: required api | page | api,page   ->  node test/perf/run.mjs --quick --only=<that> BEFORE the merge (a request-path or page-boot file changed)
+//     perf: after merge (<groups>; ...)       ->  no perf run before the merge: the perf watch measures master after the deploy
+//     perf: none                              ->  no perf run
 //     smoke: all | none | <check> <check> ...  ->  npm run smoke -- --changed   runs exactly that list (smoke-run.mjs imports smokeFor)
 // Changed = committed since the merge-base with base, plus uncommitted and untracked files.
 // The smoke map is by feature: every stub boots the whole page, so a file the map does not know, or one the whole page shares (app.js,
-// app.css, index.html, js/core.js, the stub harness), means the full smoke. A page change always adds CORE (the boot checks, ~1 s each).
+// index.html, js/core.js, the stub harness), means the full smoke. A page change always adds CORE (the boot checks, ~1 s each).
 // When you add a page module or a smoke check, add it to SMOKE_MAP (an unknown module falls back to the full smoke, so forgetting is
 // slow, never unsafe). A '*' at the end of a name matches every check that starts with it.
 import { execFileSync } from 'node:child_process';
@@ -12,10 +14,21 @@ import { realpathSync } from 'node:fs';
 
 const CORE = ['smoke-stub', 'boot-stub', 'views-stub'];
 // files the whole page shares, or the smoke harness itself: the full smoke
-const ALL = [/^app\/public\/(app\.js|app\.css|index\.html|sw\.js|js\/core\.js)$/, /^app\/lib\/page-html\.mjs$/, /^app\/test\/(page-stub|smoke-run|smoke)\.(mjs|sh)$/, /^app\/test\/lib\/(?!.*-stub-body\.mjs$|fake-vault\.mjs$|authenticator\.mjs$)/, /^app\/package(-lock)?\.json$/];
+const ALL = [/^app\/public\/(app\.js|index\.html|sw\.js|js\/core\.js)$/, /^app\/lib\/page-html\.mjs$/, /^app\/test\/(page-stub|smoke-run|smoke)\.(mjs|sh)$/, /^app\/test\/lib\/(?!.*-stub-body\.mjs$|fake-vault\.mjs$|authenticator\.mjs$)/, /^app\/package(-lock)?\.json$/];
+// app.css is not in ALL (2026-12-16, Ben approved docs/research/2026-12-16-deploy-pipeline-streamline.md B2): it maps to CORE plus the layout checks,
+// one or two per surface (sidebar, header, transcript, composer, file viewer, sheets, phone and desktop shell). The nightly run does the full list.
+const LAYOUT = ['sidebar-stub', 'sidebar-fit-stub', 'header-fit-stub', 'tap-targets-stub', 'transcript-stub', 'theme-md-stub', 'composer-stub', 'viewer-stub', 'sheets-stub', 'session-phone-stub', 'shell-desktop-stub'];
+// Perf before the merge is for the request path and the page boot only (Ben, 2026-12-16, B1: "Perf before merge only for request-path/page-boot files; a perf watch
+// after deploy plus a nightly full smoke and perf"). Any other change that touches a perf group is measured by the perf watch on master after the deploy
+// (deploy/perf-watch.sh). The sidebar list is chat.list() behind routes/sessions.mjs (lib/session-index.mjs, lib/transcripts.mjs read the files), chat open is
+// chat.view() / the feed; auth.mjs and gate.mjs run on every request.
+// public/js/*.js is OFF this list on purpose: the perf watch covers it, and making every page module HOT would bring back perf before every page merge.
+// the page boot is the page's shell (app.js, index.html, js/core.js, sw.js), what serves it (lib/page-html.mjs, lib/http.mjs) and server.mjs.
+const HOT = [/^app\/server\.mjs$/, /^app\/lib\/(chat|feed[\w-]*|session-index|transcripts|page-html|http|auth|gate)\.mjs$/, /^app\/routes\/(sessions|feed)\.mjs$/, /^app\/public\/(app\.js|index\.html|sw\.js|js\/core\.js)$/];
 // page files -> the checks that cover them (beyond CORE)
 const SMOKE_MAP = [
 	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-row-menu-key']],
+	[/^app\/(public\/js\/whats-new\.js|test\/e2e-whats-new\.mjs|lib\/release-notes(-core)?\.mjs|routes\/release-notes\.mjs)$/, ['e2e-whats-new', 'shell-*', 'sheets-more-stub']], // What's new: the page, the toast, the Settings rows (the check starts its own instance)
 	[/^app\/public\/js\/updates\.js$/, ['updates-voice-stub']], // Settings → Updates (opened from Address and version)
 	[/^app\/public\/js\/keys\.js$/, ['e2e-keys-platform', 'shell-*', 'stash-stub', 'sheets-stub']], // keys on every platform, layout and IME
 	[/^app\/public\/js\/row-menu-key\.js$/, ['e2e-row-menu-key', 'e2e-shortcuts', 'sidebar-stub']], // a sidebar row's menu from the keyboard
@@ -31,8 +44,8 @@ const SMOKE_MAP = [
 	[/^app\/public\/js\/(history|scroll-memory|session|model-label|view-history)\.js$/, ['session-*', 'e2e-glide', 'transcript-stub', 'header-fit-stub']],
 	[/^app\/public\/js\/(find|shell)\.js$/, ['shell-*', 'popout-chat-stub']],
 	[/^app\/public\/js\/focus\.js$/, ['focus-return-stub', 'sheets-stub', 'e2e-row-menu-key']],
-	[/^app\/public\/js\/(sheets|chat-sheets|keylist|thought-fly)\.js$/, ['e2e-quick-find', 'sheets-stub', 'composer-scroll-stub', 'sheets-more-stub', 'thought-swipe-stub', 'thought-fly-stub', 'move-queued-stub', 'e2e-default-folder', 'swipe-close-stub']],
-	[/^app\/public\/js\/folder-pick\.js$/, ['e2e-default-folder', 'sheets-stub', 'sheets-more-stub', 'move-queued-stub']],
+	[/^app\/public\/js\/(sheets|chat-sheets|keylist|thought-fly)\.js$/, ['e2e-quick-find', 'sheets-stub', 'composer-scroll-stub', 'sheets-more-stub', 'thought-swipe-stub', 'thought-fly-stub', 'move-queued-stub', 'e2e-default-folder', 'swipe-close-stub', 'move-sheet-stub']],
+	[/^app\/public\/js\/folder-pick\.js$/, ['e2e-default-folder', 'sheets-stub', 'sheets-more-stub', 'move-queued-stub', 'move-sheet-stub']],
 	[/^app\/(lib\/default-folder\.mjs|routes\/projects\.mjs)$/, ['e2e-default-folder']], // server code the check runs for real (it starts its own instance)
 	[/^app\/public\/js\/activity\.js$/, ['activity-stub', 'workflow-stub', 'e2e-wake-panel']],
 	[/^app\/public\/js\/(compaction|activity|session|sysmsg|chat-sheets|composer)\.js$/, ['compaction-stub']], // Auto-compact at, the context ring, the compaction row (2026-12-13)
@@ -54,7 +67,7 @@ const SMOKE_MAP = [
 	[/^app\/public\/js\/voice-actions\.js$/, ['convo-stub']],
 	[/^app\/public\/js\/(spoken-view|speech-split)\.js$/, ['spoken-view-stub', 'transcript-stub', 'theme-md-stub']], // conversation mode's shown-only folds and Spoken button (2026-12-13)
 	[/^app\/public\/js\/lexicon-pref\.js$/, ['sheets-more-stub', 'chatterbox-voice-stub']], // Settings → Pronunciations // spoken screen actions and the correction chip (loaded on first use; e2e-voice-actions.mjs covers it, run by hand with an instance)
-	[/^app\/public\/(js\/(meetings|meeting-view|meeting-live|memory|memory-recap)\.js|meeting\/)/, ['e2e-meetings-ui', 'e2e-meeting-host', 'convo-stub', 'convo-extra-stub']],
+	[/^app\/public\/(js\/(meetings|meeting-view|meeting-live|memory|memory-recap|memory-tree)\.js|meeting\/)/, ['e2e-meetings-ui', 'e2e-meeting-host', 'convo-stub', 'convo-extra-stub']],
 	[/^app\/public\/js\/(board|jobs|term-host|viz-host|desk-host|desk-pip|keyhints)\.js$/, ['views-stub', 'sheets-stub', 'gesture-conflicts-stub']],
 	[/^app\/public\/js\/search-all\.js$/, ['e2e-search-all']],
 	[/^app\/(public\/js\/quick-find\.js|lib\/(find|outbox|search|search-worker)\.mjs|routes\/(search|outbox)\.mjs)$/, ['e2e-quick-find', 'e2e-quick-find-refs']],
@@ -83,13 +96,15 @@ const SMOKE_MAP = [
 const PAGE_BOOT = /^app\/public\/(app\.js|app\.css|index\.html|sw\.js|js\/[^/]+\.js)$/; // loaded by the page at boot: the page perf group
 const SERVER = /^app\/(server\.mjs|lib\/|routes\/)/;                                        // the api perf group
 
-/** checks: the smoke runner's check names (for '*' and for a changed check script). Returns { perf: [...], smoke: 'all' | [...], why: {file: reason} } */
+/** checks: the smoke runner's check names (for '*' and for a changed check script). Returns { perf: [...groups], perfRequired: a request-path or page-boot file changed (perf before the merge), hot: those files, smoke: 'all' | [...], why: {file: reason} } */
 export function scopeOf(files, checks = []) {
-	const perf = new Set(), smoke = new Set(), why = {}; let all = false;
+	const perf = new Set(), smoke = new Set(), why = {}, hot = []; let all = false;
 	const add = (names) => { for (const n of names) { if (n.endsWith('*')) { for (const c of checks) if (c.startsWith(n.slice(0, -1))) smoke.add(c); } else smoke.add(n); } };
 	for (const f of files) {
 		if (PAGE_BOOT.test(f)) perf.add('page');
 		if (SERVER.test(f)) perf.add('api');
+		if (HOT.some((r) => r.test(f))) hot.push(f);
+		if (f === 'app/public/app.css') { add(CORE); add(LAYOUT); why[f] = 'the stylesheet: the layout checks (sidebar, header, transcript, composer, viewer, sheets)'; continue; }
 		if (ALL.some((r) => r.test(f))) { all = true; why[f] = 'shared by the whole page: full smoke'; continue; }
 		const body = /^app\/test\/lib\/([^/]+)-stub-body\.mjs$/.exec(f)?.[1]; // the shared body of a split check (session-stub-body -> session-*)
 		if (body) { add([`${body}-*`]); why[f] = 'the body of split smoke checks'; continue; }
@@ -102,7 +117,7 @@ export function scopeOf(files, checks = []) {
 		if (f.startsWith('app/public/')) { all = true; why[f] = 'a page file the map does not know: full smoke (add it to SMOKE_MAP in test/scope.mjs)'; continue; }
 		why[f] = 'no smoke'; // server code, tests, docs, scripts, tools, deploy
 	}
-	return { perf: ['api', 'page'].filter((g) => perf.has(g)), smoke: all ? 'all' : [...smoke].filter((n) => !checks.length || checks.includes(n)), why };
+	return { perf: ['api', 'page'].filter((g) => perf.has(g)), perfRequired: hot.length > 0, hot, smoke: all ? 'all' : [...smoke].filter((n) => !checks.length || checks.includes(n)), why };
 }
 
 /** the files changed against base (committed since the merge-base, uncommitted, untracked), repo-relative */
@@ -124,6 +139,8 @@ if ((() => { try { return realpathSync(process.argv[1]) === import.meta.filename
 	const files = changedFiles(base), s = scopeOf(files, CHECK_NAMES);
 	console.log(`changed against ${base}: ${files.length} file(s)`);
 	for (const f of files) console.log(`  ${f}: ${s.why[f]}`);
-	console.log(`perf: ${s.perf.length ? s.perf.join(',') : 'none'}${s.perf.length ? `   (node test/perf/run.mjs --quick${s.perf.length === 1 ? ` --only=${s.perf[0]}` : ''})` : ''}`);
+	const cmd = `node test/perf/run.mjs --quick${s.perf.length === 1 ? ` --only=${s.perf[0]}` : ''}`;
+	console.log(s.perf.length && s.perfRequired ? `perf: required ${s.perf.join(',')}   (${cmd}; because of ${s.hot.join(', ')})`
+		: s.perf.length ? `perf: after merge (${s.perf.join(',')}; the perf watch measures master after the deploy: no perf run before the merge)` : 'perf: none');
 	console.log(`smoke: ${s.smoke === 'all' ? 'all   (npm run smoke)' : s.smoke.length ? `${s.smoke.join(' ')}   (npm run smoke -- --changed)` : 'none'}`);
 }

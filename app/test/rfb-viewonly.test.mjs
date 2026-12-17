@@ -79,7 +79,7 @@ function fakeDesktop(sockPath, then) {
 			got.bytes = Buffer.concat([got.bytes, c]);
 			if (phase === 0 && got.bytes.length >= 12) { phase = 1; s.write(Buffer.from([1, 1])); }
 			if (phase === 1 && got.bytes.length >= 13) { phase = 2; s.write(u32(0)); }
-			if (phase === 2 && got.bytes.length >= 14) { phase = 3; got.shared = got.bytes[13]; const name = Buffer.from('vm104 secret-host'); s.write(Buffer.concat([u16(800), u16(600), Buffer.from([32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]), u32(name.length), name])); }
+			if (phase === 2 && got.bytes.length >= 14) { phase = 3; got.shared = got.bytes[13]; const name = Buffer.from('pc104 secret-host'); s.write(Buffer.concat([u16(800), u16(600), Buffer.from([32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]), u32(name.length), name])); }
 			if (phase === 3 && got.bytes.includes(Buffer.from([3, 1, 0, 0, 0, 0]))) { phase = 4; s.write(then); }
 		});
 	});

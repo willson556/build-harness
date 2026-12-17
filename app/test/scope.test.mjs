@@ -18,7 +18,7 @@ test('a page module runs the boot checks and its own, and the page perf group', 
 });
 
 test('files the whole page shares, the harness, or an unknown page file mean the full smoke', () => {
-	for (const f of ['app/public/app.js', 'app/public/app.css', 'app/public/index.html', 'app/public/js/core.js', 'app/test/page-stub.mjs', 'app/test/lib/browser.mjs', 'app/public/js/brand-new.js'])
+	for (const f of ['app/public/app.js', 'app/public/index.html', 'app/public/sw.js', 'app/public/js/core.js', 'app/test/page-stub.mjs', 'app/test/lib/browser.mjs', 'app/public/js/brand-new.js'])
 		assert.equal(S(f).smoke, 'all', f);
 });
 
@@ -60,4 +60,36 @@ test('a golden or a split body runs the checks that own it; the server file that
 	assert.ok(g.length >= 2 && g.every((n) => n.startsWith('session-')), g.join(' '));
 	assert.ok(b.length >= 2 && b.every((n) => n.startsWith('shell-')), b.join(' '));
 	assert.equal(S('app/lib/page-html.mjs').smoke, 'all');
+});
+
+test('app.css no longer means the full smoke: the boot checks plus the layout set, and the page perf group', () => {
+	const s = S('app/public/app.css');
+	assert.notEqual(s.smoke, 'all');
+	for (const n of ['smoke-stub', 'boot-stub', 'views-stub', 'sidebar-stub', 'header-fit-stub', 'transcript-stub', 'composer-stub', 'viewer-stub', 'sheets-stub']) assert.ok(s.smoke.includes(n), n);
+	assert.ok(s.smoke.length >= 10 && s.smoke.length <= 16, `${s.smoke.length} checks`);
+	assert.deepEqual(s.perf, ['page']); assert.equal(s.perfRequired, false);
+	assert.equal(S('app/public/app.css', 'app/public/app.js').smoke, 'all'); // another file that needs everything still wins
+});
+
+test('perf is required before the merge only for the request path and the page boot', () => {
+	for (const f of ['app/server.mjs', 'app/lib/chat.mjs', 'app/lib/feed.mjs', 'app/routes/sessions.mjs', 'app/routes/feed.mjs', 'app/lib/session-index.mjs', 'app/lib/transcripts.mjs', 'app/lib/auth.mjs', 'app/lib/gate.mjs', 'app/lib/http.mjs', 'app/lib/page-html.mjs', 'app/public/app.js', 'app/public/index.html', 'app/public/js/core.js', 'app/public/sw.js']) {
+		const s = S(f); assert.equal(s.perfRequired, true, f); assert.ok(s.perf.length, f); assert.deepEqual(s.hot, [f]);
+	}
+	for (const f of ['app/lib/files.mjs', 'app/routes/files.mjs', 'app/public/js/sidebar.js', 'app/public/app.css', 'app/lib/jobs.mjs']) {
+		const s = S(f); assert.equal(s.perfRequired, false, f); assert.ok(s.perf.length, `${f} still names its group for the perf watch`);
+	}
+	const mixed = S('app/lib/files.mjs', 'app/lib/chat.mjs'); assert.equal(mixed.perfRequired, true); assert.deepEqual(mixed.hot, ['app/lib/chat.mjs']);
+	assert.equal(S('docs/features/x.md').perfRequired, false);
+});
+
+test('the CLI prints perf: required, perf: after merge or perf: none', () => {
+	const run = (f) => { const T = mkdtempSync(path.join(os.tmpdir(), 'scope-cli-')); try {
+		const g = (...a) => spawnSync('git', a, { cwd: T, encoding: 'utf8' });
+		g('init', '-q', '-b', 'master'); g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+		spawnSync('mkdir', ['-p', path.join(T, path.dirname(f))]); writeFileSync(path.join(T, f), 'x\n');
+		return spawnSync('node', [path.join(import.meta.dirname, 'scope.mjs'), 'master'], { cwd: T, encoding: 'utf8' }).stdout;
+	} finally { rmSync(T, { recursive: true, force: true }); } };
+	assert.match(run('app/lib/chat.mjs'), /^perf: required api /m);
+	assert.match(run('app/lib/files.mjs'), /^perf: after merge \(api;/m);
+	assert.match(run('docs/x.md'), /^perf: none$/m);
 });

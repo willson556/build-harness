@@ -123,7 +123,19 @@ try {
 		await page.keyboard.press('Control+k'); await page.keyboard.type('outline');
 		await waitFor(() => searched('Doc outline pane width'), { timeout: 8000 });
 		const before = posts.filter((p) => p.startsWith('POST /api/outbox')).length;
-		await page.keyboard.press('ArrowDown'); await page.keyboard.press('Control+Enter'); await page.keyboard.press('Control+Enter');
+		// ⌃Enter does the highlighted row's action AND opens the chat in its own popup (Ben, 2026-12-16): on Open (the default) only the window
+		const pops = []; page.on('popup', (p) => pops.push(p));
+		const popUrl = async (n) => { const p = await waitFor(() => pops[n] || null, { timeout: 4000 }); if (!p) return null; await waitFor(() => (/#\/s\//.test(p.url()) ? true : null), { timeout: 4000 }); return p.url(); };
+		await page.keyboard.press('ArrowDown'); await page.keyboard.press('Control+Enter');
+		const u0 = await popUrl(0);
+		check('desktop: ⌃Enter on a highlighted chat (Open) opens it in a popup window, nothing sent', /\?pop=1#\/s\//.test(u0 || '') && u0.endsWith(OUTLINE) && posts.filter((p) => p.startsWith('POST /api/outbox')).length === before, u0);
+		check('desktop: …the sheet closed', await page.evaluate(() => document.getElementById('sheet').hidden));
+		await pops[0]?.close();
+		await page.keyboard.press('Control+k'); await page.keyboard.type('outline'); await waitFor(() => searched('Doc outline pane width'), { timeout: 8000 });
+		// on Send here (Tab): the send, with Undo, plus the window
+		await page.keyboard.press('ArrowDown'); await page.keyboard.press('Tab'); await page.keyboard.press('Control+Enter'); await page.keyboard.press('Control+Enter');
+		const u1 = await popUrl(1);
+		check('desktop: ⌃Enter on Send here also opens the chat in a popup', /\?pop=1#\/s\//.test(u1 || '') && u1.endsWith(OUTLINE), u1);
 		const tw = await waitFor(() => page.evaluate(() => { const t = document.getElementById('toast'); return !t.hidden && document.getElementById('sheet').hidden && /Sending to “Doc outline pane width”/.test(t.textContent) ? t.textContent : null; }), { timeout: 4000 });
 		check('desktop: ⌃Enter sends at once: the sheet closes, the toast names the chat with Undo', Boolean(tw) && /Undo/.test(tw), tw);
 		check('desktop: the toast links to the chat it sends to', await page.evaluate((id) => document.querySelector('#toast a.tlink')?.getAttribute('href') === `#/s/${id}` && /Doc outline pane width/.test(document.querySelector('#toast a.tlink').textContent), OUTLINE));
@@ -136,6 +148,40 @@ try {
 		// the secret is masked on the page too
 		const focusAfterUndo = await page.evaluate(() => document.activeElement?.matches('.thoughtsheet textarea') ? 'box' : document.activeElement?.id || document.activeElement?.tagName);
 		check('desktop: after Undo the box has the focus', focusAfterUndo === 'box', focusAfterUndo);
+		await pops[1]?.close();
+		// Continue here (Tab ×2): the text goes into the chat's draft and the popup opens with it in its box; nothing is sent
+		{
+			await page.keyboard.press('Control+a'); await page.keyboard.type('outline grip'); await waitFor(() => page.evaluate(() => document.querySelector('.thoughtsheet textarea')?.value === 'outline grip' && [...document.querySelectorAll('.qf-row[data-key^="c:"] .qf-name')].some((x) => x.textContent === 'Doc outline pane width') || null), { timeout: 8000 }); await sleep(600);
+			const sent0 = posts.length, puts = []; const onPut = (r) => { if (r.method() === 'PUT' && r.url().includes('/api/prefs')) puts.push(r.postData() || ''); }; page.on('request', onPut);
+			let on = false; for (let i = 0; i < 8 && !on; i++) { await page.keyboard.press('ArrowDown'); on = await page.evaluate(() => document.querySelector('.qf-row.on .qf-name')?.textContent === 'Doc outline pane width'); }
+			for (let i = 0; i < 6 && on && !/continue in/.test(await page.evaluate(mode)); i++) await page.keyboard.press('Tab');
+			check('desktop: Continue here is highlighted for ⌃Enter', on && /continue in “Doc outline pane width”/.test(await page.evaluate(mode)), await page.evaluate(mode));
+			if (on) await page.keyboard.press('Control+Enter');
+			const u2 = await popUrl(2), pw = pops[2];
+			const box = pw ? await waitFor(() => pw.evaluate(() => (document.getElementById('input')?.value || '').includes('outline grip') ? document.getElementById('input').value : null).catch(() => null), { timeout: 6000 }) : null;
+			check('desktop: ⌃Enter on Continue here opens the chat in a popup with the text in its box', /\?pop=1#\/s\//.test(u2 || '') && u2.endsWith(OUTLINE) && /outline grip$/.test(box || ''), JSON.stringify([u2, box]));
+			check('desktop: …the draft went to the server copy and nothing was sent', puts.some((b) => b.includes('outline grip')) && posts.length === sent0, JSON.stringify([puts, posts.slice(sent0)]));
+			page.off('request', onPut);
+			// again while that window is still open: it is reused, and its box takes the new draft (storage event)
+			await page.keyboard.press('Control+k'); await waitFor(() => page.evaluate(() => document.activeElement?.matches('.thoughtsheet textarea') || null), { timeout: 3000 });
+			await page.keyboard.type('outline resizable'); await waitFor(() => page.evaluate(() => document.querySelector('.thoughtsheet textarea')?.value === 'outline resizable' && [...document.querySelectorAll('.qf-row[data-key^="c:"] .qf-name')].some((x) => x.textContent === 'Doc outline pane width') || null), { timeout: 8000 }); await sleep(600);
+			let on2 = false; for (let i = 0; i < 8 && !on2; i++) { await page.keyboard.press('ArrowDown'); on2 = await page.evaluate(() => document.querySelector('.qf-row.on .qf-name')?.textContent === 'Doc outline pane width'); }
+			for (let i = 0; i < 6 && on2 && !/continue in/.test(await page.evaluate(mode)); i++) await page.keyboard.press('Tab');
+			if (on2) await page.keyboard.press('Control+Enter');
+			const box2 = pw ? await waitFor(() => pw.evaluate(() => /outline resizable$/.test(document.getElementById('input')?.value || '') ? document.getElementById('input').value : null).catch(() => null), { timeout: 6000 }) : null;
+			check('desktop: Continue here into a window already open on that chat: the same window, its box gets the text', on2 && pops.length === 3 && box2 === 'outline grip\n\noutline resizable', JSON.stringify([on2, pops.length, box2]));
+			if (pw) { await pw.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input')); }).catch(() => {}); await sleep(1500); await pw.close(); }
+			// an archived chat opens in a window too
+			await page.keyboard.press('Control+k'); await waitFor(() => page.evaluate(() => document.activeElement?.matches('.thoughtsheet textarea') || null), { timeout: 3000 });
+			await page.keyboard.type('guest'); await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.qf-row[data-key^="c:"] .qf-name')].some((x) => x.textContent === 'Guest visit plan') || null), { timeout: 8000 }); await sleep(500);
+			let on3 = false; for (let i = 0; i < 8 && !on3; i++) { await page.keyboard.press('ArrowDown'); on3 = await page.evaluate(() => document.querySelector('.qf-row.on .qf-name')?.textContent === 'Guest visit plan'); }
+			if (on3) await page.keyboard.press('Control+Enter');
+			const pg = on3 ? await waitFor(() => pops[3] || null, { timeout: 4000 }) : null;
+			const gt = pg ? await waitFor(() => pg.evaluate(() => /Guest visit plan/.test(document.getElementById('title')?.textContent || '') && /Pickup at 6/.test(document.getElementById('log')?.textContent || '') ? true : null).catch(() => null), { timeout: 8000 }) : null;
+			check('desktop: ⌃Enter on an archived chat opens it in a window, showing its transcript', on3 && (pg?.url() || '').endsWith(GUEST) && gt === true, JSON.stringify([on3, pg?.url(), gt]));
+			await pg?.close();
+			await page.keyboard.press('Control+k'); await waitFor(() => page.evaluate(() => document.activeElement?.matches('.thoughtsheet textarea') || null), { timeout: 3000 });
+		}
 		await page.focus('.thoughtsheet textarea'); await page.keyboard.press('Control+a'); await page.keyboard.type('token reads');
 		await waitFor(() => page.evaluate(() => document.querySelector('.qf-secret') || null), { timeout: 8000 });
 		check('desktop: a secret in a snippet shows as hidden, never its value', await page.evaluate((k) => !document.querySelector('.qf-list').textContent.includes(k.slice(4, 14)) && /•••• hidden/.test(document.querySelector('.qf-list').textContent), KEY));
@@ -274,6 +320,18 @@ try {
 		await page.click('.qp-acts .btn.go');
 		check('peek: Send here sends what was typed (with Undo)', Boolean(await waitFor(() => outbox.length === 1 || null, { timeout: 4000 })) && outbox[0].includes(POWER) && Boolean(await waitFor(() => page.evaluate(() => /Sending to/.test(document.getElementById('toast').textContent) || null), { timeout: 4000 })));
 		await page.click('#toast button'); // Undo
+		// ⌃Enter in the card (Ben, 2026-12-16): nothing picked with Tab + text typed = Send here, and the chat opens in its own window
+		{
+			const pops = []; page.on('popup', (p) => pops.push(p));
+			await waitFor(() => page.evaluate(() => !document.getElementById('sheet').hidden && document.querySelector('.thoughtsheet textarea')?.value === 'token reads' || null), { timeout: 4000 });
+			await waitFor(() => page.evaluate((id) => document.querySelector(`.qf-row[data-key="c:${id}"]`) || null, POWER), { timeout: 8000 });
+			await page.click(`.qf-row[data-key="c:${POWER}"]`, { button: 'right' }); await waitFor(() => page.evaluate(() => !document.querySelector('.qf-peek').hidden || null), { timeout: 3000 });
+			await page.focus('.thoughtsheet textarea'); await page.keyboard.press('Control+Enter');
+			const pw = await waitFor(() => pops[0] || null, { timeout: 4000 });
+			check('peek: ⌃Enter sends (Send here) and opens the chat in a popup', Boolean(await waitFor(() => outbox.length === 2 || null, { timeout: 4000 })) && outbox[1].includes(POWER) && /\?pop=1#\/s\//.test(pw?.url() || '') && (pw?.url() || '').endsWith(POWER), JSON.stringify([outbox, pw?.url()]));
+			await waitFor(() => page.evaluate(() => (!document.getElementById('toast').hidden && document.querySelector('#toast button')) || null), { timeout: 4000 }); await page.click('#toast button'); // Undo
+			await pw?.close();
+		}
 		await page.close();
 	}
 	// ---- phone: the row's own send button, and a drag right (the swipe, with a mouse)

@@ -32,9 +32,13 @@ export function fuzzyScore(q, name) {
    more words keep the plain every-word-contained rule, so a sentence still misses and reaches onMiss. `complete` = { test(text),
    fetch(text) -> Promise<items> }: while test() holds, the items fetched for the text (debounced, a stale answer dropped) replace the
    filtered list under the pinned rows, and onMiss stays quiet. An item with `fill` gets a › button, and Tab on the highlighted one puts
-   `fill` in the box (completing into that folder, which fetches again). `cls` adds a class to the sheet's box (the row menu's). */
+   `fill` in the box (completing into that folder, which fetches again). `cls` adds a class to the sheet's box (the row menu's).
+   Move (Ben, 2026-12-16: "move dialogue should show 2 different fields -- profile and project"): `head` = an element shown between the
+   title and the filter box (Move's profile switch). An item with `quiet` (a nested project) is left out until something is typed, is
+   matched on `match` (its own folder name) instead of its name for a one-word filter, and at most QUIET_MAX of them show. */
 let klSeq = 0; // ids for aria-activedescendant, one per list
-export function keyList({ title, items, onPick, filter = false, placeholder = 'Type to filter', onBack = null, sel = 0, onType = null, initial = '', onMiss = null, hintExtra = null, fuzzy = false, complete = null, cls = '' }, { openSheet, fine }) {
+const QUIET_MAX = 8;
+export function keyList({ title, items, onPick, filter = false, placeholder = 'Type to filter', onBack = null, sel = 0, onType = null, initial = '', onMiss = null, hintExtra = null, fuzzy = false, complete = null, cls = '', head = null, enter = 'start' }, { openSheet, fine }) {
 	const q = filter ? h('input', { class: 'field kfilter', type: 'text', placeholder, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': placeholder }) : null;
 	const list = h('div', { class: 'optlist', role: 'listbox', tabindex: filter ? '-1' : '0', 'aria-label': title });
 	let shown = items, real = true, extra = null, extraFor = '', cseq = 0, ctimer = 0, held = false; // held: Enter pressed before the folders for the text came
@@ -44,13 +48,14 @@ export function keyList({ title, items, onPick, filter = false, placeholder = 'T
 	const paint = (typing = false) => {
 		const text = (q?.value || '').trim(), words = text.toLowerCase().split(/\s+/).filter(Boolean);
 		const one = fuzzy && words.length === 1 && !pathy(text);
-		const score = (it) => (it.raw || it.inert ? -1 : one && !it.pin ? Math.max(fuzzyScore(words[0], it.name), (it.desc || '').toLowerCase().includes(words[0]) ? 1 : -1) : words.every((w) => `${it.name} ${it.desc || ''}`.toLowerCase().includes(w)) ? 1 : -1);
+		const score = (it) => (it.raw || it.inert ? -1 : one && !it.pin ? Math.max(fuzzyScore(words[0], it.match ?? it.name), !it.quiet && (it.desc || '').toLowerCase().includes(words[0]) ? 1 : -1) : words.every((w) => `${it.name} ${it.desc || ''}`.toLowerCase().includes(w)) ? 1 : -1);
 		const match = (it) => (it.ext ? !it.inert : score(it) >= 0);
 		if (pathy(text)) { shown = [...items.filter((it) => it.pin && it.raw), ...(extraFor === text ? extra : (extra || []).map((it) => ({ ...it, inert: true, stale: true, fill: null }))).map((it) => ({ ...it, ext: true }))]; real = true; } // only the answer for THIS text is pickable (an older one stays, dimmed, till it comes); a path is no quick thought
 		else {
 			const sc = new Map(words.length ? items.map((it) => [it, score(it)]) : []);
-			shown = words.length ? items.filter((it) => it.pin || sc.get(it) >= 0) : items;
+			shown = words.length ? items.filter((it) => it.pin || sc.get(it) >= 0) : items.filter((it) => !it.quiet);
 			if (one) shown = [...shown.filter((it) => it.pin), ...shown.filter((it) => !it.pin).sort((a, b) => sc.get(b) - sc.get(a))]; // stable: ties keep the list's order
+			let nq = 0; shown = shown.filter((it) => !it.quiet || nq++ < QUIET_MAX);
 			real = shown.some(match);
 		}
 		if (typing) sel = Math.max(0, shown.findIndex(match));
@@ -81,6 +86,7 @@ export function keyList({ title, items, onPick, filter = false, placeholder = 'T
 		else if (e.key === 'End' && !filter) { e.preventDefault(); sel = shown.length - 1; paint(); }
 		else if (e.key === 'Enter') { e.preventDefault(); const t = (q?.value || '').trim(); if (pathy(t) && extraFor !== t) held = true; else list.querySelector('.optc.hl')?.click(); }
 		else if (e.key === 'Tab' && !e.shiftKey && shown[sel]?.fill) { e.preventDefault(); fill(shown[sel]); }
+		else if (e.key === 'Tab' && !e.shiftKey && complete && q) e.preventDefault(); // a row with nothing to complete (or folders still coming): Tab stays in the box, never leaves the sheet
 		else if (!filter && /^[1-9]$/.test(e.key) && shown[Number(e.key) - 1]) { e.preventDefault(); list.querySelectorAll('.optc')[Number(e.key) - 1]?.click(); }
 		else if (onBack && (e.key === 'Backspace' || e.key === 'ArrowLeft') && (!q || !q.value)) { e.preventDefault(); onBack(); }
 		// a list with no filter box: a letter is the start of what you meant to type in the NEXT step
@@ -88,8 +94,8 @@ export function keyList({ title, items, onPick, filter = false, placeholder = 'T
 	};
 	(q || list).addEventListener('keydown', keys);
 	q?.addEventListener('input', (e) => { ask(); paint(true); if (onMiss && !real && !e.isComposing && /\S\s/.test(q.value) && !pathy(q.value.trim())) onMiss(q.value); });
-	const hint = h('div', { class: 'sub khint' }, ['↑↓ choose', 'Enter start', complete ? 'Tab completes a folder' : null, !filter ? '1–9 pick' : null, onType ? 'or just start typing a quick thought' : null, hintExtra, onBack ? '⌫ back' : null, 'Esc close'].filter(Boolean).join(' · '));
-	openSheet(h('div', { class: 'keylist' + (cls ? ' ' + cls : '') }, h('h2', null, title), q, list, fine ? hint : null));
+	const hint = h('div', { class: 'sub khint' }, ['↑↓ choose', `Enter ${enter}`, complete ? 'Tab completes a folder' : null, !filter ? '1–9 pick' : null, onType ? 'or just start typing a quick thought' : null, hintExtra, onBack ? '⌫ back' : null, 'Esc close'].filter(Boolean).join(' · '));
+	openSheet(h('div', { class: 'keylist' + (cls ? ' ' + cls : '') }, h('h2', null, title), head, q, list, fine ? hint : null));
 	if (q && initial) q.value = initial;
 	if (q && initial) ask();
 	paint(); requestAnimationFrame(() => { (q || list).focus(); if (q && initial) q.setSelectionRange(q.value.length, q.value.length); });

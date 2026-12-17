@@ -19,7 +19,7 @@ const lines = async (a) => { await a.q; return readFileSync(a.file, 'utf8').trim
 
 /* ----- the scan ----- */
 test('scan: finds keys, tokens, passwords, card numbers; samples are masked; placeholders are not findings', () => {
-	const t = ['line one', 'ANTHROPIC_API_KEY=sk-' + 'ant-api03-abcdefghijklmnopqrstuvwxyz0123456789', 'gh: gh' + 'p_0123456789abcdefghijABCDEFGHIJ012345', 'AKIAABCDEFGHIJKLMNOP',
+	const t = ['line one', 'ANTHROPIC_API_KEY=sk-' + 'ant-api03-abcdefghijklmnopqrstuvwxyz0123456789', 'gh: gh' + 'p_0123456789abcdefghijABCDEFGHIJ012345', 'AKIAABCDEFGHIJKLMNOP', // secret-scan:fake
 		'url postgres://bob:s3cretpw@db.example.com/x', 'password: "hunter2hunter"', 'card 4111 1111 1111 1111', '-----' + 'BEGIN RSA PRIVATE KEY-----', 'Authorization: Bearer abcdefghijklmnop.qrstu',
 		'token = ${GITHUB_TOKEN}', 'api_key: <your key here>', 'timeout = 30', 'the password is in the vault', 'const secret = process.env.SECRET', 'card 1234 5678 9012 3456'].join('\n');
 	const f = scanText(t), kinds = f.map((x) => x.kind);
@@ -35,12 +35,12 @@ test('scan: a private key without its END line is removed with everything after 
 	const t = 'the key:\n-----' + 'BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gt\nQyNTUxOQAAACBb';
 	const r = redactText(t);
 	assert.equal(r, 'the key:\n[redacted private key, and everything after it]'); assert.equal(scanText(r).length, 0);
-	assert.ok(scanText('b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ').some((f) => f.kind === 'Private key'), 'an OpenSSH body alone is a key');
+	assert.ok(scanText('b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ').some((f) => f.kind === 'Private key'), 'an OpenSSH body alone is a key'); // secret-scan:fake
 });
 test('scan: names ending in _KEY, quoted values with spaces, commands, .netrc, cookies, random-looking strings; code references are not secrets', () => {
 	const kinds = (s) => scanText(s).map((f) => f.kind);
 	for (const s of ['SECRET_KEY=django-insecure-abcdefgh12345', 'OPENAI_KEY: abcdefghijklmnop', 'password = "correct horse battery"', 'curl -u bob:hunter22 https://x', 'mysql -uroot -pS3cretPw db',
-		'machine example.com login bob password p4ssw0rd', 'tskey-auth-kAbCdEfGh1CNTRL-abcdefghijklmnopqrstu', 'Cookie: session=abcdef0123456789xyz', 'here: Zq8sK2mP0xVb7nT4wR9yL1cH6gF3jD5aE'])
+		'machine example.com login bob password p4ssw0rd', 'tskey-auth-kAbCdEfGh1CNTRL-abcdefghijklmnopqrstu', 'Cookie: session=abcdef0123456789xyz', 'here: Zq8sK2mP0xVb7nT4wR9yL1cH6gF3jD5aE']) // secret-scan:fake
 		assert.ok(kinds(s).length >= 1, s);
 	for (const s of ['const token = l.token;', 'password: req.body.password', 'token = randomBytes(16).toString("hex")', 'key: value', 'integrity: "sha512-AbCdEf0123456789AbCdEf0123456789AbCdEf0123456789"', 'path /usr/lib/node_modules/three/examples/jsm/loaders/STLLoader', 'id 0b9c2f5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f', 'api_key = API_KEY'])
 		assert.deepEqual(kinds(s), [], s);
@@ -50,7 +50,7 @@ test('scan: names ending in _KEY, quoted values with spaces, commands, .netrc, c
 });
 test('scan (second review): a key body without BEGIN goes with everything after it; real secrets the code filters used to skip; no slow inputs', () => {
 	const pk = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKjMzEfYyjiWA4R4/M2bS1GB4t7NXp98C3SC6dVMvDuictGeurT8jNbvJZHtCSuYEvuNMoSfm76oqFvAp8Gy0iz5sxjZmSnXyCdPEovGhLa0VzMaQ8s+CLOyS56YyCFGeJZ\nqgtzJ6GR3eqoYSW9b9UMvkBpZODSctWSNGj3P7jRFDO5VoTwCQAWbFnOjDfH5Ulgp2PKSQnSJP3AJLQNFNe7br1XbrhV//eO+t51mIpGSDCUv3E0DDFcWDTH9cXDTTlRZVEiR2BwpZOOkE/Z0/BVnhZYL71oZV34bKfWjQIt6V/isSMahdsAASACp4ZTGtwiVuNd9tybC\nAgMBAAECggEBAKTmjaS6tkK8BlPXClTQ2vpz/N6uxDeS35mXpqasqskVlaAidgg/sWqpjXDbXr93otIMLlWsM+X0CqMDgSXKejLS2jx4GDjI1ZTXg++0AMJ8sJ74pWzVDOfmCEQ/7wXs3+cbnXhKriO8Z036q92Qc1+N87SI38nkGa0ABH9CN83HmQqt4fB7UdHz';
-	for (const body of [pk, 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAABlwAAAAdzc2gtcn\nNhAAAAAwEAAQAAAYEAxyz0bQ8Ytsm/ab+cd/ef+ghi/jk+lmn/op+qrs/tuv+wx/yz']) {
+	for (const body of [pk, 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAABlwAAAAdzc2gtcn\nNhAAAAAwEAAQAAAYEAxyz0bQ8Ytsm/ab+cd/ef+ghi/jk+lmn/op+qrs/tuv+wx/yz']) { // secret-scan:fake
 		const t = 'part of it:\n' + body + '\nthanks';
 		assert.ok(scanText(t).some((f) => f.kind === 'Private key'), 'a headerless body is a key');
 		const r = redactText(t); assert.equal(r, 'part of it:\n[redacted private key, and everything after it]'); assert.equal(scanText(r).length, 0);

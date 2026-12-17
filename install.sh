@@ -33,6 +33,8 @@
 #                          (default ~/build). Running it again from there is an update.
 #   --local-images         use the images already on this machine: no pull, no build
 #   --yes                  don't ask; use options and defaults
+#   --insecure-no-verify   one-line install only: skip checking the release's signature (needed when openssl is missing; releases made before
+#                          signing began have none). Not recommended: the checksum then only shows the download is intact, not who made it.
 #   --force                overwrite an existing .env (a backup is kept as .env.bak.<time>)
 #   --dry-run              print what would happen; change nothing
 #   --now                  an update: don't wait for running chats (they are cut short)
@@ -41,35 +43,70 @@ set -euo pipefail
 # ---------- one-line install: when this file is not inside a release bundle (curl ... | bash), fetch the bundle and run its install.sh ----------
 # Everything is in one function, called on one line, and ends with exec: when bash reads the script from a pipe it never reads past it.
 # BUILD_RELEASE_BASE / BUILD_RELEASE_RAW override the download addresses (tests, mirrors).
+# Releases are signed (ECDSA P-256 / SHA-256, scripts/release.sh): releases.json and build-<v>.tar.gz.sha256 each have a .sig next to them, checked here
+# with openssl against the public keys below (release-keys/ in the repo has the same PEMs; a test keeps the two in step). A second key here is how a
+# key is rotated. BUILD_RELEASE_PUBKEY (a PEM file) replaces them for a test, and only when an address is overridden, so it cannot weaken a real install.
 bootstrap() {
 	local base=${BUILD_RELEASE_BASE:-https://github.com/xbenng/build-harness/releases} raw=${BUILD_RELEASE_RAW:-https://raw.githubusercontent.com/xbenng/build-harness/main}
-	local dir=$HOME/build channel= version= a args=() n idx v url
+	local dir=$HOME/build channel= version= a args=() n v url insecure=0
 	set -- "$@"
 	while (($#)); do a=$1; case $a in
 		--dir) dir=${2:?--dir needs a folder}; shift 2 ;; --channel) channel=${2:?}; args+=(--channel "$channel"); shift 2 ;;
-		--version) version=${2:?}; shift 2 ;; *) args+=("$a"); shift ;; esac; done
+		--version) version=${2:?}; shift 2 ;; --insecure-no-verify) insecure=1; shift ;; *) args+=("$a"); shift ;; esac; done
 	# no --channel: an existing install keeps the channel in its .env, a new one is stable (the installer's own default)
 	[[ -n $channel || ! -f $dir/.env ]] || channel=$(sed -n 's/^UPDATE_CHANNEL=//p' "$dir/.env" | tail -1)
 	channel=${channel:-stable}
 	[[ $channel == stable || $channel == edge ]] || { echo "install: --channel must be stable or edge" >&2; exit 1; }
-	fetch() { if command -v curl >/dev/null; then curl -fsSL "$1"; elif command -v wget >/dev/null; then wget -qO- "$1"; else echo "install: curl or wget is needed" >&2; return 1; fi; }
+	# HTTPS only, unless an address was overridden on purpose (a test's local site, a mirror)
+	local tls=(--proto '=https' --tlsv1.2); [[ -z ${BUILD_RELEASE_BASE:-}${BUILD_RELEASE_RAW:-} ]] || tls=()
+	fetch() { if command -v curl >/dev/null; then curl ${tls[@]+"${tls[@]}"} -fsSL "$1"; elif command -v wget >/dev/null; then wget -qO- "$1"; else echo "install: curl or wget is needed" >&2; return 1; fi; }
 	command -v tar >/dev/null || { echo "install: tar is needed" >&2; exit 1; }
+	local t; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+	# the signature check: succeeds when SIG is a valid signature of FILE by one of the trusted keys (the PEMs are written to $t first)
+	if ((insecure)); then echo "install: WARNING: --insecure-no-verify: the release signature is NOT checked" >&2
+	else
+		command -v openssl >/dev/null || { echo "install: openssl is needed to check the release signature. Install it, or pass --insecure-no-verify to skip the check (not recommended)." >&2; exit 1; }
+		if [[ -n ${BUILD_RELEASE_PUBKEY:-} && -n ${BUILD_RELEASE_BASE:-}${BUILD_RELEASE_RAW:-} ]]; then cp "$BUILD_RELEASE_PUBKEY" "$t/key-0.pem" || { echo "install: cannot read BUILD_RELEASE_PUBKEY" >&2; exit 1; }
+		else
+			cat >"$t/key-1.pem" <<'PEM'
+# key 89d9d4a31937a1f0 (release-2026)
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEK5G2O3CE+cH/FpmUSR4Myr0ZvK57
+psVBp22JIzVKSjNJu6EXebNJpTSIInwh75FKG5rEZHUcjoWf1Luj1USF5A==
+-----END PUBLIC KEY-----
+PEM
+		fi
+	fi
+	verify_sig() { # verify_sig FILE SIG
+		local k; ((insecure)) && return 0
+		[[ -s $2 ]] || return 1
+		for k in "$t"/key-*.pem; do openssl dgst -sha256 -verify "$k" -signature "$2" "$1" >/dev/null 2>&1 </dev/null && return 0; done
+		return 1
+	}
 	if [[ -z $version ]]; then
-		if [[ $channel == stable ]]; then idx=$(fetch "$base/latest/download/releases.json") || { echo "install: no stable release yet at $base (try --channel edge)" >&2; exit 1; }
-		else idx=$(fetch "$raw/releases.json") || { echo "install: could not read the release list at $raw/releases.json" >&2; exit 1; }; fi
+		local iurl=$raw/releases.json; [[ $channel == stable ]] && iurl=$base/latest/download/releases.json
+		fetch "$iurl" >"$t/releases.json" 2>/dev/null || {
+			if [[ $channel == stable ]]; then echo "install: no stable release yet at $base (try --channel edge)" >&2; else echo "install: could not read the release list at $iurl" >&2; fi; exit 1; }
+		# a missing signature file is as bad as a wrong one
+		fetch "$iurl.sig" >"$t/releases.json.sig" 2>/dev/null || : >"$t/releases.json.sig"
+		verify_sig "$t/releases.json" "$t/releases.json.sig" || { echo "install: the release list $iurl is not signed by a trusted release key: not installing from it" >&2; exit 1; }
 		# releases.json is written pretty-printed by release-lib.mjs (one "key": "value" per line), which this reads without jq
-		version=$(sed -n "s/^ *\"$channel\": *\"\([^\"]*\)\".*/\1/p" <<<"$idx" | head -1)
+		version=$(sed -n "s/^ *\"$channel\": *\"\([^\"]*\)\".*/\1/p" "$t/releases.json" | head -1)
 		[[ -n $version ]] || { echo "install: the $channel channel has no release yet" >&2; exit 1; }
 	fi
 	[[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || { echo "install: odd version '$version'" >&2; exit 1; }
 	n=build-$version.tar.gz; url=$base/download/v$version
 	echo "install: downloading build $version ($channel) into $dir"
-	local t; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 	fetch "$url/$n" >"$t/$n" || { echo "install: could not download $url/$n" >&2; exit 1; }
-	if fetch "$url/$n.sha256" >"$t/$n.sha256" 2>/dev/null; then
-		want=$(cut -d' ' -f1 "$t/$n.sha256"); have=$( (sha256sum "$t/$n" 2>/dev/null || shasum -a 256 "$t/$n") | cut -d' ' -f1)
-		[[ -n $want && $want == "$have" ]] || { echo "install: the download does not match its checksum" >&2; exit 1; }
-	else echo "install: no checksum published for $version; continuing" >&2; fi
+	# no checksum = no install (install.ps1 and the updater refuse the same way)
+	fetch "$url/$n.sha256" >"$t/$n.sha256" 2>/dev/null || { echo "install: could not download $url/$n.sha256: not installing an unchecked download" >&2; exit 1; }
+	want=$(cut -d' ' -f1 "$t/$n.sha256"); have=$( (sha256sum "$t/$n" 2>/dev/null || shasum -a 256 "$t/$n") | cut -d' ' -f1)
+	fetch "$url/$n.sha256.sig" >"$t/$n.sha256.sig" 2>/dev/null || : >"$t/$n.sha256.sig"
+	verify_sig "$t/$n.sha256" "$t/$n.sha256.sig" || { echo "install: the checksum $url/$n.sha256 is not signed by a trusted release key (releases made before signing began have no signature; --insecure-no-verify skips this check)" >&2; exit 1; }
+	[[ -n $want && $want == "$have" ]] || { echo "install: the download does not match its checksum" >&2; exit 1; }
+	# the signed checksum names the file it is for: an older signed checksum replayed under this version's address is refused
+	local named _h; read -r _h named _ <"$t/$n.sha256" || true; named=${named#\*}
+	[[ $named == "$n" ]] || { echo "install: the checksum file is for '${named:-?}', not $n" >&2; exit 1; }
 	mkdir -p "$dir" && tar -xzf "$t/$n" -C "$dir" --strip-components=1 || { echo "install: could not unpack into $dir" >&2; exit 1; }
 	rm -rf "$t"; trap - EXIT   # (the exec below replaces this shell, so the trap would never run)
 	# a terminal for the questions, when there is one (stdin is the script itself here)
@@ -300,6 +337,7 @@ if ((KEEP_ENV == 0)); then
 		DATA=$(realpath -m "${DATA:-$HOME/.local/state/build}")
 		setvar BUILD_PROJECTS_DIR "$PROJECTS"; setvar BUILD_DATA_DIR "$DATA"; setvar BUILD_SCRATCH_DIR "$DATA/scratch"
 		setvar COMPOSE_FILE "compose.yaml:compose.host.yaml"
+		setvar BUILD_HOME "$HOME"; setvar BUILD_RUNTIME_DIR "$XDG_RUNTIME_DIR"   # the updater's compose has neither in its environment
 	else
 		setvar PROJECTS_HOST_DIR "$PROJECTS"
 		if [[ $HISTORY == shared ]]; then
@@ -330,6 +368,11 @@ if ((DRY == 0)) && [[ -e .env ]]; then
 	have UPDATE_MODE || put UPDATE_MODE auto
 	have BUILD_RELEASE_BASE || put BUILD_RELEASE_BASE "$REL_BASE"
 	have BUILD_RELEASE_RAW || put BUILD_RELEASE_RAW "$REL_RAW"
+	# host mode: the updater runs compose with a clean environment, so HOME / XDG_RUNTIME_DIR must come from .env
+	if [[ $(sed -n 's/^COMPOSE_FILE=//p' .env | tail -1) == *compose.host.yaml* ]]; then
+		have BUILD_HOME || put BUILD_HOME "$HOME"
+		[[ -n ${XDG_RUNTIME_DIR:-} ]] && { have BUILD_RUNTIME_DIR || put BUILD_RUNTIME_DIR "$XDG_RUNTIME_DIR"; }
+	fi
 	if ((chg)); then cp -p .env ".env.bak.upd.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; else rm -f .env.new; fi
 fi
 
@@ -367,7 +410,7 @@ else
 	fi
 fi
 
-# ---------- an update: wait until no chat is working (as deploy/deploy.sh does on vm100) ----------
+# ---------- an update: wait until no chat is working (as deploy/deploy.sh does on the maintainer's server) ----------
 # Before the host runner is (re)installed: restarting the runner ends every claude it started (host mode).
 # `docker compose up -d` recreates a changed container at once, which ends every running chat. So, when build is already running,
 # first write DATA_DIR/restart-pending.json inside it (the server then starts no NEW turn; messages wait as "After the update restart"
@@ -434,7 +477,7 @@ fi
 
 # ---------- host mode: the runner and the pinned claude ----------
 if [[ $MODE == host ]]; then
-	img=$(docker compose config --images 2>/dev/null | grep -- '-app:' | head -1)
+	img=$(docker compose config --images 2>/dev/null | grep -E -- '-app[:@]' | head -1)
 	[[ -n $img ]] || die "could not work out the app image name (docker compose config --images)"
 	say "Installing the host runner (claude pinned from $img)…"
 	# the pinned claude lives in the install folder, so the updater can replace it with each new image's claude (and put it back on a rollback)

@@ -244,7 +244,7 @@ test('migration: stored chat files become records, split at gaps, originals unto
 		mkdirSync(path.join(dir, `${SID}.shots`));
 		const sum = () => readdirSync(dir).filter((f) => !statSync(path.join(dir, f)).isDirectory()).sort().map((f) => `${f}:${createHash('sha1').update(readFileSync(path.join(dir, f))).digest('hex')}`);
 		const before = sum().filter((x) => !x.startsWith('.records-v'));
-		const infos = { [SID]: { title: 'Old chat', project: 'maple-agent' } };
+		const infos = { [SID]: { title: 'Old chat', project: 'birch-agent' } };
 		const mk = () => new MeetingRecords({ dir, meeting: new Meeting({ dir }), info: (id) => infos[id] || {}, gapMs: GAP, log: { warn() {} } });
 		const records = mk();
 		const t = Date.now(); await records.init(); await records.idle();
@@ -253,7 +253,7 @@ test('migration: stored chat files become records, split at gaps, originals unto
 		const list = await records.list();
 		assert.equal(list.length, 3);
 		const mine = list.filter((r) => r.session === SID).sort((a, b) => a.from - b.from);
-		assert.deepEqual(mine.map((r) => [r.from, r.to, r.project, r.title, r.live]), [[0, 2, 'maple-agent', 'Old chat', false], [2, 5, 'maple-agent', 'Old chat', false]]);
+		assert.deepEqual(mine.map((r) => [r.from, r.to, r.project, r.title, r.live]), [[0, 2, 'birch-agent', 'Old chat', false], [2, 5, 'birch-agent', 'Old chat', false]]);
 		assert.equal(mine[0].end, t0 + 1000);
 		assert.equal(list.find((r) => r.session === SID2).project, 'unfiled');
 		assert.match(rd(mine[1].paths.transcript), /\] Ana: line 2\n.*\] Ana: line 3\n/, 'current names from the speaker file');

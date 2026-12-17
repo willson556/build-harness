@@ -3,6 +3,7 @@
 // leaves the write-up request in the chat. Usage: node app/test/e2e-meeting-speakers.mjs <base> <fake-mic.wav> [min speakers]
 import { chromium } from 'playwright';
 import os from 'node:os';
+import { chromeExe } from './lib/browser.mjs';
 
 const [base, wav, minSpk = '3'] = process.argv.slice(2);
 if (!base || !wav) { console.error('usage: e2e-meeting-speakers.mjs <base> <fake-mic.wav> [min speakers]'); process.exit(2); }
@@ -16,7 +17,7 @@ const { id } = await api('POST', '/api/sessions', cwd ? { cwd } : {});
 await api('PATCH', `/api/sessions/${id}`, { meeting: true });
 
 const browser = await chromium.launch({
-	executablePath: `${os.homedir()}/.cache/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-linux64/chrome-headless-shell`,
+	executablePath: chromeExe(),
 	args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, '--autoplay-policy=no-user-gesture-required']
 });
 const ctx = await browser.newContext({ permissions: ['microphone'] });

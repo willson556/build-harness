@@ -15,6 +15,9 @@
 - `SPEECH_CALL_ENGINE` / `SPEECH_CALL_VOICE`: default engine/voice of `WS /tts` (the phone contract), default kokoro /
   af_heart.
 - `KOKORO_THREADS` (6), `KOKORO_MODEL` / `KOKORO_VOICES`.
+- Meeting mode (speech/meeting.py: POST /utt, POST /cluster; build's MEETING_SVC): on unless `SPEECH_MEETING=0`;
+  `MEETING_IDLE_S` (900: TitaNet + segmentation dropped after that long without a meeting request), `TITANET_MODEL`,
+  `SEGMENT_MODEL`.
 - Chatterbox (`addons/`, local only, never exported or built into the image): see addons/chatterbox.py. Its settings
   (`CHATTERBOX_*`) are read here so the core can route requests to it when it is present.
 """
@@ -87,6 +90,10 @@ class Settings:
     silero_model: Path | None = None
     kokoro_model: Path | None = None
     kokoro_voices: Path | None = None
+    titanet_model: Path | None = None
+    segment_model: Path | None = None
+    meeting: bool = field(default_factory=lambda: _env("SPEECH_MEETING", "1") != "0")
+    meeting_idle_s: float = field(default_factory=lambda: float(_env("MEETING_IDLE_S", "900")))
     extra_ports: list[int] = field(default_factory=lambda: [int(x) for x in _env("SPEECH_EXTRA_PORTS", "").split(",")
                                                             if x.strip()])
     warmup: bool = field(default_factory=lambda: _env("SPEECH_WARMUP", "1") != "0")
@@ -127,6 +134,8 @@ class Settings:
         path("silero_model", "SILERO_MODEL", m / "silero_vad.onnx")
         path("kokoro_model", "KOKORO_MODEL", m / "kokoro-v1.0.onnx")
         path("kokoro_voices", "KOKORO_VOICES", m / "voices-v1.0.bin")
+        path("titanet_model", "TITANET_MODEL", m / "nemo_en_titanet_small.onnx")
+        path("segment_model", "SEGMENT_MODEL", m / "sherpa-onnx-pyannote-segmentation-3-0" / "model.onnx")
         if not self.preload:
             spec = _env("SPEECH_PRELOAD", f"{self.stt_engine},turn,silero,{self.tts_engine}")
             self.preload = [_engine(x.strip()) for x in spec.split(",") if x.strip()]

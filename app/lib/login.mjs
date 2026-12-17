@@ -82,7 +82,7 @@ export class ClaudeLogin {
 		if (exit === 'timeout') { flow.child.kill(); throw Object.assign(new Error('Claude did not answer within a minute. Here is a new link to try again.'), { status: 504, restart: true }); }
 		if (exit !== 0) {
 			const why = lastLine(flow.err).replace(/^Login failed:\s*/i, '');
-			throw Object.assign(new Error(/status code 4\d\d/.test(why) ? 'Claude did not accept that code. Here is a new link: codes only work with the link they came from.' : `Sign-in failed${why ? `: ${why}` : '.'}`), { status: 400, restart: true });
+			throw Object.assign(new Error(/status code 4\d\d|code wasn.t accepted/i.test(why) ? 'Claude did not accept that code. Here is a new link: codes only work with the link they came from.' : `Sign-in failed${why ? `: ${why}` : '.'}`), { status: 400, restart: true });
 		}
 		const st = await this.status();
 		await this.onSignedIn?.(st);

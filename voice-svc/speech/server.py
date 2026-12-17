@@ -19,6 +19,8 @@ New:
   WS   /tts               the phone TTS contract (CONTRACT.md): {text, voice?, id, engine?, speed?, format?, rate?,
                           priority?} -> binary 8 kHz μ-law (20 ms frames) then {id, done, ms|cancelled|error}
   WS   /stt/stream        audio in (8/16 kHz PCM16 or μ-law) -> turn events out (CONTRACT.md "Speech service")
+  POST /utt               meeting mode: {text, emb, dur, ms, parts?} (speech/meeting.py; build's MEETING_SVC)
+  POST /cluster           meeting mode: {embs, threshold?, n?} -> {labels}
   GET  /status            pools, loaded engines, RSS
   POST /warm              {"engines": [...]} load engines now (e.g. while a phone rings)
 
@@ -47,6 +49,8 @@ from pydantic import BaseModel
 
 from . import addon
 from . import audio as A
+from . import meeting as MT
+from . import models as MD
 from .engines import TTSEngine, UnknownVoice, build, kokoro_voice_names, new_silero
 from .sched import Pool, parse_priority
 from .settings import ALIASES, ENGINES_TTS, MAX_AUDIO_BYTES, MAX_TTS_CHARS, POCKET_VOICES, Settings
@@ -85,6 +89,7 @@ class Speech:
         self.pools = {n: Pool(n, s.slots.get(n, 2)) for n in (*ENGINES_TTS, "stt")}
         self.turn_exec = ThreadPoolExecutor(max_workers=4, thread_name_prefix="turn")
         self.loop_vad_s = 0.0
+        self.meeting = MT.MeetingModels(s, s.meeting_idle_s)   # meeting mode's TitaNet + segmentation (loaded on first /utt)
         # build voice's sentences (HTTP) share a Chatterbox session per voice
         self.http_sessions = CB.Sessions() if CB is not None else None
         self._cv_index = CV.Index() if CV is not None else None
@@ -426,11 +431,48 @@ def create_app(settings: Settings | None = None, engines: dict | None = None) ->
         return StreamingResponse(body(), media_type=ctype, headers={"X-Sample-Rate": str(out_rate)})
 
     # ------------------------------------------------------------------------------------------- new endpoints
+    # ------------------------------------------------------------------------------------------------- meeting mode
+    @app.post("/utt")
+    async def utt(req: Request):
+        """One meeting utterance: Parakeet words + TitaNet fingerprint + parts by voice (speech/meeting.py). `?prompt=`
+        (a spelling list for Whisper in the old meeting-svc) is accepted and not used. Priority batch by default, so a
+        voice reply always keeps an STT slot."""
+        if not s.meeting:
+            raise HTTPException(404, "meeting mode is off (SPEECH_MEETING=0)")
+        sp = S(req)
+        prio = _prio(req.query_params.get("priority"), "batch")
+        audio = await _decode(await _body(req))
+        try:
+            asr = await sp.stt_engine()
+        except EngineUnavailable as e:
+            raise HTTPException(503, str(e))
+        try:
+            return await sp.stt_pool().run(prio, MT.utterance, asr, sp.meeting, audio)
+        except MD.ModelError as e:
+            raise HTTPException(503, f"meeting models not available: {e}")
+
+    @app.post("/cluster")
+    async def cluster(req: Request):
+        if not s.meeting:
+            raise HTTPException(404, "meeting mode is off (SPEECH_MEETING=0)")
+        try:
+            j = await req.json()
+            embs = j.get("embs") or []
+            thr, n = float(j.get("threshold") or 0.5), int(j.get("n") or 0)
+        except Exception:
+            raise HTTPException(400, 'body must be JSON {"embs": [[...], ...], "threshold"?, "n"?}')
+        try:
+            labels = await asyncio.to_thread(MT.cluster, embs, thr, n)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"labels": labels}
+
     @app.get("/status")
     def status(request: Request):
         sp = S(request)
         return {"ok": True, "version": VERSION, **rss_mb(), "loaded": {k: sp.load_s.get(k) for k in sp.engines},
                 "failed": sp.failed, "preload": s.preload,
+                "meeting": {"on": s.meeting, "loaded": sp.meeting.loaded},
                 "pools": {k: p.status() for k, p in sp.pools.items()},
                 "defaults": {"tts_engine": s.tts_engine, "call_engine": s.call_engine,
                              "call_voice": s.default_voice(s.call_engine), "stt_engine": s.stt_engine},

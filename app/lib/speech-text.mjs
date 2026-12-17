@@ -231,12 +231,12 @@ function numbers(s) {
 	// serial and part numbers after a cue word, and numbers with a leading zero: digit by digit
 	s = s.replace(/\b(SN|S\/N|serial(?: number)?|ID|PN|P\/N|part(?: number)?|order|ticket|PO|invoice|account|number|no\.)(:?\s*#?\s*)(\d{5,})\b/gi, (x, w, sp, d) => `${w} ${digits(d)}`)
 		.replace(/(?<![\w.,])0\d+(?![\w.,]*\d)/g, (d) => digits(d));
-	// ids that mix letters and digits: U7, BMS2000, B2KP-1200, vm100, A2Ls, THMM71992
+	// ids that mix letters and digits: U7, BMS2000, B2KP-1200, B2C4, A2Ls, THMM71992
 	s = s.replace(/(?<![\w])(?=[\w-]*[A-Za-z])(?=[\w-]*\d)[A-Za-z\d]+(?:-[A-Za-z\d]+)*(?![\w])/g, idWords);
 	// acronyms said letter by letter: DBC, BMS, PRs
 	s = s.replace(/\b([A-Z]{2,6})(s?)\b/g, (x, a, pl) => (WORDS.has(a) ? x : spell(a) + (pl ? "'s" : '')));
 	// whatever numbers are left
-	// a four-digit number from 1900 to 2099 is read as a year ("Taxes 2026", "in 2019"); a count that size reads fine that way too
+	// a four-digit number from 1900 to 2099 is read as a year ("Boxes 2026", "in 2019"); a count that size reads fine that way too
 	s = s.replace(/(?<![\w.,$€£-])((?:19|20)\d\d)(?![\w.,]*\d)(?!\s?%)/g, (x, y) => year(y));
 	s = s.replace(/(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?![\d])/g, (x, i, f) => cardinal(i) + (f ? ' point ' + digits(f) : ''));
 	return s;

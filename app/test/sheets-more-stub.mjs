@@ -138,15 +138,12 @@ try {
 		await key('Backspace');
 		check(`${kind}: Backspace on the empty filter goes back to the account list`, /New chat as/.test(await text()));
 		await key('Escape'); await closed();
-		// two accounts: Move asks the account, then the folder; Backspace goes back; Enter moves
+		// two accounts: Move is one sheet, a Profile field (chips) above the Project box (2026-12-16); ⇧Tab reaches the chips, → picks work, Enter moves
 		await settings();
 		await page.locator('#sheet .chatbtns .btn', { hasText: 'Move' }).click(); await opened();
-		check(`${kind}: Move with two accounts asks the account first`, /Move to account/.test(await text()));
-		await key('ArrowDown'); await key('Enter');
-		check(`${kind}: then the folders of the picked account`, /Move to work, folder/.test(await text()), await text());
-		await key('Backspace');
-		check(`${kind}: Backspace goes back to the account list`, /Move to account/.test(await text()));
-		await key('Enter');
+		check(`${kind}: Move with two accounts shows the profile and project fields in one sheet`, /Move chat/.test(await text()) && (await page.locator('#sheet .mv-chips .btn-chip').count()) === 2, await text());
+		await key('Shift+Tab'); await key('ArrowRight'); await key('Enter');
+		check(`${kind}: → on the profile chips picks work, Enter returns to the project box`, /^work/.test(await page.locator('#sheet .mv-chips .btn-chip.on').innerText()) && await page.evaluate(() => Boolean(document.activeElement?.matches('#sheet input.kfilter'))), await text());
 		m = stub.calls.length; await key('Enter'); await sleep(300);
 		check(`${kind}: Enter moves the chat to that account and folder`, calls(m, /\/move$/).length === 1 && JSON.parse(calls(m, /\/move$/)[0].body).account === 'work');
 		if (await isOpen()) { await key('Escape'); await closed(); }

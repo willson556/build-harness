@@ -47,7 +47,7 @@ async function settle(id, ms = 150000) {
 const cards = (ev) => ev.filter((e) => e.t === 'permission' && !e.resolved);
 const vault = await startFakeVault(SOCK);
 const VALUE = `sk-e2e-${Math.random().toString(36).slice(2)}-NOTFORCHAT`;
-vault.put('demo/api_key', 'sk-demo-secret-in-vault', { label: 'Demo API key', kind: 'api-key' });
+vault.put('demo/api_key', 'sk-demo-secret-in-vault', { label: 'Demo API key', kind: 'api-key' }); // secret-scan:fake
 vault.put('demo/never', 'sk-never', { label: 'Never for agents', policy: 'deny-agents' });
 try {
 	const { id } = await api('POST', '/api/sessions', { cwd: `${D}/scratch` });

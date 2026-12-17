@@ -16,7 +16,7 @@ const HELLO = { t: 'hello', version: 'test', epoch: 'ep1', reset: true, older: 0
 const PROJECTS = [{ name: 'smoke', path: '/tmp/smoke', hint: 'the smoke folder' }, { name: 'other', path: '/tmp/other', hint: 'another folder' }, { name: 'third', path: '/tmp/third', hint: '' }];
 
 const fold = (show) => ({ name: show.split('/').pop(), path: show.replace('~', '/home/t'), show });
-const FOLDERS = { '~/slow': { delay: 600, dir: '/home/t', base: '/home/t/slow', exists: false, items: [fold('~/slowdir')] }, '~/code/new/': { dir: '/home/t/code/new', base: '/home/t/code/new', exists: false, items: [] }, '~/co': { dir: '/home/t', base: '/home/t/co', exists: false, items: [fold('~/code'), fold('~/conf')] }, '~/code/': { dir: '/home/t/code', base: '/home/t/code', exists: true, items: [fold('~/code/app')] } };
+const FOLDERS = { '~/slow': { delay: 600, dir: '/home/t', base: '/home/t/slow', exists: false, items: [fold('~/slowdir')] }, '~/code/new/': { dir: '/home/t/code/new', base: '/home/t/code/new', exists: false, items: [] }, '~/co': { dir: '/home/t', base: '/home/t/co', exists: false, items: [fold('~/code'), fold('~/conf')] }, '~/code/': { dir: '/home/t/code', base: '/home/t/code', exists: true, items: [fold('~/code/app')] }, 'other/deepone/': { dir: '/tmp/other/deepone', base: '/tmp/other/deepone', exists: true, items: [] } };
 const browser = await launch();
 try {
 	await Promise.all(['desktop', 'phone'].map(async (kind) => {
@@ -27,7 +27,7 @@ try {
 			api: {
 				'GET /api/sessions': (r) => (/scope=archive/.test(r.url) ? { sessions: [row(B, 'Old archived chat', now - 1e6)] } : { sessions: [row(A, 'Smoke chat', now)] }),
 				[`/api/sessions/${A}`]: { status }, [`/api/sessions/${A}/older`]: { events: [], older: 0 },
-				'GET /api/projects': { projects: PROJECTS, root: '/ws' },
+				'GET /api/projects': { projects: PROJECTS, root: '/ws', nested: [{ name: 'other/deepone', path: '/tmp/other/deepone', parent: 'other' }] },
 				'GET /api/folders': async (r) => { const q = r.url.searchParams.get('q'); if (!FOLDERS[q]) await sleep(500); else if (FOLDERS[q].delay) await sleep(FOLDERS[q].delay); return FOLDERS[q] || { dir: '/', base: '/x', exists: false, items: [] }; }, // unknown text answers late: stale rows must not be pickable 'GET /api/models': { models: MODELS },
 				'GET /api/share': { enabled: true, links: [] }, 'GET /api/prompts': { segments: [{ id: 's1', name: 'Seg one', text: 'text of seg one' }], kinds: [{ id: 'chat', name: 'Normal chats', segments: ['s1'] }] },
 				'GET /api/board': { now, mode: 'ask', accounts: ['personal'], cards: [] }, 'GET /api/jobs': { jobs: [], week: {} },
@@ -151,10 +151,10 @@ try {
 		// ---- Move (folder list, filter, Backspace back)
 		await page.keyboard.press('Control+m'); await sleep(150);
 		m = mark(); await page.locator('#sheet .btn', { hasText: 'Move' }).click(); await sleep(150);
-		check(`${kind}: Move lists the folders in a filter list, on the chat's own folder`, /Move to folder/.test(await sheetText()) && (await page.locator('#sheet .optc').count()) === 4 && /smoke/.test(await hl()) && await focusIs('#sheet input.kfilter'));
+		check(`${kind}: Move lists the folders in a filter list, on the chat's own folder (nested ones hidden until typed)`, /Move chat/.test(await sheetText()) && /Project/i.test(await sheetText()) && (await page.locator('#sheet .optc').count()) === 4 && /smoke/.test(await hl()) && await focusIs('#sheet input.kfilter'), `${await sheetText()} | ${await page.locator('#sheet .optc').count()} | ${await hl()}`);
 		check(`${kind}: Move's first row is New folder`, /New folder/.test(await page.locator('#sheet .optc').first().innerText()));
 		await type('oth'); check(`${kind}: typing filters the folders (New folder stays)`, (await page.locator('#sheet .optc').count()) === 2 && /other/.test(await hl()));
-		await same('opening the Move list', m, [`GET /api/projects`]);
+		await same('opening the Move list', m, [`GET /api/projects?nested=1`]);
 		m = mark(); await key('Enter'); await sleep(150);
 		await same('Enter on a folder', m, [`POST /api/sessions/${A}/move {"cwd":"/tmp/other","account":"personal"}`]);
 		await closeIt();
@@ -177,9 +177,19 @@ try {
 		check(`${kind}: a path lists the folders that complete it, the first highlighted`, (await page.locator('#sheet .optc').count()) === 3 && /^~\/code/.test(await hl()), await sheetText());
 		if (kind === 'desktop') { await key('Tab'); } else { await page.locator('#sheet .optc.hl .kfill').click(); }
 		await sleep(300);
-		check(`${kind}: ${kind === 'desktop' ? 'Tab' : 'the › button'} completes into that folder and lists inside it`, (await page.locator('#sheet input.kfilter').inputValue()) === '~/code/' && /^~\/code\/app/.test(await hl()), await sheetText());
+		check(`${kind}: ${kind === 'desktop' ? 'Tab' : 'the › button'} completes into that folder and lists it first, then what is inside it`, (await page.locator('#sheet input.kfilter').inputValue()) === '~/code/' && /^~\/code\s+this folder/.test(await hl()) && (await page.locator('#sheet .optc', { hasText: '~/code/app' }).count()) === 1, await sheetText());
+		await key('ArrowDown'); check(`${kind}: ↓ reaches the folder inside`, /^~\/code\/app/.test(await hl()), await hl());
 		m = mark(); await key('Enter'); await sleep(150);
 		await same('Enter on a completed folder', m, [`POST /api/sessions/${A}/move {"cwd":"/home/t/code/app","account":"personal"}`]);
+		await closeIt();
+		// nested projects (Ben, 2026-12-16): found by their own name once typed; Tab on a project row completes it into the box
+		await page.keyboard.press('Control+m'); await sleep(150); await page.locator('#sheet .btn', { hasText: 'Move' }).click(); await sleep(150);
+		await type('deepo'); check(`${kind}: a nested project shows once typed, matched on its own name`, /^other\/deepone/.test(await hl()) && /inside other/.test(await hl()), await sheetText());
+		if (kind === 'desktop') { await key('Tab'); } else { await page.locator('#sheet .optc.hl .kfill').click(); }
+		await sleep(300);
+		check(`${kind}: Tab on a project row puts it in the box as a folder, itself first`, (await page.locator('#sheet input.kfilter').inputValue()) === 'other/deepone/' && /this folder/.test(await hl()), await sheetText());
+		m = mark(); await key('Enter'); await sleep(150);
+		await same('Enter on the completed nested project', m, [`POST /api/sessions/${A}/move {"cwd":"/tmp/other/deepone","account":"personal"}`]);
 		await closeIt();
 		// races (review): rows for an older text are not shown or picked; Enter before the answer waits for it
 		await page.keyboard.press('Control+m'); await sleep(150); await page.locator('#sheet .btn', { hasText: 'Move' }).click(); await sleep(150);

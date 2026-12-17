@@ -25,6 +25,9 @@ export const memoryDreamDir = (projectsDir, env = process.env) => env.MEMORY_DRE
 // meaning search for ⌃G (lib/semantic.mjs, Ben 2026-12-03): a small local model; SEMANTIC=0 turns it off. Off in tests and throwaway
 // instances unless SEMANTIC=1 (loading the model costs a few seconds of CPU and ~430 MB; it is unloaded after 25 idle minutes). SEMANTIC_THREADS: CPU threads for the model.
 export const semanticConfig = (env = process.env) => ({ warm: env.SEARCH_WARM !== '0', on: env.SEMANTIC ? env.SEMANTIC !== '0' : !isTest(env) && !env.NODE_TEST_CONTEXT, threads: Math.max(1, Math.min(8, Number(env.SEMANTIC_THREADS) || 2)), model: env.SEMANTIC_MODEL || 'Xenova/bge-base-en-v1.5', idleMs: Math.max(10_000, Number(env.SEMANTIC_IDLE_MS) || 25 * 60_000) }); // longer than the 10-minute file sweep, so a sweep alone does not reload it each time
+// the AI summary of a background command in the activity panel's output sheet (lib/task-summary.mjs, Ben 2026-12-16): a small model call.
+// TASK_SUMMARY=0 turns it off; off on a test instance unless TASK_SUMMARY=1. TASK_SUMMARY_MODEL picks the model (default haiku).
+export const taskSummaryConfig = (env = process.env) => ({ on: env.TASK_SUMMARY ? env.TASK_SUMMARY !== '0' : !isTest(env), model: env.TASK_SUMMARY_MODEL || 'haiku' });
 // how long the sidebar list stays cached (ChatManager.sessions); test/perf/run.mjs sets it short so a run need not wait out 4 s each time
 export const LIST_CACHE_MS = Math.max(50, Number(process.env.LIST_CACHE_MS) || 4000);
 // one automatic retitle of a chat Ben has not named, after its first turn (lib/shorttitle.mjs, Ben 2026-12-04): a small model call. AUTO_RETITLE=0 turns it off;
@@ -36,6 +39,14 @@ export const memoryTrashDays = (env = process.env) => Math.max(1, Number(env.MEM
 // one starts a new meeting (default 2 h); a live meeting's transcript.md/minutes.md are regenerated at most this often (default 60 s);
 // after a speaker rename/merge/regroup, this soon (default 1.5 s; one regroup relabels in bursts).
 export const outboxHoldMs = (env = process.env) => Math.max(200, Number(env.OUTBOX_HOLD_MS) || 5000); // a message sent to a chat from the Quick thought search waits this long, with Undo (lib/outbox.mjs)
+// What's new (lib/release-notes.mjs): the push's hold and gap, the inbox poll, and the Haiku fallback (off in tests)
+export const releaseNotesConfig = (env = process.env) => ({
+	holdMs: Math.max(0, Number(env.RELEASE_NOTES_HOLD_MS ?? 10 * 60_000)),
+	gapMs: Math.max(0, Number(env.RELEASE_NOTES_GAP_MS ?? 3 * 3600_000)),
+	pollMs: Math.max(1000, Number(env.RELEASE_NOTES_POLL_MS) || 60_000),
+	generate: env.RELEASE_NOTES_GENERATE ? env.RELEASE_NOTES_GENERATE !== '0' : !env.NODE_TEST_CONTEXT && !env.RESTRICT_CWD && !env.BUILD_TEST_INSTANCE,
+	retryMs: Math.max(1000, Number(env.RELEASE_NOTES_RETRY_MS) || 10 * 60_000),
+});
 export const meetingGapMs = (env = process.env) => Math.max(1000, Number(env.MEETING_GAP_MS) || 2 * 3600_000);
 export const meetingRenderMs = (env = process.env) => Math.max(10, Number(env.MEETING_RENDER_MS) || 60_000);
 export const meetingRelabelMs = (env = process.env) => Math.max(10, Number(env.MEETING_RELABEL_MS) || 1500);
@@ -111,7 +122,7 @@ export const desktopConfig = (env = process.env) => {
 	const n = Math.round(Number(env.DESKTOP_MAX)), free = env.DESKTOP_MIN_FREE_MB;
 	const size = (v, d) => { const x = String(v ?? d).trim(); return /^(infinity|\d+[KMGT]?)$/i.test(x) ? x : d; };
 	// DESKTOP_SYSTEMD: 1 / 0 force the systemd start path (transient user services in build-desktop.slice) or plain detached processes; unset = 'auto'
-	// (lib/desktop.mjs init(): a reachable systemd user manager means systemd, as on vm100; none, as in the Docker image, means processes).
+	// (lib/desktop.mjs init(): a reachable systemd user manager means systemd, as on the maintainer's server; none, as in the Docker image, means processes).
 	// DESKTOP_FIREFOX = the command desktop_start tells Claude to start Firefox with (the image sets firefox-esr); DESKTOP_APP_ENV = extra
 	// KEY=VALUE words (space separated) added to the environment handed out for programs on a desktop (e.g. MOZ_DISABLE_CONTENT_SANDBOX=1).
 	const appEnv = Object.fromEntries(String(env.DESKTOP_APP_ENV || '').split(/\s+/).map((w) => /^([A-Z_][A-Z0-9_]{0,40})=([\w.:/+-]{0,200})$/.exec(w)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -134,6 +145,8 @@ export const tunnelConfig = (env = process.env, home = env.HOME || '') => ({
 });
 // RDP/VNC sessions on build's desktops (lib/remoteconnect.mjs; Ben, 2026-12-02). REMOTE_HOSTS = the saved hosts file (no secrets),
 // REMOTE_CRED_DIR = where new login files go (<dir>/rdp|vnc/<name>.cred), FREERDP_BIN / VNCVIEWER_BIN the clients, REMOTE_CONNECT=0 off.
+// FREERDP_OPENSSL_CONF = an OpenSSL config given to FreeRDP only (as its OPENSSL_CONF): the image sets one that turns on OpenSSL 3's legacy
+// provider, so NTLM's MD4 and RC4 work for a domain sign-in (David, 2026-12-16); build's own Node OpenSSL never sees it. Empty = none.
 // A test instance keeps both in its DATA_DIR unless given, so it never reads or writes the real hosts or logins.
 export const remoteConfig = (env = process.env, home = env.HOME || '', dataDir = env.DATA_DIR || '') => ({
 	off: env.REMOTE_CONNECT === '0',
@@ -141,6 +154,7 @@ export const remoteConfig = (env = process.env, home = env.HOME || '', dataDir =
 	credDir: env.REMOTE_CRED_DIR || (isTest(env) ? path.join(path.dirname(path.resolve(dataDir || '.')), 'remote-logins') : path.join(home, '.config')), // beside DATA_DIR: a secret may not go inside it
 	freerdp: env.FREERDP_BIN || 'xfreerdp3',
 	vncviewer: env.VNCVIEWER_BIN || 'vncviewer',
+	opensslConf: env.FREERDP_OPENSSL_CONF || '',
 });
 // Wall power beside the CPU/GPU meters (lib/wallpower.mjs; Ben, 2026-12-10): a Home Assistant power sensor read with GET /api/states/<entity>.
 // WALL_POWER_URL = HA's base URL, WALL_POWER_ENTITY = the sensor (W or kW), WALL_POWER_TOKEN_FILE = a file holding a long-lived HA token
@@ -203,7 +217,8 @@ export const updatesConfig = (env = process.env) => {
 	const mode = ['auto', 'notify', 'off'].includes(env.UPDATE_MODE) ? env.UPDATE_MODE : 'auto';
 	return { mode, token: env.UPDATER_TOKEN || (env === process.env ? UPDATER_TOKEN : ''), url: (env.UPDATER_URL || 'http://updater:3010').replace(/\/+$/, ''), window: env.UPDATE_WINDOW === undefined ? '01:00-06:00' : env.UPDATE_WINDOW,
 		idleMin: n(env.UPDATE_IDLE_MIN, 30), checkMs: Math.max(1000, n(env.UPDATE_CHECK_MS, 3600_000)), tickMs: Math.max(200, n(env.UPDATE_TICK_MS, 60_000)), firstMs: n(env.UPDATE_FIRST_MS, 90_000),
-		holdMaxMin: n(env.UPDATE_WAIT_MIN, 45), base: env.BUILD_RELEASE_BASE || '', raw: env.BUILD_RELEASE_RAW || '', notify: env.UPDATE_NOTIFY !== '0' };
+		holdMaxMin: n(env.UPDATE_WAIT_MIN, 45), base: env.BUILD_RELEASE_BASE || '', raw: env.BUILD_RELEASE_RAW || '', notify: env.UPDATE_NOTIFY !== '0',
+		keysDir: env.RELEASE_KEYS_DIR || '/opt/build/release-keys' /* the public keys releases are signed with (lib/release-sign.mjs) */ };
 };
 export const ACCOUNT_HINTS_RAW = envOr('ACCOUNT_HINTS'); // "account:regex,…": a project's account guessed from its path
 // peers that may connect with no proxy in between (the Docker bridge gateway, or a LAN range when published on a LAN address)
@@ -258,7 +273,7 @@ export const JOBS_BACKEND = envOr('JOBS_BACKEND', process.env.CJOB_JOBS ? 'cjob'
 export const JOBS_DIR = ((v) => (v && TEST && !path.resolve(v).startsWith('/tmp/') ? '' : v))(envOr('JOBS_DIR'));
 export const JOBS_READ_TIMEOUT_MS = Math.max(500, Number(envOr('JOBS_READ_TIMEOUT_MS', '8000')) || 8000); // a read of the jobs folder (it may be on a share) that takes longer is abandoned: the server carries on from memory and the cache
 export const JOBS_RELOAD_MS = Math.max(5000, Number(envOr('JOBS_RELOAD_MS', '60000')) || 60000); // the clock re-reads the folder at most this often (the watcher drives it in between)
-// a job.toml without a runner line: "cjob" (cjob's timer; the default while cjob runs jobs) or "build" (build-job's timer). vm100 sets
+// a job.toml without a runner line: "cjob" (cjob's timer; the default while cjob runs jobs) or "build" (build-job's timer). the maintainer's server sets
 // "build" when cjob is retired (wave 7 of docs/research/2026-12-01-cjob-to-builtin-scheduler.md), so a new job gets build's timer
 export const JOBS_RUNNER_DEFAULT = envOr('JOBS_RUNNER_DEFAULT', 'cjob') === 'build' ? 'build' : 'cjob';
 export const JOBS_CLOCK = process.env.JOBS_CLOCK ? !['0', 'systemd'].includes(process.env.JOBS_CLOCK) : !TEST; // builtin: the server runs schedules itself (a test instance only with JOBS_CLOCK=1)

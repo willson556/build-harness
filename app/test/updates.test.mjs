@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { cmpVersion, parseVersion, indexUrl, bundleUrl, parseSha, pickUpdate, notesOf, parseWindow, inWindow, nextWindowStart, decideApply, applyResult, addHistory, markBad, newState,
@@ -105,6 +106,10 @@ test('config: defaults, modes, nothing without a token', () => {
 });
 
 /* ----- the app-side manager with a fake updater and release list ----- */
+// a throwaway release key: the fake release site signs its index with it, and the app trusts the folder it is written to
+const KEY = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const KEYS = mkdtempSync(path.join(os.tmpdir(), 'updates-keys-')); writeFileSync(path.join(KEYS, 'test.pem'), KEY.publicKey.export({ type: 'spki', format: 'pem' }));
+process.on('exit', () => rmSync(KEYS, { recursive: true, force: true }));
 function rig(over = {}) {
 	const D = mkdtempSync(path.join(os.tmpdir(), 'updates-'));
 	const calls = [], told = [], upd = { job: null, last: null, setupOk: true, windows: false };
@@ -119,12 +124,23 @@ function rig(over = {}) {
 			if (p === '/apply') { upd.job = { op: 'apply', version: JSON.parse(o.body).version, state: 'running' }; return ok({ ok: true }); }
 			if (p === '/channel') return ok({ ok: true });
 		}
-		return ok(over.index || INDEX);
+		const text = JSON.stringify(over.index || INDEX), bytes = Buffer.from(text);
+		const bin = (b) => ({ ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
+		if (String(url).endsWith('.sig')) return over.unsigned ? { ok: false, status: 404 } : bin(over.badSig ? crypto.sign('sha256', Buffer.from('other'), KEY.privateKey) : crypto.sign('sha256', bytes, KEY.privateKey));
+		return bin(bytes);
 	};
-	const cfg = { ...updatesConfig({ UPDATER_TOKEN: 'tok', BUILD_RELEASE_BASE: 'https://h/releases', BUILD_RELEASE_RAW: 'https://raw/main', UPDATE_WAIT_MIN: '1' }), ...(over.cfg || {}) };
+	const cfg = { ...updatesConfig({ UPDATER_TOKEN: 'tok', BUILD_RELEASE_BASE: 'https://h/releases', BUILD_RELEASE_RAW: 'https://raw/main', UPDATE_WAIT_MIN: '1', RELEASE_KEYS_DIR: KEYS }), ...(over.cfg || {}) };
 	const u = new Updates({ file: path.join(D, 'updates.json'), dataDir: D, cfg, version: over.version || '2026.12.15-1', channel: over.channel || 'edge', busy: () => busy, notify: async (t, b, o) => { told.push([t, b, o.kind]); return 1; }, fetch, waitStepMs: 5 });
 	return { D, u, calls, told, upd, setBusy: (b) => { busy = b; }, done: () => rmSync(D, { recursive: true, force: true }) };
 }
+test('the release list is offered only with a good signature (unsigned, wrongly signed and unknown-key lists are refused)', async () => {
+	let r = rig(); assert.equal((await r.u.check()).available.version, '2026.12.16-1'); r.done();
+	r = rig({ unsigned: true }); let v = await r.u.check(); assert.match(v.lastCheckError, /no signature/); assert.equal(v.available, null); r.done();
+	r = rig({ badSig: true }); v = await r.u.check(); assert.match(v.lastCheckError, /not from a trusted release key/); assert.equal(v.available, null); r.done();
+	const other = mkdtempSync(path.join(os.tmpdir(), 'updates-keys2-')); writeFileSync(path.join(other, 'o.pem'), crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ type: 'spki', format: 'pem' }));
+	r = rig({ cfg: { keysDir: other } }); v = await r.u.check(); assert.match(v.lastCheckError, /not from a trusted release key/); r.done();
+	r = rig({ cfg: { keysDir: path.join(other, 'none') } }); v = await r.u.check(); assert.match(v.lastCheckError, /no release keys/); r.done(); rmSync(other, { recursive: true, force: true });
+});
 test('no token or a native version: supported is false and nothing is called', async () => {
 	const a = rig({ cfg: { token: '' } }); assert.equal(a.u.supported, false); await a.u.tick(); assert.deepEqual(a.calls, []); assert.equal(a.u.view().supported, false); assert.match(a.u.view().reason, /no updater/); a.done();
 	const b = rig({ version: 'abc12345' }); await b.u.tick(); assert.equal(b.u.view().supported, false); b.done();
@@ -171,7 +187,8 @@ test('runner change after an update is a persistent notice, with the words from 
 	await r.u.dismiss('runner'); assert.equal(r.u.view().runnerNotice, null); await r.u.dismiss('whatsnew'); assert.equal(r.u.view().whatsNew, null); r.done();
 });
 test('tick: outside the window and busy it only tells once; inside the window it starts; paused and notify never start', async () => {
-	const r = rig({ cfg: { window: '01:00-06:00', idleMin: 30 } }); r.setBusy([{ why: 'x' }]); await r.u.tick();
+	const away = String((new Date().getHours() + 12) % 24).padStart(2, '0'); // a window that is never the current hour (the test used a fixed 01:00-06:00 and failed when run in it)
+	const r = rig({ cfg: { window: `${away}:00-${away}:30`, idleMin: 30 } }); r.setBusy([{ why: 'x' }]); await r.u.tick();
 	assert.equal(r.calls.filter((c) => c[1] === '/prepare').length, 0); assert.equal(r.told.filter((t) => /available/.test(t[0])).length, 1); await r.u.tick(); assert.equal(r.told.filter((t) => /available/.test(t[0])).length, 1, 'once');
 	r.done();
 	const n = rig({ cfg: { mode: 'notify', window: 'any' } }); n.u.lastBusyAt = 0; await n.u.tick(); assert.equal(n.calls.filter((c) => c[1] === '/prepare').length, 0); n.done();
@@ -267,4 +284,21 @@ test('voice service version beside the app: same, differs, dev, down; refreshed 
 	const broken = new Updates({ cfg: { token: '', mode: 'auto' }, version: 'dev', voiceSvc: () => { throw new Error('boom'); } });
 	await broken.refreshStatus();
 	assert.equal(broken.view().voice, null, 'a failing probe is "not running", never an error');
+});
+test('What\'s new hook: an update with notes goes to it instead of "Updated to X"; a rollback still says so; no notes = the old push', async () => {
+	const r = rig(); await r.u.check(); const got = [];
+	r.u.onUpdated = async (e) => { got.push(e); return e.kind !== 'update' || e.notes.length > 0; };
+	r.u.state = { ...r.u.state, applying: { from: '2026.12.15-1', to: '2026.12.16-1', at: Date.now() - 5000 } };
+	r.upd.last = { ok: true, from: '2026.12.15-1', to: '2026.12.16-1', finishedAt: Date.now() };
+	await r.u.resolveApplying(1000);
+	assert.equal(got[0].kind, 'update'); assert.equal(got[0].version, '2026.12.16-1'); assert.deepEqual(got[0].notes.map((n) => n.text), ['New thing']);
+	assert.ok(!r.told.some((t) => /^Updated to/.test(t[0])), 'the release-notes push replaces it');
+	r.u.state = { ...r.u.state, applying: { from: '2026.12.15-1', to: '2026.12.17-1', at: Date.now() - 5000 } };
+	r.upd.last = { ok: false, from: '2026.12.15-1', to: '2026.12.17-1', reason: 'it broke', finishedAt: Date.now() };
+	await r.u.resolveApplying(1000);
+	assert.equal(got[1].kind, 'rollback'); assert.ok(r.told.some((t) => /^Rolled back/.test(t[0])));
+	r.u.onUpdated = async () => false; r.u.state = { ...r.u.state, applying: { from: '2026.12.15-1', to: '2026.12.16-1', at: Date.now() - 5000 } };
+	r.upd.last = { ok: true, from: '2026.12.15-1', to: '2026.12.16-1', finishedAt: Date.now() };
+	await r.u.resolveApplying(1000);
+	assert.ok(r.told.some((t) => t[0] === 'Updated to 2026.12.16-1')); r.done();
 });

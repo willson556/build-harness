@@ -3,7 +3,7 @@
 // (test/instance.sh, started and stopped here), so LibreOffice really converts the fixtures in test/fixtures/office/.
 // Checks: in a finished reply, a .docx/.pptx shows its pages as pictures under a DOCX/PPTX header ("2 pages", "3 slides"), a .xlsx
 // its tables in a sandboxed frame, a file too big to convert says so; in the viewer the docx is zoomable page pictures and the xlsx
-// a frame of tables (allowing no script), and the too-big file says why with Download. Needs soffice and bwrap (vm100 has both).
+// a frame of tables (allowing no script), and the too-big file says why with Download. Needs soffice and bwrap (the maintainer's server has both).
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, mkdtempSync, copyFileSync, rmSync, closeSync, openSync, ftruncateSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

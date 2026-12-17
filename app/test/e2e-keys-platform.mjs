@@ -69,7 +69,7 @@ async function run(mac) {
 	}
 
 	// labels: symbols on a Mac, words elsewhere; Ctrl+Esc has a Windows-safe second key
-	await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Shift+Slash'); await sleep(500);
+	await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('sheet').hidden || document.querySelector('#sheet .sheet-close')?.click(); }); await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }))); await sleep(500); // dispatched on the page: a real key with nothing focused can race the focus return into the message box under load (2026-12-16)
 	const keys = await page.evaluate(() => [...document.querySelectorAll('#sheet .krow kbd')].map((k) => k.textContent));
 	check(`${tag}: shortcut list labels`, mac ? keys.includes('⌃Esc') && keys.includes('⌘↓') && keys.includes('⌃F') : keys.includes('Ctrl+Esc  Ctrl+Shift+Backspace') && keys.includes('Ctrl+End') && keys.includes('Ctrl+F') && !keys.some((k) => k.includes('⌃') || k.includes('Win+')), keys.slice(0, 6).join(' | '));
 	check(`${tag}: no page errors`, !errors.length, errors.join('; '));

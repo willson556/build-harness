@@ -1,6 +1,6 @@
 // Model fallback for spoken commands (Ben, 2026-11-17). lib/voice.mjs tries its regexes first (fast, local, STOP never gets here);
 // an utterance that matches none of them but is short and command-ish is classified here by a small fast model, so fuzzy phrasings
-// ("take me to the job search one", "what chats do I have") and speech-to-text slips still work. Anything unsure, slow or failing
+// ("take me to the kitchen remodel one", "what chats do I have") and speech-to-text slips still work. Anything unsure, slow or failing
 // returns null and the utterance goes to Claude exactly as before.
 import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync, appendFileSync, statSync, renameSync } from 'node:fs';
@@ -34,7 +34,7 @@ export function plausibleCommand(text, maxWords = 7) {
 
 /* ---- one model call: the command AND the chat it names (stage 1, 2026-12-08) ----
    Was two calls in series (classify, then pickChat when the title matcher was stuck), each with its own 1.5 s cap; 43% of calls hit
-   the cap. Measured 2026-12-08 from vm100: ~0.75-0.9 s on a warm connection, ~1.15-1.3 s after an idle gap (the TLS connection is
+   the cap. Measured 2026-12-08 from the maintainer's server: ~0.75-0.9 s on a warm connection, ~1.15-1.3 s after an idle gap (the TLS connection is
    re-opened; prompt size and prompt caching barely matter at this size). So the call now starts on the transcript snapshot taken in
    the end-of-speech pause (Voice.speculate), and the budget, 2.5 s, counts from that start: the pause hides most of it.
    The chats are labelled c1..cN; the model answers with a label, never free text, and only a label that was offered is accepted. */
@@ -60,16 +60,16 @@ Commands:
 - status: what is running or waiting ("what are my chats up to", "is anything running").
 - list: read out the recent chats.
 - pin / unpin / archive: this chat (chat = null), or the chat named (chat = its label). Each is asked back before it happens.
-- send: send a message to ANOTHER chat ("tell the job search chat to rerun the scrape"); chat = its label, text = the message as said. Asked back first.
-- stop_chat: stop ANOTHER chat that is working ("stop the job search chat"); chat = its label.
+- send: send a message to ANOTHER chat ("tell the kitchen remodel chat to rerun the scrape"); chat = its label, text = the message as said. Asked back first.
+- stop_chat: stop ANOTHER chat that is working ("stop the kitchen remodel chat"); chat = its label.
 - reread: read the assistant's last reply again. reread2: the reply before that.
 - help: what can I say.
-- catch_up: a short spoken update on what a chat did last and where it stands ("catch me up on the job search chat", "how's the ice cream scoop chat doing", "update me on the last chat"); chat = its label, or null for the open chat. Not for a question about a topic.
+- catch_up: a short spoken update on what a chat did last and where it stands ("catch me up on the kitchen remodel chat", "how's the ice cream scoop chat doing", "update me on the last chat"); chat = its label, or null for the open chat. Not for a question about a topic.
 - search: search their build chats for words, only when they ask for that ("search my chats for ratgdo"); text = the words. Searching code, files or the web is work for the assistant: none.
 - show: put something on screen; target = files (the files pane), desktop, board (the task board), list (the chat list) or close (close the viewer / pane).
 - mute: mute the microphone.
 - quick_thought: a note or idea for later, handed to the concierge ("quick thought: ...", "note to self ..."); text = the thought as said.
-- switch: open a particular chat. Set chat to the label of the chat meant, going by title and project (speech-to-text slips: "focus" for "Opus", "expert" for "effort", "nash energies" for "Nash Energy", "rat go" for "ratgdo"; words run together or split apart). Also set target to the words that named it. If no chat fits, or several fit equally, chat = null.
+- switch: open a particular chat. Set chat to the label of the chat meant, going by title and project (speech-to-text slips: "focus" for "Opus", "expert" for "effort", "walsh energies" for "Walsh Energy", "rat go" for "ratgdo"; words run together or split apart). Also set target to the words that named it. If no chat fits, or several fit equally, chat = null.
 - none: anything else.
 
 Rules:
@@ -80,11 +80,11 @@ Rules:
 - new, pin, unpin, archive and quick_thought need a clear request (high confidence).
 
 Examples:
-"take me over to the job search one" -> switch, chat = the label of "Job search plan", target "job search", high.
+"take me over to the kitchen remodel one" -> switch, chat = the label of "Kitchen remodel plan", target "kitchen remodel", high.
 "switch me to the rat go one" -> switch, chat = the label of a ratgdo chat if there is one.
 "what chats have I got" -> list. "list them all" -> list. "say that last bit again" -> reread. "wait, say that again" -> reread.
 "what are my other chats up to" -> status. "what are we working on now" -> status.
-"start fresh in maple agent" -> new, target "maple agent". "can you start a new chat" -> new, target null. "new chat in maple about the camera" -> new, target "maple", text "the camera".
+"start fresh in birch agent" -> new, target "birch agent". "can you start a new chat" -> new, target null. "new chat in maple about the camera" -> new, target "maple", text "the camera".
 "switch to that chat" right after the assistant started one -> switch to that chat's label. "mute the microphone" -> mute. "show me the files" -> show, target files.
 "actually switch back to concierge chat" -> switch to the Concierge chat (back is only for "go back" / "switch back" with no name).
 "open the file and check it" -> none. "can you archive the old logs folder" -> none. "can you dispatch a chat to debug this" -> none.

@@ -26,7 +26,7 @@ function renameSheet(s) {
    pinned "New folder" row takes what is typed: a bare name is a folder in the workspace (made if new: a new project), `~/…` or a
    full path is that folder anywhere, made if missing (never straight in ~). The server decides (lib/folders.mjs). */
 async function moveSheet(st) {
-	let projects, root; try { ({ projects, root } = await api('GET', '/api/projects')); } catch (e) { return fail(e); }
+	let projects, root, nested; try { ({ projects, root, nested = [] } = await api('GET', '/api/projects?nested=1')); } catch (e) { return fail(e); }
 	let account = st.account;
 	const go2 = async (p, typed) => {
 		if (p.inert) return;
@@ -38,12 +38,32 @@ async function moveSheet(st) {
 	const where = (t) => (/^[~/]/.test(t) ? t : `${root ? root.replace(/\/$/, '') + '/' : 'workspace/'}${t}`);
 	const ANY = { name: 'New folder', desc: 'type a name for a new project, or any folder’s full path', pin: true, raw: true, anyFolder: true,
 		typed: (t) => (t ? `move to ${where(t)} (made if new)` : 'type a name for a new project, or any folder’s full path') };
-	const pickFolder = () => {
-		const items = [ANY, ...projects.map((p) => ({ ...p, desc: p.path === st.cwd ? 'where it is now' : p.hint }))];
-		keyList({ title: S.accounts.length > 1 ? `Move to ${account}, folder…` : 'Move to folder…', items, sel: Math.max(1, items.findIndex((p) => p.path === st.cwd)), onPick: go2, filter: true, placeholder: 'A folder, a new project name, or a path', onBack: S.accounts.length > 1 ? pickAccount : null, hintExtra: 'or type a new name', fuzzy: true, complete: folderComplete() });
-	};
-	const pickAccount = () => keyList({ title: 'Move to account…', items: S.accounts.map((a) => ({ name: a, desc: a === st.account ? 'where it is now' : '', value: a })), sel: Math.max(0, S.accounts.indexOf(account)), onPick: (a) => { account = a.value; pickFolder(); } });
-	return S.accounts.length > 1 ? pickAccount() : pickFolder();
+	/* Two fields (Ben, 2026-12-16: "move dialogue should show 2 different fields -- profile and project, the project picker should tab
+	   complete and also show nested projects in suggestions"): the profile as a row of chips above the project box (one sheet, no second
+	   step; ←→ on the chips, ⇧Tab from the box reaches them), the project box as before plus Tab completion of the highlighted row (a
+	   folder goes in as `name/`, listing what is inside it with the folder itself first, so Enter moves there) and nested projects:
+	   the folders one level inside each workspace project (GET /api/projects `nested`, lib/nested-projects.mjs) plus folders chats
+	   already ran in, shown only once something is typed, matched on their own name ("blog" finds work/blog). */
+	const rel = (p) => (root && p.startsWith(root.replace(/\/$/, '') + '/') ? p.slice(root.replace(/\/$/, '').length + 1) : null);
+	const fillOf = (p) => { const r = rel(p.path); return r != null ? r + '/' : p.name === 'Home' ? '~/' : p.path + '/'; };
+	const deep = new Map();
+	for (const n of nested) deep.set(n.path, n.name);
+	for (const s of S.sessions) { const r = s.cwd && rel(s.cwd); if (r && r.includes('/') && !r.split('/').some((x) => x.startsWith('.') || x.startsWith('_'))) deep.set(s.cwd, r); } // folders chats already ran in
+	const top = new Set(projects.map((p) => p.path));
+	const quiet = [...deep].filter(([p]) => !top.has(p)).sort((a, b) => a[1].localeCompare(b[1])).map(([path, name]) => ({ name, path, quiet: true, match: name.split('/').pop(), desc: path === st.cwd ? 'where it is now' : 'inside ' + name.split('/')[0], fill: name + '/' }));
+	const many = S.accounts.length > 1;
+	const chips = many ? S.accounts.map((a) => h('button', { type: 'button', class: 'btn-chip' + (a === account ? ' on' : ''), role: 'radio', 'aria-checked': String(a === account), tabindex: a === account ? '0' : '-1', 'data-acct': a, title: a === st.account ? `${a}: where it is now` : `Move it to the ${a} profile`, onclick: () => pick(a, fine) }, a === st.account ? `${a} · now` : a)) : [];
+	const pick = (a, back) => { account = a; for (const c of chips) { const on = c.dataset.acct === a; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)); c.tabIndex = on ? 0 : -1; } if (back) $('sheet')?.querySelector('input.kfilter')?.focus(); };
+	const group = many ? h('div', { class: 'mv-chips', role: 'radiogroup', 'aria-label': 'Profile' }, ...chips) : null;
+	group?.addEventListener('keydown', (e) => {
+		const i = chips.indexOf(document.activeElement); if (i < 0) return;
+		if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return pick(chips[i].dataset.acct, true); }
+		const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d) return;
+		e.preventDefault(); const n = chips[(i + d + chips.length) % chips.length]; pick(n.dataset.acct); n.focus();
+	});
+	const head = h('div', { class: 'mv-fields' }, many ? h('div', { class: 'mv-label' }, 'Profile') : null, group, h('div', { class: 'mv-label' }, 'Project'));
+	const items = [ANY, ...projects.map((p) => ({ ...p, desc: p.path === st.cwd ? 'where it is now' : p.hint, fill: fillOf(p) })), ...quiet];
+	keyList({ title: 'Move chat', head, items, sel: Math.max(1, items.findIndex((p) => p.path === st.cwd && !p.quiet)), onPick: go2, filter: true, placeholder: 'A project, a nested one, a new name, or a path', hintExtra: many ? '⇧Tab profile' : 'or type a new name', fuzzy: true, complete: folderComplete(null, { self: true }), cls: 'mvsheet', enter: 'move' });
 }
 /* New opens the Quick thought box first (Ben's task board, 2026-12-06: "make the new chat button open the Quick thought box first, as
    the default. The profile and project pickers become a secondary option within or beside that box"). newChat() is the New button
@@ -143,6 +163,16 @@ const loadFind = () => (findP ||= import('/js/quick-find.js').catch(() => { find
 // Quick thought's "Continue here": that chat with the text in its message box after any draft it had (not sent). The text is placed
 // once the chat is open, after the draft it loaded (and anything typed meanwhile), and the input event saves it like typing, so the
 // server copy (other browsers, the iPhone app) gets it too. If the chat never opens, the text is kept in its local draft.
+// ⌘Enter on Continue here (Ben, 2026-12-16): the chat opens in its own window, so the text goes into that chat's draft here (after any
+// draft it had) and to the server copy, which the new window reads at load and an open window of it takes from the feed
+function draftTo(id, text) {
+	let cur = ''; try { cur = (localStorage.getItem(`draft:${id}`) || '').trimEnd(); } catch {}
+	const want = cur ? `${cur}\n\n${text}` : text;
+	try { localStorage.setItem(`draft:${id}`, want); } catch {}
+	// the server's time, as saveDraft keeps it, so an older server copy never replaces this one (a window already showing the chat
+	// takes the new draft from the storage event: js/composer.js)
+	api('PUT', '/api/prefs', { draft: { id, text: want } }).then((r) => { try { if (r?.at && localStorage.getItem(`draft:${id}`) === want) localStorage.setItem(`draftAt:${id}`, String(r.at)); } catch {} }, () => toast('The draft is in this browser only: it could not be saved to the server.'));
+}
 async function continueIn(chat, text) {
 	const join = (cur) => (cur.trimEnd() ? `${cur.trimEnd()}\n\n${text}` : text);
 	go(`#/s/${chat.id}`);
@@ -237,7 +267,7 @@ function thoughtSheet(account, text = '', back = null, kept = null) {
 	const foc = () => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
 	if (text) inp.value = text;
 	sync(); grow(); foc(); requestAnimationFrame(() => { if (document.activeElement !== inp && inp.isConnected) foc(); });
-	loadFind().then((m) => { if (m && inp.isConnected && !finder) finder = m.attachFind({ S, go, openViewer, togglePin, popTarget, closeSheet, newChatWith, continueIn, fine, held: nheld, reopen: (t) => thoughtSheet(account, t, back) }, { sheet, inp, tbox, account }); });
+	loadFind().then((m) => { if (m && inp.isConnected && !finder) finder = m.attachFind({ S, go, openViewer, togglePin, popTarget, closeSheet, newChatWith, continueIn, draftTo, fine, held: nheld, reopen: (t) => thoughtSheet(account, t, back) }, { sheet, inp, tbox, account }); });
 }
 
 /* ---------- public view links (lib/share.mjs; Ben, 2026-11-18): js/share-sheet.js, loaded the first time a chat's sheet opens ---------- */
@@ -394,7 +424,7 @@ function settingsSheet(focusName) { // true: F2, the name field; anything else: 
 			h('button', { class: 'btn sm', type: 'button', title: `Files (${CTRL}E)`, onclick: () => { closeSheet(); toggleFiles(); } }, icon('files', 18), 'Files'),
 			h('button', { class: 'btn sm', type: 'button', title: kl('A shell in this chat\'s folder and account (⌃` toggles the terminal, ⌃⇧` opens a new one)'), onclick: () => { closeSheet(); openTermHere(st.id); } }, icon('terminal', 18), 'Terminal'),
 			h('button', { class: 'btn sm', type: 'button', title: 'Dock a desktop beside this chat: one it started, another one running here, or one of your tunnel machines', onclick: () => deskSheet(st)?.catch?.(fail) }, icon('desktop', 18), 'Desktop'),
-			h('button', { class: 'btn sm', type: 'button', title: st.meeting ? 'Close the meeting transcript (no summary; the transcript is kept)' : 'Meeting mode: a live transcript of a call (mic and/or call audio) that Claude sees with each message', onclick: () => { closeSheet(); toggleMeeting(); } }, icon('meeting', 18), st.meeting ? 'End meeting' : 'Meeting'),
+			h('button', { class: 'btn sm', type: 'button', title: kl(st.meeting ? 'Close the meeting transcript (no summary; the transcript is kept) (⌥⇧T)' : 'Meeting mode: a live transcript of a call (mic and/or call audio) that Claude sees with each message (⌥⇧T)'), onclick: () => { closeSheet(); toggleMeeting(); } }, icon('meeting', 18), st.meeting ? 'End meeting' : 'Meeting'),
 			// Notifications and Meeting are only here (the top bar has no icon for them: phones 2026-11-30, desktop 2026-12-04); Files is
 			// here and, on desktop, in the top bar too (Ben, 2026-11-30: "on mobile, the top bar is too cluttered")
 			h('button', { class: 'btn sm', type: 'button', title: 'The secrets this chat may use, what it used them for, and revoke', onclick: () => vaultMod().then((m) => m.vaultSheet(st), fail) }, icon('lock', 18), 'Secrets'),

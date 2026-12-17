@@ -27,7 +27,7 @@ test('widgetRow: needs him > working > unread > idle; titles and previews clippe
 
 test('widgetSnapshot: pinned (in order) then recent, up to n of each; unpinned job runs left out; pinned counts over every pinned chat', () => {
 	const rows = [row('p1', { pinned: true, asks: 1 }), row('p2', { pinned: true, state: 'running' }), row('p3', { pinned: true, unread: true }),
-		row('j1', { job: 'calcutta-daily' }), row('r1'), row('r2', { unread: true }), row('jp', { job: 'x', pinned: true })];
+		row('j1', { job: 'pasadena-daily' }), row('r1'), row('r2', { unread: true }), row('jp', { job: 'x', pinned: true })];
 	const s = widgetSnapshot(rows, { n: 4, now: 42 });
 	assert.equal(s.v, 1); assert.equal(s.at, 42);
 	assert.deepEqual(s.rows.map((r) => r.id), ['p1', 'p2', 'p3', 'jp', 'r1', 'r2']);

@@ -8,6 +8,9 @@ const MAX_BODY = 48 << 20; // a handful of phone screenshots as base64
 // the page's build id, for the beat every event stream sends; server.mjs sets it once it can compute it
 let pageVersion = () => '';
 export const setPageVersion = (fn) => { pageVersion = fn; };
+// more for the beat (lib/release-notes.mjs: the newest What's new entry, so a page opened later shows its toast)
+let beatExtra = () => null;
+export const setBeatExtra = (fn) => { beatExtra = fn; };
 
 export const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf', mjs: 'text/javascript; charset=utf-8', wasm: 'application/wasm', webmanifest: 'application/manifest+json', ico: 'image/x-icon', woff2: 'font/woff2', ttf: 'font/ttf' };
 
@@ -70,7 +73,7 @@ export function sse(req, res) {
 	res.on('error', () => {}); // a late write to a closed stream must not crash the server (sseWrite() in lib/feed.mjs avoids most)
 	res.write(': hi\n\n');
 	// the beat doubles as the "which build is current" announcement for pages open for days
-	const beat = setInterval(() => res.write(`data: ${JSON.stringify({ t: 'beat', version: pageVersion() })}\n\n`), 15000);
+	const beat = setInterval(() => res.write(`data: ${JSON.stringify({ t: 'beat', version: pageVersion(), ...beatExtra() })}\n\n`), 15000);
 	req.on('close', () => clearInterval(beat));
 }
 // a recording from the voice page: the bytes as they are, whatever container the phone's recorder used

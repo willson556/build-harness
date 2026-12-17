@@ -19,7 +19,7 @@ export const CONFIRM_MS = 15_000;
 const confirmRe = (word) => new RegExp(`^(?:(?:yes|yeah|ok|okay)\\s+)?(?:please\\s+)?(?:${word})(?:\\s+(?:it|that|them|this|this one|the chat))?(?:\\s+(?:now|please))?$`);
 function ask(v, { word, phrase = `${word} it`, say, cancel, run, undo = null, text = '' }) { v.cmdPending = { until: Date.now() + CONFIRM_MS, word, cancel, run, undo, text }; return { say: `${say} Say ${phrase}, or no.`, asking: word }; }
 const NO = /^(?:no|nope|cancel|never ?mind|don'?t|do not|stop|abort)$/;
-export const HELP = "You can say: switch to, and a chat name. Next chat, previous chat, or back. New chat, or new chat about something. What's running, or what's waiting. Catch me up on a chat. Show the files, the desktop or the board. Search for something. Quick thought, and the thought. Mute. Approve or deny, or option two, for a waiting card. Tell the job search chat to, and the words. Stop the job search chat. Pin, unpin or archive this chat, or one by name, or move this chat to the ideas section: each asks first, then say its word, like send it or archive it. Just after a command: undo, that was for Claude, or no, I meant, and the name. To send Claude one of these phrases as a message, start with: tell Claude.";
+export const HELP = "You can say: switch to, and a chat name. Next chat, previous chat, or back. New chat, or new chat about something. What's running, or what's waiting. Catch me up on a chat. Show the files, the desktop or the board. Search for something. Quick thought, and the thought. Mute. Approve or deny, or option two, for a waiting card. Tell the kitchen remodel chat to, and the words. Stop the kitchen remodel chat. Pin, unpin or archive this chat, or one by name, or move this chat to the ideas section: each asks first, then say its word, like send it or archive it. Just after a command: undo, that was for Claude, or no, I meant, and the name. To send Claude one of these phrases as a message, start with: tell Claude.";
 export const FIX_MS = 20_000; // the correction window after a voice action
 const THAT = /^(?:that|it|that one|there|this one|the new one|that new one|the one you (?:just )?(?:made|started|opened|created|dispatched|mentioned))(?: chat| conversation)?$/;
 const PAGE = new Set(['show', 'search']); // actions only a chat page can carry out (mute works on every client)
@@ -234,7 +234,7 @@ export async function runCommand(voice, v, cmd, rec = {}, { caps, held = false }
 	}
 	return null;
 }
-// a chat named in a command ("pin the job search chat"): -> { view, title } | { say } (not found / which one) | null (not a chat: words for Claude)
+// a chat named in a command ("pin the kitchen remodel chat"): -> { view, title } | { say } (not found / which one) | null (not a chat: words for Claude)
 async function namedChat(voice, v, name, cmd) {
 	if (!cmd.row && (!name || FILLER_NAME.test(norm(name)))) return null; // "stop this chat", "tell me about the chat feature": words for Claude
 	const rows = await chatRows(voice), r = cmd.row ? { status: 'match', best: cmd.row } : resolveChat(name || '', rows);
@@ -246,7 +246,7 @@ async function namedChat(voice, v, name, cmd) {
 	return view ? { view, title: r.best.title } : { say: 'That chat is not there any more.' };
 }
 const FILLER_NAME = /^(?:this|that|it|the|current|this one|me|him|her|them|us|you|user|the user|someone|everyone|team|my|our|other|another|new|old)(?: \w+)?$|^(?:me|him|her|them|us|you) /;
-// "tell the job search chat to rerun the scrape": the words to send, from what he said (not the lower-cased grammar match)
+// "tell the kitchen remodel chat to rerun the scrape": the words to send, from what he said (not the lower-cased grammar match)
 function sentWords(text) {
 	const m = /^(?:\W*(?:hey|ok|okay|so|no|actually|and|also|please)\W+)*(?:tell|ask|message|send (?:a message )?to)\s+(?:the |my |our |this )?.+?\s(?:chat|conversation|session)\b(?:\s+(?:to|that|saying)\b|,)?\s*(.+?)$/i.exec(String(text || '').trim());
 	return m ? m[1].trim().replace(/^[,:]\s*/, '') : '';

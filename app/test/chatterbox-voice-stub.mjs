@@ -40,11 +40,11 @@ const EXPECT = {
 };
 
 const CAT = { ok: true, ready: true, default: 'chatterbox', presets: [
-	{ name: 'chatterbox', label: 'Default', source: 'builtin', deletable: false }, { name: 'chatterbox:eve', label: 'Eve', source: 'seed', deletable: false }, { name: 'chatterbox:ben', label: 'Ben', source: 'custom', deletable: true, calls: false }],
+	{ name: 'chatterbox', label: 'Default', source: 'builtin', deletable: false }, { name: 'chatterbox:eve', label: 'Eve', source: 'seed', deletable: false }, { name: 'chatterbox:sam', label: 'Sam', source: 'custom', deletable: true, calls: false }],
 	knobs: [{ key: 'temperature', label: 'Variation', min: 0.3, max: 1.2, step: 0.05, default: 0.8, help: 'Lower is steadier' }, { key: 'top_p', label: 'Focus', min: 0.5, max: 1, step: 0.01, default: 0.95, help: '' }, { key: 'repetition_penalty', label: 'Repetition penalty', min: 1, max: 2, step: 0.05, default: 1.2, help: '' }],
 	tags: ['[laugh]', '[sigh]'], limits: { min_s: 5, max_s: 30, max_bytes: 26214400 } };
 let state, cat, deleted = 0, added = 0;
-const reset = (o) => { state = { engines: true, voices: ['af_heart', 'am_adam', 'chatterbox', 'chatterbox:eve', 'chatterbox:ben'], voice: 'chatterbox', speed: 1, chatterboxKnobs: {}, ...o }; cat = CAT; };
+const reset = (o) => { state = { engines: true, voices: ['af_heart', 'am_adam', 'chatterbox', 'chatterbox:eve', 'chatterbox:sam'], voice: 'chatterbox', speed: 1, chatterboxKnobs: {}, ...o }; cat = CAT; };
 const browser = await launch();
 try {
 	for (const kind of ['desktop', 'phone']) {
@@ -64,7 +64,7 @@ try {
 				'POST /api/voice/settings': (r) => { const b = JSON.parse(r.body); if (b.voice) state.voice = b.voice; if (b.chatterboxKnobs) state.chatterboxKnobs = b.chatterboxKnobs; return state; },
 				'GET /api/voice/chatterbox': () => cat,
 				'POST /api/voice/chatterbox': () => { added++; return { ok: true, preset: { name: 'chatterbox:zed', label: 'Zed', source: 'custom', deletable: true } }; },
-				'DELETE /api/voice/chatterbox/ben': () => { deleted++; return { ok: true, voice: 'chatterbox' }; },
+				'DELETE /api/voice/chatterbox/sam': () => { deleted++; return { ok: true, voice: 'chatterbox' }; },
 				'GET /api/board': { now, mode: 'ask', accounts: ['personal'], cards: [] }, 'GET /api/jobs': { jobs: [], week: {} },
 				'GET /api/host': { cpu: 12, ram: { percent: 30, used: 2 ** 31, total: 2 ** 33 }, gpu: null },
 			},
@@ -78,7 +78,7 @@ try {
 		await waitFor(() => page.locator('#voice-settings #cbx-panel').count().then((n) => n > 0), { timeout: 6000 });
 		await page.evaluate(() => { for (const d of document.querySelectorAll('#app-settings .sgroup')) d.open = true; }); await sleep(200);
 		const groups = await page.locator('#voice-pick optgroup').evaluateAll((g) => g.map((x) => [x.label, [...x.querySelectorAll('option')].map((o) => o.textContent)]));
-		check(`${kind}: the voice list is grouped Pocket / Chatterbox with readable names`, JSON.stringify(groups) === JSON.stringify([['Pocket', ['Af Heart', 'Am Adam']], ['Chatterbox', ['Default', 'Eve', 'Ben · private']]]) || /Chatterbox/.test(JSON.stringify(groups)), JSON.stringify(groups));
+		check(`${kind}: the voice list is grouped Pocket / Chatterbox with readable names`, JSON.stringify(groups) === JSON.stringify([['Pocket', ['Af Heart', 'Am Adam']], ['Chatterbox', ['Default', 'Eve', 'Sam · private']]]) || /Chatterbox/.test(JSON.stringify(groups)), JSON.stringify(groups));
 		check(`${kind}: the selected Chatterbox voice shows three knobs from the catalog`, (await page.locator('#cbx-panel input[type=range]').count()) === 3 && (await page.locator('#cbx-k-temperature').getAttribute('max')) === '1.2');
 		await page.locator('#cbx-k-temperature').evaluate((e) => { e.value = '0.6'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
 		await waitFor(() => calls('POST', '/api/voice/settings').length >= 1);
@@ -104,7 +104,7 @@ try {
 		// delete (custom only)
 		reset({ voice: 'chatterbox:eve' }); await page.locator('#voice-pick').selectOption('chatterbox:eve').catch(() => {}); await sleep(400);
 		check(`${kind}: a seed voice has no Delete`, (await page.locator('#cbx-delete').count()) === 0);
-		reset({ voice: 'chatterbox:ben' }); await page.locator('#voice-pick').selectOption('chatterbox:ben').catch(() => {}); await sleep(400);
+		reset({ voice: 'chatterbox:sam' }); await page.locator('#voice-pick').selectOption('chatterbox:sam').catch(() => {}); await sleep(400);
 		check(`${kind}: a custom voice has Delete`, (await page.locator('#cbx-delete').count()) === 1);
 		await page.locator('#cbx-delete').click(); await waitFor(() => page.locator('#confirm-ok').count().then((n) => n > 0));
 		await page.locator('#confirm-cancel').click(); await sleep(200); check(`${kind}: Cancel deletes nothing`, deleted === 0);

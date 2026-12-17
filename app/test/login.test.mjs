@@ -34,5 +34,11 @@ for (const [name, out] of Object.entries(cases)) {
 	const f = path.join(dir, 'bad'); writeFileSync(f, '#!/bin/sh\necho "Login failed: no network" >&2\nexit 1\n'); chmodSync(f, 0o755);
 	await assert.rejects(new ClaudeLogin({ bin: f }).start(), /no network/); n++; console.log('ok no link');
 }
+{ // 2.1.330+: the link is short (claude.ai/oauth/authorize?<one id>), shown as an OSC 8 link with an id=, and a refused code says "wasn't accepted"
+	const SHORT = 'https://claude.ai/oauth/authorize?IZRxxbt1cPPDtuCMPKWDodeGHlSM9FxxG4UXKf3-N6VM';
+	const f = path.join(dir, 'short'); writeFileSync(f, `#!/bin/sh\nprintf 'Browser did not open? Use the URL below\\n\\033]8;id=1qgac5o;${SHORT}\\007${SHORT}\\033]8;;\\007\\n\\nPaste code here > '\nread c\necho "Couldn't log in: That code wasn't accepted. It may be incomplete, expired, already used." >&2\nexit 1\n`); chmodSync(f, 0o755);
+	const l = new ClaudeLogin({ bin: f }); const { url } = await l.start(); assert.equal(url, SHORT);
+	await assert.rejects(l.finish('abc#def'), (e) => e.status === 400 && /did not accept that code/.test(e.message)); n++; console.log('ok short link, refused code');
+}
 rmSync(dir, { recursive: true, force: true });
 console.log(`${n} passed`);

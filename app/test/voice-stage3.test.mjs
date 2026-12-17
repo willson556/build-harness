@@ -10,7 +10,7 @@ import { cardSpeech } from '../lib/voice-commands.mjs';
 
 const ID = { cur: '11111111-1111-4111-8111-111111111111', jobs: '22222222-2222-4222-8222-222222222222', tax: '33333333-3333-4333-8333-333333333333' };
 function setup() {
-	const rows = [{ id: ID.cur, title: 'Current thing' }, { id: ID.jobs, title: 'Job search plan' }, { id: ID.tax, title: 'Taxes 2026' }];
+	const rows = [{ id: ID.cur, title: 'Current thing' }, { id: ID.jobs, title: 'Kitchen remodel plan' }, { id: ID.tax, title: 'Boxes 2026' }];
 	const sent = [], pins = [], archived = [], stopped = [], answered = [], asyncAnswered = [];
 	const mkView = (id) => ({ id, speakers: new Set(), saidLog: [], events: [], live: { working: false, bgTasks: [], pending: new Map(), interrupt: async () => stopped.push(id), respond: (rq, p) => { answered.push([id, rq, p]); return true; } }, status: () => ({ title: rows.find((r) => r.id === id)?.title }) });
 	const views = new Map(rows.map((r) => [r.id, mkView(r.id)]));
@@ -29,58 +29,58 @@ function setup() {
 
 test('send to another chat: read back, then only "send it" sends, in his words', async () => {
 	const t = setup();
-	let r = await t.say(ID.cur, 'Tell the job search chat to rerun the scrape on Monday.');
-	assert.equal(r.said, 'Send to Job search plan: rerun the scrape on Monday. Say send it, or no.');
+	let r = await t.say(ID.cur, 'Tell the kitchen remodel chat to rerun the scrape on Monday.');
+	assert.equal(r.said, 'Send to Kitchen remodel plan: rerun the scrape on Monday. Say send it, or no.');
 	assert.equal(t.sent.length, 0);
 	r = await t.say(ID.cur, 'yes'); // a bare yes lapses the question and goes to Claude as words
 	assert.deepEqual(t.sent, [[ID.cur, 'yes']]);
-	await t.say(ID.cur, 'Tell the job search chat to rerun the scrape on Monday.');
+	await t.say(ID.cur, 'Tell the kitchen remodel chat to rerun the scrape on Monday.');
 	r = await t.say(ID.cur, 'go ahead'); assert.deepEqual(t.sent.at(-1), [ID.cur, 'go ahead']);
-	await t.say(ID.cur, 'Tell the job search chat to rerun the scrape on Monday.');
+	await t.say(ID.cur, 'Tell the kitchen remodel chat to rerun the scrape on Monday.');
 	r = await t.say(ID.cur, 'Send it.');
-	assert.equal(r.said, 'Sent to Job search plan.'); assert.deepEqual(t.sent.at(-1), [ID.jobs, 'rerun the scrape on Monday.']);
-	await t.say(ID.cur, 'Tell the job search chat to rerun it'); r = await t.say(ID.cur, 'no');
+	assert.equal(r.said, 'Sent to Kitchen remodel plan.'); assert.deepEqual(t.sent.at(-1), [ID.jobs, 'rerun the scrape on Monday.']);
+	await t.say(ID.cur, 'Tell the kitchen remodel chat to rerun it'); r = await t.say(ID.cur, 'no');
 	assert.equal(r.said, 'Okay, not sent.');
 });
 
 test('the confirm window is 15 s; a garbled sentence with the word in it does not confirm', async () => {
 	const t = setup();
-	await t.say(ID.cur, 'pin the taxes chat');
+	await t.say(ID.cur, 'pin the boxes chat');
 	await t.say(ID.cur, 'okay pin it and also check the receipts and the totals');
 	assert.equal(t.pins.length, 0);
-	await t.say(ID.cur, 'pin the taxes chat'); t.views.get(ID.cur).cmdPending.until = Date.now() - 1;
+	await t.say(ID.cur, 'pin the boxes chat'); t.views.get(ID.cur).cmdPending.until = Date.now() - 1;
 	await t.say(ID.cur, 'pin it'); assert.equal(t.pins.length, 0);
-	await t.say(ID.cur, 'pin the taxes chat'); const r = await t.say(ID.cur, 'pin it');
+	await t.say(ID.cur, 'pin the boxes chat'); const r = await t.say(ID.cur, 'pin it');
 	assert.equal(r.said, 'Pinned.'); assert.deepEqual(t.pins, [[ID.tax, true]]);
 });
 
 test('archive by name, unpin this, stop another chat: each asks and waits for its word', async () => {
 	const t = setup();
-	let r = await t.say(ID.cur, 'archive the job search chat'); assert.equal(r.said, 'Archive Job search plan? Say archive it, or no.');
+	let r = await t.say(ID.cur, 'archive the kitchen remodel chat'); assert.equal(r.said, 'Archive Kitchen remodel plan? Say archive it, or no.');
 	r = await t.say(ID.cur, 'No, archive it.'); assert.equal(r.said, 'Okay, not archiving.', 'a leading no is a no'); assert.deepEqual(t.archived, []);
-	await t.say(ID.cur, 'archive the job search chat');
+	await t.say(ID.cur, 'archive the kitchen remodel chat');
 	r = await t.say(ID.cur, 'archive it'); assert.deepEqual(t.archived, [ID.jobs]);
 	r = await t.say(ID.cur, 'unpin this'); assert.equal(r.said, 'Unpin this chat? Say unpin it, or no.');
 	r = await t.say(ID.cur, 'unpin it'); assert.deepEqual(t.pins, [[ID.cur, false]]);
-	r = await t.say(ID.cur, 'stop the taxes chat'); assert.match(r.said, /not working on anything/);
+	r = await t.say(ID.cur, 'stop the boxes chat'); assert.match(r.said, /not working on anything/);
 	t.views.get(ID.tax).live.working = true;
-	r = await t.say(ID.cur, 'stop the taxes chat'); assert.equal(r.said, 'Stop Taxes twenty twenty-six? Say stop the chat, or no.');
+	r = await t.say(ID.cur, 'stop the boxes chat'); assert.equal(r.said, 'Stop Boxes twenty twenty-six? Say stop the chat, or no.');
 	t.views.get(ID.cur).live.working = true;
 	r = await t.say(ID.cur, 'stop it'); assert.equal(r.stopped, true, '"stop it" still stops THIS chat at once'); assert.deepEqual(t.stopped, [ID.cur]);
-	r = await t.say(ID.cur, 'stop the taxes chat'); r = await t.say(ID.cur, 'stop the chat'); assert.equal(r.said, 'Stopped Taxes twenty twenty-six.'); assert.deepEqual(t.stopped, [ID.cur, ID.tax]);
+	r = await t.say(ID.cur, 'stop the boxes chat'); r = await t.say(ID.cur, 'stop the chat'); assert.equal(r.said, 'Stopped Boxes twenty twenty-six.'); assert.deepEqual(t.stopped, [ID.cur, ID.tax]);
 	r = await t.say(ID.cur, 'pin the dependency version'); assert.equal(r.command, undefined); // not a chat: for Claude
 	for (const x of ['tell me about the chat feature', 'ask the user in the chat to confirm', 'archive the old session', 'stop this chat', 'tell the zebra chat to wait']) {
 		r = await t.say(ID.cur, x); assert.equal(r.command, undefined, `${x}: for Claude`); assert.deepEqual(t.sent.at(-1), [ID.cur, x]);
 	}
-	await t.say(ID.cur, 'pin the job search chat'); r = await t.say(ID.cur, 'pin it'); r = await t.say(ID.cur, 'undo');
+	await t.say(ID.cur, 'pin the kitchen remodel chat'); r = await t.say(ID.cur, 'pin it'); r = await t.say(ID.cur, 'undo');
 	assert.deepEqual(t.pins.slice(-2), [[ID.jobs, true], [ID.jobs, false]], 'a confirmed pin can be undone');
-	await t.say(ID.cur, 'tell the job search chat to wait'); await t.say(ID.cur, 'send it'); r = await t.say(ID.cur, 'that was for Claude');
+	await t.say(ID.cur, 'tell the kitchen remodel chat to wait'); await t.say(ID.cur, 'send it'); r = await t.say(ID.cur, 'that was for Claude');
 	assert.equal(r.command, undefined, 'a confirmed send is not "for Claude"');
 });
 
 test('a confirm word in Claude\'s own voice (near playback, echo) or a cut-off fragment never confirms', async () => {
 	const t = setup(), v = t.views.get(ID.cur);
-	await t.say(ID.cur, 'tell the job search chat to wait');
+	await t.say(ID.cur, 'tell the kitchen remodel chat to wait');
 	v.saidLog.push({ at: Date.now(), words: ['say', 'send', 'it', 'or', 'no'] });
 	const r = await t.voice.hear(v, 'send it', { audio: true, held: true });
 	assert.ok(r.echo || r.command === undefined); assert.equal(t.sent.filter((x) => x[0] === ID.jobs).length, 0);

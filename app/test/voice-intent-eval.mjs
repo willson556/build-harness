@@ -21,7 +21,7 @@ export async function evaluate({ live = false, spec = false, only = null } = {})
 	const rows = g.chats.map((c) => ({ state: 'idle', pinned: false, ...c }));
 	const sent = [];
 	const chat = { list: async () => rows, message: async (v, x) => { sent.push(x.text); return {}; }, pingFeed() {}, pin() {}, archive: async () => {}, create: async () => ({ id: 'newchat' }), view: async () => null };
-	const voice = new Voice({ chat, store: { session: () => ({}), upsertSession() {} }, file: path.join(dir, 'voice.json'), account: 'personal', projects: () => [{ name: 'Home', path: '/h' }, { name: 'maple-agent', path: '/m' }, { name: 'build-harness', path: '/b' }] });
+	const voice = new Voice({ chat, store: { session: () => ({}), upsertSession() {} }, file: path.join(dir, 'voice.json'), account: 'personal', projects: () => [{ name: 'Home', path: '/h' }, { name: 'birch-agent', path: '/m' }, { name: 'build-harness', path: '/b' }] });
 	voice.nluLog = () => {};
 	if (!live) voice.interpret = async () => ({ cmd: null, result: null, error: null, ms: 0 });
 	const out = [];

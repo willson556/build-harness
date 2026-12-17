@@ -15,6 +15,8 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { updatesConfig } from './config.mjs';
+import { fromLines } from './release-notes-core.mjs';
+import { loadKeys, requireSigned } from './release-sign.mjs';
 import { newState, pickUpdate, notesOf, decideApply, nextWindowStart, parseWindow, applyResult, addHistory, indexUrl, validVersion, cmpVersion, runnerNotice, CHANNELS } from './updates-core.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +24,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export class Updates {
 	// cfg: updatesConfig(); version/channel: what this install runs and follows (BUILD_VERSION, UPDATE_CHANNEL); busy() -> [{why}] chats and jobs
 	// working now; notify(title, body, {kind}) -> push/toast through lib/notify.mjs; fetch: injectable for tests
-	constructor({ file, dataDir, cfg, version, channel, busy = () => [], hostClaude = () => null, voiceSvc = async () => null, notify = async () => 0, fetch: f = globalThis.fetch, now = () => Date.now(), log = (m) => console.log(m), waitStepMs = 5000 } = {}) {
+	constructor({ file, dataDir, cfg, version, channel, waitHook = false, busy = () => [], hostClaude = () => null, voiceSvc = async () => null, notify = async () => 0, fetch: f = globalThis.fetch, now = () => Date.now(), log = (m) => console.log(m), waitStepMs = 5000 } = {}) {
+		this.waitHook = waitHook;
 		Object.assign(this, { file, dataDir, cfg, version: version || '', envChannel: CHANNELS.includes(channel) ? channel : 'stable', busy, hostClaude, voiceSvc, notifyFn: notify, fetch: f, now, log, waitStepMs });
 		this.state = newState(); this.loaded = null; this.saving = Promise.resolve(); this.timers = []; this.flight = null; this.lastBusyAt = now(); this.lastTick = 0; this.index = null; this.updater = null; this.cancel = false;
 	}
@@ -68,9 +71,14 @@ export class Updates {
 		if (!this.supported) return this.view();
 		const at = this.now();
 		try {
-			const r = await this.fetch(indexUrl(this.channel, this.cfg), { signal: AbortSignal.timeout(20_000), redirect: 'follow' });
+			// the list is offered only when its signature is good (the updater checks it again before it installs anything)
+			const iu = indexUrl(this.channel, this.cfg), o = { signal: AbortSignal.timeout(20_000), redirect: 'follow' };
+			const r = await this.fetch(iu, o);
 			if (!r.ok) throw new Error(`the release list answered ${r.status}`);
-			this.index = await r.json();
+			const buf = Buffer.from(await r.arrayBuffer());
+			const sr = await this.fetch(`${iu}.sig`, o).catch(() => null);
+			requireSigned(await (this.keys ??= loadKeys(this.cfg.keysDir)), buf, sr?.ok ? Buffer.from(await sr.arrayBuffer()) : null, 'the release list');
+			this.index = JSON.parse(buf.toString('utf8'));
 			const found = pickUpdate({ current: this.version, channel: this.channel, index: this.index, bad: this.state.bad });
 			await this.set({ lastCheck: at, lastCheckError: null, available: found });
 		} catch (e) { await this.set({ lastCheck: at, lastCheckError: String(e.message || e).slice(0, 200) }); if (manual) throw e; }
@@ -175,11 +183,18 @@ export class Updates {
 		await this.unhold();
 		await this.set({ ...addHistory(this.state, { type: 'unknown', from: ap.from, to: ap.to, reason: 'the updater gave no result' }), applying: null, phase: 'idle', target: null, retryAfter: this.now() + 3600_000 });
 	}
+	// server.mjs wires What's new (lib/release-notes.mjs) after other boot steps; with waitHook, finish() waits for it (30 s at most)
+	set onUpdated(fn) { this.hook = fn; for (const r of this.hookWaiters || []) r(); this.hookWaiters = []; }
+	get onUpdated() { return this.hook; }
 	async finish(result) {
+		if (this.waitHook && !this.hook) { let t; const ready = new Promise((r) => { (this.hookWaiters ||= []).push(r); t = setTimeout(r, 30_000); t.unref?.(); }); await ready; clearTimeout(t); }
 		const notes = notesOf(this.index, result.to);
 		this.state = applyResult(this.state, result, { changes: notes, now: this.now() });
 		await this.save(); await this.unhold();
-		if (result.ok) {
+		// What's new (lib/release-notes.mjs) tells about the update itself: its toast and batched push replace "Updated to X"
+		const told = this.onUpdated ? await Promise.resolve(this.onUpdated(result.ok ? { kind: 'update', at: this.now(), version: result.to, notes: fromLines(notes) } : { kind: 'rollback', at: this.now(), version: result.to, reason: result.reason || 'the new version did not start' })).then((r) => Boolean(r), (e) => { this.log(`[updates] release notes: ${e.message}`); return false; }) : false;
+		if (result.ok && told) { const n = this.state.notices.runner; if (n) await this.say('Runner changed', runnerNotice(n.files, { windows: Boolean(result.windows) }), 'ask'); }
+		else if (result.ok) {
 			await this.say(`Updated to ${result.to}`, notes[0] ? `What's new: ${notes[0]}${notes.length > 1 ? ` and ${notes.length - 1} more` : ''}` : 'See Settings, Updates, for what changed.', 'done');
 			const n = this.state.notices.runner; if (n) await this.say('Runner changed', runnerNotice(n.files, { windows: Boolean(result.windows) }), 'ask');
 		} else await this.say(`Rolled back ${result.to}`, `${result.reason || 'the new version did not start'}. This version is skipped until a newer one.`, 'failed');

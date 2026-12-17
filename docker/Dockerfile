@@ -41,12 +41,20 @@ COPY tools/build-progress tools/build_progress.py tools/build-wake /usr/local/bi
 RUN chmod 755 /usr/local/bin/build-progress /usr/local/bin/build-wake
 COPY app/ ./
 
+# The public keys releases are signed with (release-keys/, docs/features/packaging.md "Signed releases"): the updater and the app's release check
+# trust exactly these, read from this fixed path (RELEASE_KEYS_DIR overrides it in tests). A new key is a new .pem here and ships with a release.
+COPY release-keys /opt/build/release-keys
+# FreeRDP only (docker/openssl-legacy.cnf): OpenSSL 3's legacy provider for NTLM's MD4/RC4, so an RDP sign-in to a domain PC works;
+# build sets it as OPENSSL_CONF for xfreerdp3 alone (lib/remoteconnect.mjs), Node's own OpenSSL keeps the default (David, 2026-12-16).
+COPY docker/openssl-legacy.cnf /etc/ssl/openssl-legacy.cnf
+ENV FREERDP_OPENSSL_CONF=/etc/ssl/openssl-legacy.cnf
+
 # The release this image is (scripts/release.sh passes it; a plain `docker compose build` leaves it empty and the app says "dev").
 # After the dependency and source layers so a new version never invalidates them.
 ARG BUILD_VERSION=
 ENV BUILD_VERSION=$BUILD_VERSION
 ENV HOST=0.0.0.0 PORT=3009 DATA_DIR=/data PROJECTS_DIR=/workspace SCRATCH_DIR=/data/scratch \
-    CHAT_SCOPE=0 TERM_SCOPE=0 VOICE_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
+    CHAT_SCOPE=0 TERM_SCOPE=0 VOICE_SVC=http://voice:8110 MEETING_SVC=http://voice:8110 HOME=/home/build NODE_ENV=production \
     XDG_RUNTIME_DIR=/run/build BUILD_CTL_SOCKET=/run/build/build-ctl.sock \
     DESKTOP_FIREFOX=firefox-esr DISABLE_AUTOUPDATER=1
 # The login-only remote listener (lib/remote-access.mjs): compose publishes it only when asked (BUILD_BIND, compose.remote.yaml, or the lan

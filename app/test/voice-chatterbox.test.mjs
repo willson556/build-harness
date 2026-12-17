@@ -6,17 +6,17 @@ import { Readable } from 'node:stream';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 
 const seen = []; let catalogStatus = 200, addStatus = 200;
-const presets = [{ name: 'chatterbox', label: 'Default', source: 'builtin', from: null, deletable: false }, { name: 'chatterbox:ben', label: 'Ben', source: 'custom', from: 'recording', deletable: true }];
+const presets = [{ name: 'chatterbox', label: 'Default', source: 'builtin', from: null, deletable: false }, { name: 'chatterbox:sam', label: 'Sam', source: 'custom', from: 'recording', deletable: true }];
 const svc = createServer((req, res) => {
 	const chunks = []; req.on('data', (c) => chunks.push(c));
 	req.on('end', () => {
 		const body = Buffer.concat(chunks);
 		const rec = { m: req.method, url: req.url, body, type: req.headers['content-type'] }; seen.push(rec);
 		const j = (code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-		if (req.url === '/health') return j(200, { voices: ['alba', 'chatterbox', 'chatterbox:ben'], voice: 'alba' });
+		if (req.url === '/health') return j(200, { voices: ['alba', 'chatterbox', 'chatterbox:sam'], voice: 'alba' });
 		if (req.url === '/voices/chatterbox' && req.method === 'GET') return catalogStatus === 200 ? j(200, { ok: true, ready: true, default: 'chatterbox', presets, knobs: [{ key: 'temperature', label: 'Variation', min: 0.3, max: 1.2, step: 0.05, default: 0.8 }], tags: ['[laugh]'], limits: { min_s: 5, max_s: 30 } }) : j(catalogStatus, { detail: 'no' });
 		if (req.url.startsWith('/voices/chatterbox?label=') && req.method === 'POST') return addStatus === 200 ? j(200, { ok: true, preset: { name: 'chatterbox:new', label: decodeURIComponent(req.url.split('=')[1]) } }) : j(addStatus, { detail: 'That recording is too short (3 s).' });
-		if (req.url.startsWith('/voices/chatterbox/') && req.method === 'DELETE') return req.url.endsWith('/ben') ? j(200, { ok: true }) : j(req.url.endsWith('/eve') ? 400 : 404, { detail: 'cannot' });
+		if (req.url.startsWith('/voices/chatterbox/') && req.method === 'DELETE') return req.url.endsWith('/sam') ? j(200, { ok: true }) : j(req.url.endsWith('/eve') ? 400 : 404, { detail: 'cannot' });
 		if (req.url === '/tts' || req.url === '/tts/stream') { res.writeHead(200, { 'content-type': 'audio/mpeg', 'x-sample-rate': '1000' }); return res.end(Buffer.alloc(400, 1)); }
 		j(404, {});
 	});
@@ -61,12 +61,12 @@ test('knobsFor: only Chatterbox voices, only when set', () => {
 });
 test('settings save the knobs, state returns them, tts and stream carry them for a Chatterbox voice only', async () => {
 	const v = mk();
-	let r = await call(v, 'POST', '/api/voice/settings', { body: { voice: 'chatterbox:ben', chatterboxKnobs: { temperature: 0.6, top_p: 0.9 } } });
+	let r = await call(v, 'POST', '/api/voice/settings', { body: { voice: 'chatterbox:sam', chatterboxKnobs: { temperature: 0.6, top_p: 0.9 } } });
 	assert.equal(r.code, 200); assert.deepEqual(r.json.chatterboxKnobs, { temperature: 0.6, top_p: 0.9 });
-	r = await call(v, 'GET', '/api/voice/state'); assert.deepEqual(r.json.chatterboxKnobs, { temperature: 0.6, top_p: 0.9 }); assert.equal(r.json.voice, 'chatterbox:ben');
+	r = await call(v, 'GET', '/api/voice/state'); assert.deepEqual(r.json.chatterboxKnobs, { temperature: 0.6, top_p: 0.9 }); assert.equal(r.json.voice, 'chatterbox:sam');
 	seen.length = 0; await v.tts('hello');
 	assert.deepEqual(JSON.parse(seen.find((s) => s.url === '/tts').body).knobs, { temperature: 0.6, top_p: 0.9 });
-	assert.equal(JSON.parse(seen.find((s) => s.url === '/tts').body).voice, 'chatterbox:ben');
+	assert.equal(JSON.parse(seen.find((s) => s.url === '/tts').body).voice, 'chatterbox:sam');
 	await ttsPieces(process.env.VOICE_SVC, { text: 'hi', voice: v.cfg.voice, speed: 1, knobs: v.knobs }, () => {});
 	assert.deepEqual(JSON.parse(seen.find((s) => s.url === '/tts/stream').body).knobs, { temperature: 0.6, top_p: 0.9 });
 	await call(v, 'POST', '/api/voice/settings', { body: { voice: 'alba' } });
@@ -95,10 +95,10 @@ test('add a voice: the body goes through as it is; label and size are checked; s
 	const row = routes(v).find((x) => x[0] === 'POST' && x[1] === '/api/voice/chatterbox'); assert.equal(row[3]?.ctl, 'never', 'no chat clones a voice');
 });
 test('delete: forwards; the selected voice falls back to chatterbox; builtin 400, unknown 404', async () => {
-	const v = mk(); v.cfg.voice = 'chatterbox:ben';
-	let r = await call(v, 'DELETE', '/api/voice/chatterbox/ben', { params: { slug: 'ben' } });
+	const v = mk(); v.cfg.voice = 'chatterbox:sam';
+	let r = await call(v, 'DELETE', '/api/voice/chatterbox/sam', { params: { slug: 'sam' } });
 	assert.equal(r.code, 200); assert.equal(r.json.voice, 'chatterbox'); assert.equal(v.cfg.voice, 'chatterbox');
-	v.cfg.voice = 'alba'; r = await call(v, 'DELETE', '/api/voice/chatterbox/ben', { params: { slug: 'ben' } }); assert.equal(v.cfg.voice, 'alba', 'another voice stays');
+	v.cfg.voice = 'alba'; r = await call(v, 'DELETE', '/api/voice/chatterbox/sam', { params: { slug: 'sam' } }); assert.equal(v.cfg.voice, 'alba', 'another voice stays');
 	assert.equal((await call(v, 'DELETE', '/api/voice/chatterbox/eve', { params: { slug: 'eve' } })).code, 400);
 	v.cfg.voice = 'chatterbox:zzz'; assert.equal((await call(v, 'DELETE', '/api/voice/chatterbox/zzz', { params: { slug: 'zzz' } })).code, 404);
 	assert.equal(v.cfg.voice, 'chatterbox', 'a voice already gone is not left selected');

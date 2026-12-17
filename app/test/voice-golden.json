@@ -2,17 +2,17 @@
   "about": "Hand-labelled real utterances for the voice command layer (voice intents stage 1, 2026-12-08). From voice-nlu.log (97 model calls, 2026-11-17 to 12-06) and the Concierge transcript (proposal section 6, #6). Each item: text, expect (the ideal intent from the full action set; 'none' = it is for Claude), chat (the chat id meant, for switch/catch_up), ok (other answers that are acceptable, e.g. a stage that cannot do the ideal yet), src. Run: node test/voice-intent-eval.mjs [--live].",
   "chats": [
     { "id": "cur", "title": "Voice commands work", "project": "build-harness" },
-    { "id": "nash", "title": "Nash Energy rebate", "project": "Home" },
-    { "id": "comp", "title": "Component stocking list", "project": "maple-agent" },
-    { "id": "tier", "title": "Tiered component buy recommendation", "project": "maple-agent" },
+    { "id": "nash", "title": "Walsh Energy rebate", "project": "Home" },
+    { "id": "comp", "title": "Component stocking list", "project": "birch-agent" },
+    { "id": "tier", "title": "Tiered component buy recommendation", "project": "birch-agent" },
     { "id": "conc", "title": "Concierge", "project": "Home", "pinned": true },
     { "id": "disp", "title": "Dispatch rules", "project": "build-harness" },
     { "id": "ratg", "title": "ratgdo garage door opener", "project": "Home" },
     { "id": "xmas", "title": "Twelve Dates of Christmas", "project": "Home" },
     { "id": "magn", "title": "Magnix sensor order", "project": "Home" },
-    { "id": "mapl", "title": "Maple agent camera calibration", "project": "maple-agent", "state": "running" },
+    { "id": "mapl", "title": "Birch agent camera calibration", "project": "birch-agent", "state": "running" },
     { "id": "harn", "title": "Build harness voice latency", "project": "build-harness", "state": "running" },
-    { "id": "jobs", "title": "Job search plan", "project": "Home" },
+    { "id": "jobs", "title": "Kitchen remodel plan", "project": "Home" },
     { "id": "ices", "title": "Ice Cream Scoop design", "project": "Home" },
     { "id": "brief", "title": "Morning brief", "project": "Home" }
   ],
@@ -27,9 +27,9 @@
     ["Can you make the title matching for the voice commands also fuzzy?", "none", null, [], "log"],
     ["Yeah, go ahead, pick them both back up.", "none", null, [], "log"],
     ["What's the harness chat doing right now?", "catch_up", "harn", ["status"], "log"],
-    ["What was the Maple Agent doing last?", "catch_up", "mapl", ["status", "none"], "log"],
-    ["Can you check what Maple Agent was doing last?", "none", null, ["catch_up"], "log"],
-    ["Switch to notch energy.", "switch", "nash", [], "log"],
+    ["What was the Birch Agent doing last?", "catch_up", "mapl", ["status", "none"], "log"],
+    ["Can you check what Birch Agent was doing last?", "none", null, ["catch_up"], "log"],
+    ["Switch to wolsh energy.", "switch", "nash", [], "log"],
     ["Give me a summary of what you were last up to.", "none", null, [], "log"],
     ["Create a new empty chat.", "new", null, [], "log"],
     ["Wait, say that again.", "reread", null, [], "log"],
@@ -119,6 +119,6 @@
     ["Run the tests again.", "none", null, [], "made-up"],
     ["Open the file and check it.", "none", null, [], "made-up"],
     ["next chat", "next", null, [], "made-up"],
-    ["take me to the job search one", "switch", "jobs", [], "made-up"]
+    ["take me to the kitchen remodel one", "switch", "jobs", [], "made-up"]
   ]
 }

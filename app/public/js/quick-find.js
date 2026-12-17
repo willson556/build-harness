@@ -22,7 +22,7 @@
 
    Loaded by thoughtSheet() (js/chat-sheets.js) the first time the sheet opens, so nothing here costs the page's boot.
    Keys (from the box): ↓ ↑ walk the rows, Tab cycles the highlighted row's actions, Enter runs it (on the top row: the quick thought, as
-   before), ⌘/Ctrl+Enter sends the text to the highlighted chat, Space previews it, Esc goes back to the top row. Touch: a tap opens, the
+   before), ⌘/Ctrl+Enter does the highlighted row's action AND opens that chat in its own popup window (runInWindow), Space previews it, Esc goes back to the top row. Touch: a tap opens, the
    row's own send button or a swipe right sends here, a swipe left pins, a hold previews; the swipes also with a mouse drag or a
    two-finger trackpad stroke. A send waits 5 s on the server (POST /api/outbox, lib/outbox.mjs) with Undo in the toast. */
 import { h, api, ago, trunc, toast, fail } from '/js/core.js';
@@ -41,7 +41,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ctx: { S, go, openViewer, togglePin, popTarget, closeSheet, reopen(text), newChatWith({cwd, account, text}), held() -> number of attached files, fine }
    opts: { sheet, inp, tbox, account }. -> { onKey(e) -> true when it took the key, refresh() } */
 export function attachFind(ctx, { sheet, inp, tbox, account }) {
-	const { S, go, openViewer, togglePin, closeSheet, reopen, newChatWith, continueIn, fine } = ctx;
+	const { S, go, openViewer, togglePin, closeSheet, reopen, newChatWith, continueIn, draftTo, fine } = ctx;
 	const mode = h('div', { class: 'qf-mode', 'aria-live': 'polite' });
 	const list = h('div', { class: 'qf-list', role: 'listbox', 'aria-label': 'Results' });
 	const bar = h('div', { class: 'qf-bar', 'aria-hidden': 'true' });
@@ -184,7 +184,7 @@ export function attachFind(ctx, { sheet, inp, tbox, account }) {
 			sub = r.kind === 'continue' ? h('div', { class: 'qf-snip' }, ' ') : snipEl(c.snip);
 			if (r.kind === 'continue') tags = [chip('same topic', 'ok'), chip(c.state === 'asleep' ? 'idle' : c.state), c.project ? chip(c.project) : null];
 			else tags = [STATE_WORD[c.state] ? chip(STATE_WORD[c.state], c.state) : null, c.unread ? chip('unread', 'unread') : null, S.accounts?.length > 1 && c.account !== (account || S.defaultAccount) ? chip(c.account, 'qf-acct') : null, c.archived ? chip('archived', 'arch') : null, c.job ? chip('job') : null, c.pinned ? chip('pinned') : null, c.project ? chip(c.project) : null, ...(c.why || []).map((w) => chip(WHY_WORD[w] || w, 'why'))];
-			if (r.acts.includes('Send here')) send = h('button', { class: 'qf-send', type: 'button', 'aria-label': `Send to “${c.title}”`, title: `Send what you typed to “${c.title}” (${fine ? '⌘Enter; ' : ''}5 s to undo)`, html: iconSvg('up', 18), onclick: (e) => { e.stopPropagation(); sendTo(c, 'now'); } });
+			if (r.acts.includes('Send here')) send = h('button', { class: 'qf-send', type: 'button', 'aria-label': `Send to “${c.title}”`, title: `Send what you typed to “${c.title}” (5 s to undo)`, html: iconSvg('up', 18), onclick: (e) => { e.stopPropagation(); sendTo(c, 'now'); } });
 		} else if (r.kind === 'newchat') {
 			lead = h('span', { class: 'qf-ic' }, icon('plus', 16)); name = `New chat in ${r.project}`;
 			sub = h('span', { class: 'qf-sub1' }, r.blocked ? `Not “${trunc(r.blocked.title, 36)}”: ${r.blocked.why}.` : r.fresh ? 'or start fresh, with what you typed in its box' : 'what you typed goes in its box');
@@ -340,6 +340,29 @@ export function attachFind(ctx, { sheet, inp, tbox, account }) {
 		const s = (S.sessions || []).find((x) => x.id === c.id);
 		if (!s) { toast('Open it to pin it.'); return false; }
 		togglePin(s); c.pinned = !c.pinned; return true;
+	}
+	/* ⌘Enter / ⌃Enter on a highlighted chat (Ben, 2026-12-16: "Cmd+Enter should do the selected action (send here, etc.) and also open
+	   that chat in a new window, using the same tabless pop-up window as the pop-out button and cmd-click on file links"): the action the
+	   mode line shows (Tab picks it), done without leaving this page, and the chat in its own popup (popTarget → popOut, opened inside the
+	   key's user activation, before anything is awaited). Open and Preview are only the window; Continue here puts the text in the chat's
+	   draft, which the window opens with; Send here / after go through the outbox with Undo as always. A file or meeting row opens in a
+	   window too (the viewer alone, the app); other rows are not chats and keep a toast. */
+	function runInWindow(r) {
+		const a = r.acts[r.act], text = inp.value.trim();
+		if (!isChat(r)) {
+			if (r.kind === 'file' && ctx.popTarget) { closeSheet(); ctx.popTarget({ fp: r.f.path }); return; }
+			if (r.kind === 'meeting' && ctx.popTarget) { closeSheet(); ctx.popTarget({ route: `#/meetings/${r.m.mid}` }); return; }
+			toast('That row is not a chat: ⌘Enter opens a chat in its own window.'); return;
+		}
+		const c = r.chat, pop = () => ctx.popTarget?.({ route: `#/s/${c.id}` });
+		if (a === 'Send here' || a === 'Send after it finishes') {
+			if (!text) { toast('Type what to send first.'); return; } // nothing happens, as before: not a window with nothing sent
+			if (ctx.held?.()) { sendTo(c, 'now'); return; } // it says why it will not send; no window either
+			pop(); sendTo(c, a === 'Send here' ? 'now' : 'after'); return;
+		}
+		if (a === 'Continue here' && text) { closeSheet(); draftTo(c.id, text); pop(); if (ctx.held?.()) toast('Attached files stay with the quick thought. Attach them again in the chat.'); return; }
+		if (a === 'Pin' || a === 'Unpin') run(r); // the pin changes here, the window opens as well
+		closeSheet(); pop();
 	}
 	function run(r) {
 		const a = r.acts[r.act], text = inp.value.trim();
@@ -517,7 +540,12 @@ export function attachFind(ctx, { sheet, inp, tbox, account }) {
 		if (e.isComposing) return false;
 		if (st.peek) { // the preview has the keys while it is open
 			if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); closePeek(); return true; }
-			if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const c = st.peek.r.chat; closePeek(); if (c && !c.concierge) sendTo(c, 'now'); return true; }
+			if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { // the card's action Tab is on (none: Send here, or Open with nothing typed), and the chat in a window
+				e.preventDefault(); const pk = st.peek, r = pk.r, lbl = pk.sel >= 0 ? pk.btns[pk.sel]?.textContent : null; closePeek();
+				if (lbl === 'Close') return true;
+				const a = lbl && r.acts.includes(lbl) ? lbl : r.acts.includes('Send here') && inp.value.trim() ? 'Send here' : 'Open';
+				runInWindow({ ...r, act: Math.max(0, r.acts.indexOf(a)) }); return true;
+			}
 			if (e.key === 'Tab') { e.preventDefault(); const pk = st.peek, ok = pk.btns.map((b, i) => (b.disabled ? -1 : i)).filter((i) => i >= 0); if (!ok.length) return true; const at = ok.indexOf(pk.sel), n = at < 0 ? (e.shiftKey ? ok.length - 1 : 0) : (at + (e.shiftKey ? ok.length - 1 : 1)) % ok.length; pk.btns.forEach((b) => b.classList.remove('kf')); pk.sel = ok[n]; pk.btns[pk.sel].classList.add('kf'); return true; } // Tab / Shift+Tab: between the card's actions
 			if (e.key === 'Enter' && !e.shiftKey && st.peek.sel >= 0) { e.preventDefault(); st.peek.btns[st.peek.sel].click(); return true; }
 			if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const r = st.peek.r; closePeek(); run({ ...r, acts: ['Open'], act: 0 }); return true; }
@@ -528,13 +556,7 @@ export function attachFind(ctx, { sheet, inp, tbox, account }) {
 		if (e.key === 'Enter' && e.shiftKey) return false; // a new line
 		if (e.key === 'Enter' && Date.now() - (st.lost || 0) < 500) { e.preventDefault(); return true; } // the list just changed under his pick
 		if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return true; } // a held key never sends twice
-		if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey && st.sel > 0) {
-			e.preventDefault();
-			if (isChat(r) && !inp.value.trim()) toast('Type what to send first.');
-			else if (isChat(r) && r.acts.includes('Send here')) sendTo(r.chat, 'now');
-			else toast('That row is not a chat: ⌘Enter sends to a chat.');
-			return true;
-		}
+		if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey && st.sel > 0) { e.preventDefault(); runInWindow(r); return true; }
 		if (e.key === 'Enter' && st.sel > 0) { e.preventDefault(); run(r); return true; } // it does what the mode line says (⌥Enter never gets here: the box makes it a new line)
 		if (e.key === ' ' && st.sel > 0 && (isChat(r) || r.ref) && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openPeek(r); return true; } // Quick Look
 		const atEnd = inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length;

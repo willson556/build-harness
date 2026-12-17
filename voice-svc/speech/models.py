@@ -48,6 +48,17 @@ FILES: dict[str, list[tuple[str, str, str, int]]] = {
         ("silero_vad.onnx", "https://github.com/snakers4/silero-vad/raw/v6.2/src/silero_vad/data/silero_vad.onnx",
          "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3", 2327524),
     ],
+    # meeting mode (speech/meeting.py): voice fingerprints and who-speaks-when, both from the sherpa-onnx project's exports
+    "titanet": [
+        ("nemo_en_titanet_small.onnx",
+         "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx",
+         "ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e", 40257283),
+    ],
+    "segmentation": [
+        ("sherpa-onnx-pyannote-segmentation-3-0/model.onnx",
+         f"{HF}/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
+         "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079", 5992913),
+    ],
     "kokoro": [
         ("kokoro-v1.0.onnx", f"{KOKORO}/kokoro-v1.0.onnx",
          "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5", 325532387),
@@ -56,7 +67,8 @@ FILES: dict[str, list[tuple[str, str, str, int]]] = {
     ],
 }
 # the Settings path attribute of each file (an operator-set path skips that file's pin and download)
-FILE_ATTR = {"voices-v1.0.bin": "kokoro_voices", "kokoro-v1.0.onnx": "kokoro_model", "silero_vad.onnx": "silero_model",
+FILE_ATTR = {"nemo_en_titanet_small.onnx": "titanet_model", "sherpa-onnx-pyannote-segmentation-3-0/model.onnx": "segment_model",
+             "voices-v1.0.bin": "kokoro_voices", "kokoro-v1.0.onnx": "kokoro_model", "silero_vad.onnx": "silero_model",
              "smart-turn-v3.2-cpu.onnx": "turn_model"}
 FILE_ATTR.update({rel: "parakeet_dir" for rel, *_ in FILES["parakeet"]})
 

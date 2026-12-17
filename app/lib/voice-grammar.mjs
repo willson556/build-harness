@@ -56,7 +56,7 @@ export const COMMANDS = [
 ];
 const LEAD = /^(?:(?:hey|hi|hello|ok|okay|alright|all right|right|so|well|um|uh|please|build|no|nope|actually|yes|yeah|and|also|just|oh|wait|then)\s+)+/; // "no", "actually" (stage 2): "No, open a new chat and switch to it"
 const TAIL = /\s+(?:please|thanks|thank you(?: very much)?|now|right now|for me|ok|okay|if you can|real quick)$/;
-// what speech-to-text hands us ("Switch to Nash Energy.", "Okay, build, next chat please!") reduced to something comparable
+// what speech-to-text hands us ("Switch to Walsh Energy.", "Okay, build, next chat please!") reduced to something comparable
 export const norm = (text) => { let t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' -]+/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim(); for (let p; p !== t;) { p = t; t = t.replace(LEAD, '').replace(TAIL, '').trim(); } return t; };
 // "tell Claude ..." is the escape: the rest goes to Claude as it is, whatever it says
 const ESCAPE = /^(?:(?:hey|ok|okay|please)[,.]?\s+)*(?:tell|ask|say to) claude\b[,.:]?\s*(.*)$/is;
@@ -73,9 +73,9 @@ export function matchCommand(text) {
 // Fuzzy chat names (Ben, 2026-11-17: "make chat-title matching fuzzier"). A query is scored against a title by weighted COVERAGE:
 // how much of what he said is found in the title (stopwords and filler such as "the", "one", "chat" ignored, longer words count more)
 // and, weaker, how much of the title he named. Words match by exact, prefix, common prefix, edit distance, or a phonetic skeleton
-// (speech-to-text: "focus" -> "Opus", "expert" -> "effort", "nash energies" -> "Nash Energy"); two spoken words may be one title word
+// (speech-to-text: "focus" -> "Opus", "expert" -> "effort", "walsh energies" -> "Walsh Energy"); two spoken words may be one title word
 // and the other way round ("build harness" / "buildharness"). A word of the project's name counts half. Not every word has to match:
-// "the job search one" finds "Job search plan", "models chat" finds "Claude models comparison".
+// "the kitchen remodel one" finds "Kitchen remodel plan", "models chat" finds "Claude models comparison".
 const FILLER = new Set(['the', 'a', 'an', 'my', 'our', 'this', 'that', 'and', 'of', 'to', 'chat', 'chats', 'conversation', 'session', 'project', 'folder', 'one', 'ones', 'thing', 'things', 'about', 'for', 'with', 'in', 'on', 'it', 'its', 'please', 'i', 'was', 'those', 'from', 'called', 'named', 'is', 'are']);
 export const words = (s) => String(s).toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 const sig = (s) => words(s).filter((w) => !FILLER.has(w));
@@ -142,7 +142,7 @@ export function resolveChat(query, rows, { gap = 0.05, soft = false } = {}) {
 	if (close.length > 1) return { status: 'ambiguous', candidates: close.slice(0, 3).map((x) => x.r) };
 	return { status: 'match', best: scored[0].r };
 }
-// the same for folders ("new chat in nash"): { status, best | candidates } over [{name, path}]
+// the same for folders ("new chat in walsh"): { status, best | candidates } over [{name, path}]
 export function resolveProject(query, projects) {
 	const r = resolveChat(query, projects.map((p) => ({ ...p, title: p.name, project: '' })));
 	return r.status === 'match' ? { status: 'match', best: projects.find((p) => p.name === r.best.name) } : r.status === 'ambiguous' ? { status: 'ambiguous', candidates: r.candidates.map((c) => projects.find((p) => p.name === c.name)) } : r;

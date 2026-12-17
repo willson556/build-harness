@@ -5,7 +5,7 @@
 // viewer and Back; Rendered and Source each keep their own place; a PDF zoomed in keeps its zoom, page and place through a close;
 // a reload keeps them; a file changed on disk with text added above comes back at the same text, one rewritten opens at the top
 // (its record dropped), a PDF that lost the page opens at the top; a file opened at a line opens there; the store keeps at most 200.
-// Needs soffice for the PDFs (vm100 has it).
+// Needs soffice for the PDFs (the maintainer's server has it).
 import { writeFileSync, readFileSync, mkdtempSync, rmSync, copyFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';

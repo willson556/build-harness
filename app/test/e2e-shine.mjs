@@ -46,7 +46,7 @@ for (const [vn, vopt] of Object.entries(VIEWS)) for (const look of ['shine', 'st
 		ok(bars.warn !== bars.plain, `${vn} ${look}: a meter at 75 %+ tints its track (${bars.plain} vs ${bars.warn})`);
 		ok(bars.sheen === 'shine-bar', `${vn} ${look}: running progress bar sheen ${bars.sheen}`);
 		const hb = await p.evaluate(async () => { const a = document.querySelector('#hostbar .hm .ubar i'); await new Promise((r) => setTimeout(r, 6500)); return !!a && a === document.querySelector('#hostbar .hm .ubar i') && a.isConnected; });
-		ok(hb, `${vn} ${look}: vm100 meters are updated in place between polls`);
+		ok(hb, `${vn} ${look}: host meters are updated in place between polls`);
 	}
 	// App Settings: where the sheet ends up; no Theme or Polish pickers any more
 	if (vn === 'phone') { await p.click('#menu'); await p.waitForTimeout(400); }

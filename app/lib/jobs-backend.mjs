@@ -1,5 +1,5 @@
 // Which runner sits behind the Jobs panel (packaging, 2026-11-30). One panel, two backends (lib/config.mjs JOBS_BACKEND):
-//   cjob     lib/jobs.mjs: cjob's own files and systemd timers, read by build (Ben's vm100: JOBS_BACKEND=cjob in his unit)
+//   cjob     lib/jobs.mjs: cjob's own files and systemd timers, read by build (the maintainer's server: JOBS_BACKEND=cjob in his unit)
 //   builtin  lib/jobs-builtin.mjs: build keeps the clock itself, no systemd (the packaged build). Claude jobs are build chats.
 // A run starting or ending goes out on the feed as {t:'jobs'}; pushes go through the notification router (JOBS_NOTIFY=0 = none).
 import path from 'node:path';

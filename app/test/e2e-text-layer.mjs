@@ -6,7 +6,7 @@
 // selection or Find paints) sits on the word's box in the picture within 1.5 px, at fit width, zoomed in (+ +) and out (−); the
 // copied text reads in order with spaces and line breaks; a double-click on a word selects that word only (desktop); a select-all copy is the browser's; the
 // words hide while a zoom moves; a far page drops its words and gets them back; a copy across pages has a blank line; the same for
-// a PDF opened as a PDF. Needs soffice, bwrap and poppler (vm100 has them).
+// a PDF opened as a PDF. Needs soffice, bwrap and poppler (the maintainer's server has them).
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';

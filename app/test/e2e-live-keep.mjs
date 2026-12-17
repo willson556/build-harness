@@ -7,7 +7,7 @@
 // zoomed to 125% with the outline on;
 // the source view with lines added above; a folder with files added above; a PDF zoomed in keeps its zoom, page and place.
 // Also ← and → page down and up (Ben, 2026-12-04, pageKeys in viewer-split.js): in Markdown, and in a PDF at fit width (zoomed in, they pan).
-// Needs soffice (makes the PDF, with a profile of its own so another LibreOffice running does not stop it; vm100 has it).
+// Needs soffice (makes the PDF, with a profile of its own so another LibreOffice running does not stop it; the maintainer's server has it).
 import { writeFileSync, readFileSync, mkdtempSync, rmSync, utimesSync, copyFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';

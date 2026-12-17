@@ -86,7 +86,7 @@ test('secret forms: meta holds label/path/state, never the value; counted with t
 	await assert.rejects(mgr.saveSecret(v, 'sec1', 'x'), { status: 409 });
 	await assert.rejects(mgr.cancelSecret(v, 'sec1'), { status: 409 });
 	mgr.secretBusy.clear();
-	const VALUE = 'sk-char-VALUE-not-in-meta';
+	const VALUE = 'sk-char-VALUE-not-in-meta'; // secret-scan:fake
 	const r = await mgr.saveSecret(v, 'sec1', VALUE);
 	assert.deepEqual(r, { path: file, replaced: false });
 	assert.equal(readFileSync(file, 'utf8').trim(), VALUE);

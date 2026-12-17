@@ -155,6 +155,12 @@ function saveDraft(now = true) {
 	const push = () => { draftPush.delete(id); const text = lsGet(`draft:${id}`) || ''; prefPut({ draft: { id, text } }).then((r) => { if (r?.at && (lsGet(`draft:${id}`) || '') === text) lsSet(`draftAt:${id}`, String(r.at)); }); };
 	if (now) push(); else draftPush.set(id, setTimeout(push, 1200));
 }
+// another window of this browser changed the open chat's draft (Quick thought's ⌘Enter on Continue here writes it, then pops this chat
+// out into a window that may already be open; Ben, 2026-12-16): the box takes it unless this window has unsaved typing of its own
+addEventListener('storage', (e) => {
+	const id = S.current; if (!id || e.key !== `draft:${id}` || draftPush.has(id)) return;
+	if ($input.value !== (e.newValue || '') && $input.value === (e.oldValue || '')) loadDraft();
+});
 function draftIn(id, d) { // a copy from the server (boot, tab return, or another browser's change)
 	if (!d || d.at <= Number(lsGet(`draftAt:${id}`) || 0) || draftPush.has(id)) return;
 	const typing = id === S.current && document.hasFocus() && document.activeElement === $input && $input.value !== (lsGet(`draft:${id}`) || '');

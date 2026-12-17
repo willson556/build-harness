@@ -1,9 +1,55 @@
 {
   "channels": {
-    "edge": "2026.12.15-6",
+    "edge": "2026.12.16-1",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.16-1",
+      "date": "2026-12-17",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.16-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:20a8fb4ba6ec833d62da6b208cfb4574903dd20ed7e750cf3b5c72888b07a405",
+          "sizeBytes": 4021099064
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.16-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:cf4a6df6b9ed22188b32e33366c4515cdf1fb43033e500b2c42f5a6c850ca028",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Remote computers: RDP sign-in to domain-joined Windows PCs now works from the Docker image (FreeRDP gets the MD4/RC4 it needs for NTLM). Windows host mode: the build runner and your chats now run at normal priority instead of below normal, so they stay quick while the PC is busy; the next…",
+        "Chats: Tapping a background command now shows a short AI summary of how it is going (what it is doing, whether it is stuck, what it waits on, time left) above its output.",
+        "Chats: Ctrl+Shift+1–9 (Control on a Mac too) opens the 1st to 9th chat in the sidebar as shown; hold Ctrl+Shift to see the numbers on the rows.",
+        "Search: In Quick thought, ⌘Enter on a highlighted chat does its chosen action (Open, Send here, Continue here…) and opens that chat in its own pop-up window.",
+        "Voice: Packaged installs get meeting mode's speakers by voice, known voices and one line per voice, in the voice service (Parakeet words), no extra container",
+        "Fixed: Voice: A spoken clip that the speech model answered with nothing is decoded again instead of being lost",
+        "Moving a chat now shows the profile and the project as two fields in one sheet; the project box completes with Tab and suggests projects nested inside other projects.",
+        "Meetings: Alt+Shift+T (⌥⇧T on a Mac) starts a meeting in the open chat, or in the chat focused in the sidebar, and closes it again.",
+        "Chats: The all-times view shows a time only on the first message of each minute; the hovered message still shows its own.",
+        "Meetings: While you are in another chat, the header's meeting pill shows in the meeting chat's colour.",
+        "Releases are now signed and pinned by digest, and updates refuse a release whose signature or compose file is not what the maintainer shipped.",
+        "Settings: A What's new page lists what each update changed; after an update you get a toast in the app, or one push when you're away."
+      ]
+    },
     {
       "version": "2026.12.15-6",
       "date": "2026-12-16",
@@ -218,6 +264,42 @@
         "Install.ps1 review fixes: runner token before the host overlay, absolute .env paths, owner and port handling, tar --strip-components docs, hold cleared in...",
         "Windows install in the product: install.ps1, compose.windows.yaml, compose.host-windows.yaml, docs/windows.md, in the release bundle"
       ]
+    },
+    {
+      "version": "2026.12.15-1",
+      "date": "2026-12-15",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.15-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:9968ee3e3174131c5ff28eae81320b23d3c4348aaacecb9c99fbc7468b4dfc1b",
+          "sizeBytes": 3940995754
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.15-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:fc2d559bea6a4c2d57e3c8a2da12a76025d1d83e0977a3d2afa13d8e366926bc",
+          "sizeBytes": 2865673905
+        }
+      },
+      "changes": [
+        "First release"
+      ]
     }
-  ]
+  ],
+  "keyId": "89d9d4a31937a1f0"
 }

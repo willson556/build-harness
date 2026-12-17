@@ -386,7 +386,7 @@ export class SpareLogin {
 		}).finally(() => { clearInterval(tick); clearTimeout(cap); });
 		const why = lastLine(flow.out.slice(from));
 		this.cancel();
-		if (!token) throw Object.assign(new Error(/invalid|expired|failed|error/i.test(why) ? `Sign-in failed: ${why.slice(0, 200)}` : 'Claude did not hand out a token. Start again with a new link.'), { status: 400, restart: true });
+		if (!token) throw Object.assign(new Error(/invalid|expired|failed|error|accepted/i.test(why) ? `Sign-in failed: ${why.slice(0, 200)}` : 'Claude did not hand out a token. Start again with a new link.'), { status: 400, restart: true });
 		return token;
 	}
 	stop() { const f = this.flow; if (!f) return; this.flow = null; clearTimeout(f.timer); try { f.child.kill(); } catch {} }

@@ -9,6 +9,7 @@ export const defaultConfigDir = () => BOOT_CONFIG_DIR || path.join(os.homedir(),
 export function baseEnv() {
 	const env = { ...process.env };
 	if (BOOT_CONFIG_DIR === undefined) delete env.CLAUDE_CONFIG_DIR; else env.CLAUDE_CONFIG_DIR = BOOT_CONFIG_DIR;
+	env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG = '1'; // Claude Code 2.1.339+: a headless run stops before continuing a session another account or API key started; build does that on purpose (spare logins, API-key failover, Move), so never ask
 	delete env.BUILD_LIVE; // the unit's flag is for the server alone: nothing a chat starts may count as the live service (lib/config.mjs)
 	return env;
 }

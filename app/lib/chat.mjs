@@ -18,7 +18,7 @@ import os from 'node:os';
 import { createReadStream, createWriteStream, promises as fsp } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { checkDanger } from './danger.mjs';
-import { analyze as analyzePermission, lastSaid, enabled as permCheckOn } from './permcheck.mjs';
+import { analyze as analyzePermission, lastSaid, enabled as permCheckOn } from './permcheck.mjs'; import { findToolInput } from './task-summary.mjs';
 import { scriptServer, scriptSteps, SCRIPT_TOOL } from './script.mjs';
 import { askTools, ASK_TOOLS, SERVER_TIMEOUT_MS } from './asktools.mjs';
 import { wakeTools, WAKE_TOOLS, BUILD_DISALLOWED } from './waketools.mjs';
@@ -33,7 +33,7 @@ import { MEETING_REMINDER } from './meeting.mjs'; import { takeHeardNote } from 
 import { chatSpawner, runnerSpawner, claudeExec } from './scope.mjs'; import { onHost, hostStart, chatEnv, hostBuildctl, hostCtlEnd } from './host-chat.mjs'; import { noteStderr, onFailure, settleSent, keepsSent, giveBack } from './fresh-start.mjs';
 import { WorkflowWatch, parseLaunch, sessionFolder, readAgentMessages } from './workflow-watch.mjs';
 import { Spares, spareName, isSpare, refusalOf, dropLimitWakes, retryAfterOf } from './spares.mjs'; import { failover, tasksRunning, spareLabel, SPARE_KEEPS } from './failover.mjs';
-import { baseEnv } from './bootenv.mjs';
+import { baseEnv } from './bootenv.mjs'; import { assertCwd } from './cwd-check.mjs';
 import { DirCache, onNas } from './nas.mjs';
 import { SessionIndex } from './session-index.mjs';
 import * as AK from './asks.mjs';
@@ -213,7 +213,7 @@ export class Live {
 		this.dangerReasons = new Map(); // tool_use_id -> reason, handed from the hook to canUseTool
 		this.secretCalls = new Map(); // request_secret tool_use_id -> { agent }, from the hook to the tool (was it a subagent's call?)
 		this.bgTasks = []; this.working = false; this.lastActivity = Date.now();
-		this.taskOutputs = new Map(); // task id -> output file, learned from the tool result that started it
+		this.taskOutputs = new Map(); this.taskCmds = new Map(); // task id -> output file, and -> { command, description } of the Bash call (lib/task-summary.mjs), learned from the tool result that started it
 		this.tasks = new Map(); // task id -> { type, description, since, background, toolUseId, lastTool, summary, toolUses, tokens }: the activity panel
 		this.wfLaunch = new Map(); this.wfDetail = new Map(); // Workflow tool call id -> { run, dir } from its result; task id -> per-agent detail (lib/workflow-watch.mjs, ChatManager.pollWorkflows)
 		this.commands = []; this.models = [];
@@ -454,7 +454,7 @@ export class Live {
 					if (ev.t === 'assistant' && !ev.parent) for (const b of ev.blocks) if (b.type === 'tool_use') this.openTools.set(b.id, b.name);
 					if (ev.t === 'tool_result' && !ev.parent) this.openTools.delete(ev.id);
 					if (ev.t === 'tool_result' && !ev.parent && /Run ID:|Transcript dir:/.test(ev.text || '')) { const l = parseLaunch(ev.text); if (l) this.wfLaunch.set(ev.id, l); }
-					if (ev.t === 'tool_result') { const hit = /background with ID: (\w+)\.[\s\S]*?written to: (\/\S+?\.output)/.exec(ev.text || ''); if (hit) { this.taskOutputs.set(hit[1], hit[2]); v.pushStatus(); } }
+					if (ev.t === 'tool_result') { const hit = /background with ID: (\w+)\.[\s\S]*?written to: (\/\S+?\.output)/.exec(ev.text || ''); if (hit) { this.taskOutputs.set(hit[1], hit[2]); const c = findToolInput(v.events, ev.id); if (c) this.taskCmds.set(hit[1], c); v.pushStatus(); } }
 					v.emit(ev);
 				}
 			} else if (m.type === 'command_lifecycle') { onLifecycle(this, m); } else if (m.type === 'result') { if (settleSent(this, m)) continue; // a missing transcript starts fresh, a failed container login goes to the host (lib/fresh-start.mjs). command_lifecycle: a message sent into the running turn was taken in, or cancelled (lib/msg-delivery.mjs)
@@ -1139,7 +1139,7 @@ export class ChatManager {
 	failover(v, live) { return failover(this, v, live); } // lib/failover.mjs
 
 	async wake(v, { resumeAt } = {}) {
-		if (this.mayRun && !this.mayRun(v.cwd)) throw Object.assign(new Error('This instance may only run sessions inside its scratch folder.'), { status: 403 });
+		if (this.mayRun && !this.mayRun(v.cwd)) throw Object.assign(new Error('This instance may only run sessions inside its scratch folder.'), { status: 403 }); await assertCwd(v.cwd); // a renamed or deleted folder: say so (lib/cwd-check.mjs)
 		// the previous process on this transcript must be gone first (see Live.sleep)
 		if (v.closing) { await Promise.race([v.closing, new Promise((r) => setTimeout(r, 12_000))]); v.closing = null; } if (v.account === DEFAULT_ACCOUNT) await this.hostHistory.ensure(v.cwd); // a mapped Windows folder: its chats file in the host's folder (lib/host-history.mjs)
 		const fresh = v.freshNext; v.freshNext = false; // fresh: the transcript was missing, this process starts a new session under the same id (lib/fresh-start.mjs)

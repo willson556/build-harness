@@ -34,13 +34,16 @@ const subEvents = { events: [
 	{ t: 'user', text: 'a follow-up message' },
 ], running: true };
 
+const OUT_RUNNING = { text: 'line one\nline two', running: true }, SUM_WAITING = { summary: { state: 'waiting', doing: 'Sleeping for 300 seconds', waitingOn: 'the timer', eta: 'about 4 min' }, at: now, model: 'haiku', running: true };
+let base = now, outNow = OUT_RUNNING, sumNow = SUM_WAITING; // the output sheet's answers, changed mid-test (a task that ends)
 const browser = await launch();
 try {
 	for (const kind of ['desktop', 'phone']) {
+		{ const d = Date.now() - base; base += d; for (const t of [...tasks, ...status.bgTasks]) t.since += d; } // ages as the test expects them, however long the layout before took
 		const page = await (await ctx(browser, kind, { serviceWorkers: 'block' })).newPage();
 		const stub = await installStub(page, {
 			api: { 'GET /api/sessions': { sessions: [row] }, [`/api/sessions/${A}`]: { status }, [`/api/sessions/${A}/older`]: { events: [], older: 0 }, 'GET /api/board': { now, mode: 'ask', accounts: ['personal'], cards: [] }, 'GET /api/jobs': { jobs: [], week: {} }, '/api/accounts': { accounts: ['personal'], default: 'personal' }, 'GET /api/share': { enabled: false, links: [] }, 'GET /api/prompts': { max: { name: 80, segment: 20000 }, onLead: 'on', segments: [{ id: 's1', name: 'Be brief', text: 'Short.' }], kinds: [{ id: 'chat', name: 'Normal chats', desc: 'x', segments: ['s1'], lead: 'Hi' }] },
-				[`/api/sessions/${A}/subagent`]: subEvents, [`/api/sessions/${A}/task-output`]: { text: 'line one\nline two' } },
+				[`/api/sessions/${A}/subagent`]: subEvents, [`/api/sessions/${A}/task-output`]: () => outNow, [`/api/sessions/${A}/task-summary`]: () => sumNow },
 			streams: { '/api/feed': [{ t: 'version', version: 'test' }], [EV]: [HELLO, { t: 'user', uuid: 'u1', text: 'run it in the background' }, { t: 'assistant', uuid: 'a1', blocks: [{ type: 'tool_use', id: 'tuX', name: 'Bash', input: { command: 'sleep 300', description: 'a long sleep', run_in_background: true } }] }, { t: 'tool_result', id: 'tuX', text: 'Command running in background with ID: bX' }, { t: 'caughtup' }] },
 		});
 		const sent = (from) => stub.calls.slice(from).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path} ${c.body || ''}`.trim());
@@ -82,12 +85,28 @@ try {
 
 		// ---- a task output sheet
 		m = mark(); await page.locator('#bgbar .trow').nth(0).locator('.tmain').click(); await sleep(400);
-		same('opening a task output', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`]);
+		same('opening a task output', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`, `POST /api/sessions/${A}/task-summary {"taskId":"bash1"}`]);
 		check(`${kind}: the output sheet shows the text and title`, /line one/.test(await text('#sheet .outpre')) && /sleep 100/.test(await text('#sheet h2')));
+		const sumText = await text('#sheet .tsum');
+		check(`${kind}: an AI summary above the output: label, state, doing, waiting on, time left, who wrote it`, /AI summary/.test(sumText) && /Waiting/.test(await text('#sheet .tsum .ana-risk')) && /Sleeping for 300 seconds/.test(sumText) && /Waiting on: the timer/.test(sumText) && /Time left: about 4 min/.test(sumText) && /Written by Haiku[\s\S]*It can be wrong/.test(sumText), sumText);
+		check(`${kind}: the summary sits above the raw output`, await page.evaluate(() => { const s = document.querySelector('#sheet .tsum'), p = document.querySelector('#sheet .outpre'); return Boolean(s && p && s.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING); }));
 		m = mark(); await page.locator('#sheet .btn', { hasText: 'Refresh' }).click(); await sleep(250);
-		same('Refresh', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`]);
+		same('Refresh', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`, `POST /api/sessions/${A}/task-summary {"taskId":"bash1"}`]);
+		m = mark(); await sleep(4400);
+		same('the open sheet re-reads the output of a running task; the same output asks no new summary', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`]);
+		// the task ends within the 15 s hold after the last answer: the re-read sees it, holds, and asks once the hold ends
+		outNow = { text: 'line one\nline two\nall done', running: false }; sumNow = { summary: { state: 'finished', doing: 'Slept and exited cleanly', waitingOn: '', eta: '' }, at: Date.now(), model: 'haiku', running: false };
+		m = mark();
+		const asked = await waitFor(() => stub.calls.slice(m).some((c) => c.path.endsWith('/task-summary')), { timeout: 16000, every: 200 });
+		await sleep(300);
+		check(`${kind}: a task that ends during the hold still gets its last summary`, asked && /Finished/.test(await text('#sheet .tsum .ana-risk')) && /Slept and exited cleanly/.test(await text('#sheet .tsum')) && !/Time left/.test(await text('#sheet .tsum')), await text('#sheet .tsum'));
+		m = mark(); await sleep(4400);
+		same('an ended task is not re-read', m, []);
+		outNow = OUT_RUNNING; sumNow = { ...SUM_WAITING, at: Date.now() };
 		await page.locator('#sheet .btn', { hasText: 'Close' }).click(); await sleep(250);
 		check(`${kind}: Close hides the sheet`, await page.evaluate(() => document.getElementById('sheet').hidden));
+		m = mark(); await sleep(4400);
+		same('a closed sheet reads nothing more', m, []);
 
 		// ---- the subagent sheet
 		m = mark(); await page.locator('#bgbar .trow').nth(1).locator('.tmain').click(); await sleep(500);
@@ -123,7 +142,7 @@ try {
 		await page.locator('.sheet-close').click(); await sleep(300);
 		await page.locator('#titlebox').click(); await sleep(300);
 		m = mark(); await page.locator('#sheet .opt', { hasText: 'sleep 100' }).locator('.pill-btn', { hasText: 'Output' }).click(); await sleep(400);
-		same('Output on a command in the session sheet', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`]);
+		same('Output on a command in the session sheet', m, [`POST /api/sessions/${A}/task-output {"taskId":"bash1"}`, `POST /api/sessions/${A}/task-summary {"taskId":"bash1"}`]);
 		await page.locator('#sheet .btn', { hasText: 'Close' }).click(); await sleep(250);
 
 		// ---- progress bars in every shape

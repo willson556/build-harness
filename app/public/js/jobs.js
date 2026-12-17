@@ -80,7 +80,7 @@ async function jobChat(text, title) {
 	} catch (e) { fail(e); }
 }
 const CJOB_HELP = 'Jobs are run by build\'s scheduler: one folder per job under workspace/jobs with a job.toml; after editing a job.toml, sync it (`cjob sync`, see workspace/tools/cjob/README).';
-// which runner the server uses (packaging, 2026-11-30): cjob (Ben's vm100) or build's own (lib/jobs-builtin.mjs, the packaged build)
+// which runner the server uses (packaging, 2026-11-30): cjob (the maintainer's server) or build's own (lib/jobs-builtin.mjs, the packaged build)
 const BUILTIN = () => JB.data.backend === 'builtin';
 const jobHelp = () => JB.data.help || CJOB_HELP;
 const jbWord = (st) => st === 'unsynced' && BUILTIN() ? 'has errors' : JB_WORD[st] || st;

@@ -1,6 +1,6 @@
 // Tunnel machines in build's Desktop view (Ben, 2026-11-30 and 12-01; plan: tunnel repo, docs/workshop-2026-11-30.md, "Plan: tunnel
-// desktops in build"). `tunnel` is Ben's own remote-access tool: machines keep a websocket to the relay on vm100 (tunnel-relay.service,
-// :8101) and vm100 is logged in as a CLI client, so build (running as ben) only calls the CLI:
+// desktops in build"). `tunnel` is Ben's own remote-access tool: machines keep a websocket to the relay on the maintainer's server (tunnel-relay.service,
+// :8101) and that server is logged in as a CLI client, so build (running as ben) only calls the CLI:
 //   tunnel ls --json                  the machine list (synced every 15 s; online machines with desktop:true become tabs)
 //   tunnel vnc <id> --unix <sock>     RFB on a 0600 unix socket, one process however many viewers (lib/wsbridge.mjs pipes to it)
 //   tunnel shot <id> -o f --json      a screenshot; width x height are desktop pixels

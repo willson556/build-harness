@@ -86,7 +86,7 @@ export function tabName(name, max = TAB_MAX) {
 // The title of a view that is not a chat, or null (a chat, or home): what it is, then "Build" (task board, 2026-12-03: every view says
 // what it is; a desktop, file or meeting opened inside the page is named, instead of keeping the last chat's title). `meeting`: the
 // meetings page's own title (js/meetings.js keeps it in S.mtgTitle), which knows a meeting's name once it has loaded.
-const PAGE_NAMES = { '#/board': 'Board', '#/jobs': 'Jobs', '#/projects': 'Projects', '#/meetings': 'Meetings', '#/term': 'Terminal', '#/viz': 'Agents', '#/desk': 'Desktop' };
+const PAGE_NAMES = { '#/board': 'Board', '#/jobs': 'Jobs', '#/projects': 'Projects', '#/meetings': 'Meetings', '#/term': 'Terminal', '#/viz': 'Agents', '#/desk': 'Desktop', '#/whats-new': 'What\u2019s new' };
 export function pageTitle(hash, meeting) {
 	hash = String(hash || '');
 	if (/^#\/meetings(?:[/?]|$)/.test(hash)) return meeting || 'Meetings \u00b7 Build';

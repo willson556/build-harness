@@ -85,6 +85,37 @@ try {
 	// ⌥⇧U: the file picker
 	const fc = page.waitForEvent('filechooser', { timeout: 2000 }).then(() => true, () => false);
 	await page.keyboard.press('Alt+Shift+KeyU'); check('⌥⇧U opens the file picker', await fc);
+	// ⌃⇧1-9 (2026-12-16): chat N of the list as drawn; holding ⌃⇧ shows the numbers on the rows (opening a chat changes nothing in it)
+	{ await page.keyboard.press('Escape'); await page.focus('#input'); await sleep(100);
+		const order = await page.$$eval('#sessions .srow[data-id]:not(.fold-leaving *)', (r) => r.map((x) => x.dataset.id));
+		await page.keyboard.press('Control+Shift+Digit2'); await sleep(600);
+		check('⌃⇧2 opens the second chat of the list as drawn', (await st()).hash === `#/s/${order[1]}`, `${(await st()).hash} vs ${order[1]}`);
+		await page.keyboard.press('Control+Shift+Digit1'); await sleep(600);
+		check('⌃⇧1 the first', (await st()).hash === `#/s/${order[0]}`, (await st()).hash);
+		await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await sleep(800);
+		const hints = await page.$$eval('#sessions .srow .ident[data-key]', (a) => a.map((x) => [x.closest('.srow').dataset.id, x.dataset.key]));
+		check('holding ⌃⇧ shows 1-9 on the first rows, in the same order', hints.length >= 2 && hints[0][0] === order[0] && hints[0][1] === '1' && hints[1][0] === order[1] && hints[1][1] === '2', JSON.stringify(hints.slice(0, 3)));
+		await page.keyboard.press('Digit3'); await sleep(500);
+		check('…⌃⇧3 while they show opens the third and keeps them', (await st()).hash === `#/s/${order[2]}` && Boolean(await page.$('#sessions.keyhints')), (await st()).hash);
+		await page.keyboard.up('Shift'); await page.keyboard.up('Control'); await sleep(200);
+		check('…letting go hides them', !(await page.$('#sessions .ident[data-key]')));
+		await page.goto(base + `/#/s/${ids[0]}`); await page.waitForSelector(`.srow[data-id="${ids[1]}"]`); await sleep(700); }
+	// ⌥⇧T: meeting mode (2026-12-16). The PATCH is answered here and the transcript frame is a blank page: no meeting service, no microphone
+	{ const pat = []; await page.route('**/api/sessions/*', (r) => { const b = r.request().method() === 'PATCH' ? JSON.parse(r.request().postData() || '{}') : null; if (b && 'meeting' in b) { pat.push([r.request().url().split('/').pop(), b.meeting]); return r.fulfill({ json: {} }); } return r.continue(); });
+		await page.route('**/meeting/?session=*', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>stub</title>' }));
+		await page.keyboard.press('Escape'); await page.focus('#input'); await sleep(100);
+		await page.keyboard.press('Alt+Shift+KeyT'); await sleep(700);
+		check('⌥⇧T from the message box starts a meeting in the open chat', pat.length === 1 && pat[0][0] === ids[0] && pat[0][1] === true, JSON.stringify(pat));
+		check('…its transcript panel appears, a toast says so, the focus stays in the box', Boolean(await page.$(`#meeting iframe[data-id="${ids[0]}"]`)) && /Meeting started/.test(await page.$eval('#toast', (t) => t.textContent).catch(() => '')) && (await st()).focus === 'input', (await st()).focus);
+		await page.keyboard.press('Alt+Shift+KeyT'); await sleep(500);
+		check('⌥⇧T again closes it', pat.length === 2 && pat[1][1] === false, JSON.stringify(pat));
+		await page.locator(`.srow[data-id="${ids[2]}"]`).focus(); await sleep(100); await page.keyboard.press('Alt+Shift+KeyT'); await sleep(900);
+		check('⌥⇧T on a focused row starts it in THAT chat and opens it', pat.length === 3 && pat[2][0] === ids[2] && pat[2][1] === true && (await st()).hash === `#/s/${ids[2]}`, JSON.stringify([pat, (await st()).hash]));
+		await page.focus('#input'); await page.keyboard.press('Control+/'); await sleep(300); await page.keyboard.type('start a meeting'); await sleep(150);
+		const first = await page.$eval('#sheet .krow.hl', (r) => r.textContent).catch(() => '');
+		check('the shortcut list finds it ("start a meeting") with its key', /Start a meeting/.test(first) && /T/.test(first), first.slice(0, 80));
+		await page.keyboard.press('Escape'); await sleep(200);
+		await page.unroute('**/api/sessions/*'); }
 	check('no page errors', !errors.length, errors.join(' | '));
 } catch (e) { check('ran to the end', false, e.message); }
 finally { await browser?.close().catch(() => {}); if (own) try { execFileSync('bash', [INST, 'stop', D]); } catch {} }

@@ -176,7 +176,7 @@ test('masking: header arguments, URL paths, user:password, token-like words; ord
 		'npx mcp-remote https://mcp.zapier.com/api/mcp/s/…/mcp --header Authorization: …');
 	assert.equal(describe({ command: 'node', args: ['user:pw@host', '--db=postgres://u:p4ss@db/x', 'a8f3K29dkL0pq7XzY12abc'] }).what, 'node user:…@host --db=postgres://db/x …');
 	assert.equal(describe({ command: 'ssh', args: ['-o', 'ServerAliveInterval=30', 'mac.lan', '/Users/ben/x-mcp/server.py', '@playwright/mcp@latest'] }).what, 'ssh -o ServerAliveInterval=30 mac.lan /Users/ben/x-mcp/server.py @playwright/mcp@latest');
-	assert.equal(describe({ type: 'http', url: 'https://hooks.example.com/mcp/sk_live_4f9a8b7c6d5e4f3a2b1c' }).what, 'https://hooks.example.com/mcp/…');
+	assert.equal(describe({ type: 'http', url: 'https://hooks.example.com/mcp/sk_live_4f9a8b7c6d5e4f3a2b1c' }).what, 'https://hooks.example.com/mcp/…'); // secret-scan:fake
 	assert.equal(describe({ type: 'http', url: 'https://agent.robinhood.com/mcp/trading' }).what, 'https://agent.robinhood.com/mcp/trading');
 	const e = scrub(`dial https://a.io/x?key=${SECRET} failed: Bearer ${SECRET} token=${SECRET}`);
 	assert.ok(!e.includes(SECRET), e); assert.match(e, /https:\/\/a\.io\/x\?…/);

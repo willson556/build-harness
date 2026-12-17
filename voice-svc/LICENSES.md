@@ -9,6 +9,8 @@ in `speech/models.py`, and checked against the SHA-256 pinned there. Licences we
 | Speech to text (default) | Parakeet-TDT 0.6B v2, int8 ONNX export for sherpa-onnx | NVIDIA (weights); k2-fsa / sherpa-onnx project (ONNX export) | CC-BY-4.0 | huggingface.co/nvidia/parakeet-tdt-0.6b-v2, huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 |
 | End of turn | Smart Turn v3.2 (CPU ONNX) | Daily (pipecat-ai) | BSD-2-Clause | huggingface.co/pipecat-ai/smart-turn-v3 |
 | Voice activity (streaming STT) | Silero VAD v6.2 (ONNX) | Silero Team | MIT | github.com/snakers4/silero-vad |
+| Meeting mode: voice fingerprints | NeMo TitaNet-small (ONNX export by sherpa-onnx) | NVIDIA (model); k2-fsa / sherpa-onnx (export) | Apache-2.0 (the NeMo toolkit licence, which NVIDIA's NGC model card names as the model's) | catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/titanet_small, github.com/k2-fsa/sherpa-onnx (release speaker-recongition-models) |
+| Meeting mode: who speaks when | pyannote segmentation-3.0 (ONNX export by sherpa-onnx) | CNRS / pyannote; k2-fsa (export) | MIT | huggingface.co/pyannote/segmentation-3.0, huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0 |
 | Text to speech (default) | Pocket TTS, English, without voice cloning, and its stock voices | Kyutai | CC-BY-4.0 (weights); MIT (pocket-tts code) | huggingface.co/kyutai/pocket-tts-without-voice-cloning |
 | Text to speech (optional) | Kokoro-82M v1.0 ONNX and voices | hexgrad (model); thewh1teagle (ONNX files, kokoro-onnx) | Apache-2.0 | huggingface.co/hexgrad/Kokoro-82M, github.com/thewh1teagle/kokoro-onnx |
 
@@ -23,6 +25,7 @@ service ships no voice cloning and no recordings of anyone.
 - `speech/whisper_features.py`: Whisper-style log-mel features, from pipecat-ai 1.18.0 (Copyright 2024-2026 Daily,
   BSD-2-Clause), itself derived from Hugging Face Transformers (Copyright 2022-2023 The HuggingFace Inc. team,
   Apache-2.0). Unchanged apart from a note at the top.
+- `speech/meeting.py`: meeting mode's speaker split and clustering, moved from build's own meeting-svc (no third-party code).
 - `speech/silero.py`: a small ONNX wrapper written here, with the same calling convention as Pipecat's
   `SileroOnnxModel` (BSD-2-Clause).
 

@@ -121,7 +121,7 @@ export function noSeparators(t) {
 	return String(t || '').replace(SEP, ' ').replace(/^[\s\-–—]+|[\s:\-–—]+$/g, '').replace(/\s{2,}/g, ' ').trim();
 }
 
-async function askModel(prompt, { env, cwd, model, system = SYS, what = 'Naming', timeoutMs = 60_000 }) {
+export async function askModel(prompt, { env, cwd, model, system = SYS, what = 'Naming', timeoutMs = 60_000 }) {
 	const q = query({ prompt, options: { cwd, env, model, tools: [], allowedTools: [], maxTurns: 1, persistSession: false, settingSources: [], systemPrompt: system, permissionMode: 'default', mcpServers: {}, strictMcpConfig: true, spawnClaudeCodeProcess: runnerSpawner() } }); // no MCP: without strictMcpConfig every naming/summary call started every claude.ai connector (MCP review, 2026-11-28)
 	let said = '';
 	const run = (async () => { for await (const m of q) if (m.type === 'result') { if (m.subtype !== 'success' || m.is_error) throw Object.assign(new Error(`${what} failed: ${String((m.is_error && m.result) || m.errors?.join('; ') || m.subtype).slice(0, 200)}`), { status: 502 }); said = m.result || ''; } })();

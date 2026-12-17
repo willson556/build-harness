@@ -216,7 +216,8 @@ export class Memory {
 	async leftover(folder, info, notes) {
 		if (info?.place) return notes ? null : 'gap';
 		const p = info?.path || '';
-		if (this.tmpRoots.some((t) => folder.startsWith(encodeFolder(t) + '-') || p.startsWith(t + '/'))) return 'tmp';
+		const inWs = Boolean(this.root && p.startsWith(this.root + '/')); // a workspace subfolder is a project even when the workspace is under /tmp (a test's)
+		if (!inWs && this.tmpRoots.some((t) => folder.startsWith(encodeFolder(t) + '-') || p.startsWith(t + '/'))) return 'tmp';
 		if (/worktrees/i.test(folder)) return 'worktree';
 		if (!notes) return 'empty';
 		if (!info) return 'unknown';
@@ -224,7 +225,7 @@ export class Memory {
 		return null;
 	}
 
-	// GET /api/memory: {accounts, folders, leftovers, gaps}; 3 s cache, callers share a scan in flight
+	// GET /api/memory: {home, root (the workspace, for the page's folder tree), accounts, folders, leftovers, gaps}; 3 s cache, callers share a scan in flight
 	list() {
 		if (this.listed.value && Date.now() - this.listed.at < 3000) return Promise.resolve(this.listed.value);
 		if (this.listed.flight) return this.listed.flight;
@@ -257,7 +258,7 @@ export class Memory {
 			}));
 		}
 		const key = (r) => -(r.lastWritten || 0);
-		return { home: this.home, accounts, folders: folders.sort((x, y) => key(x) - key(y)), leftovers: leftovers.sort((x, y) => key(x) - key(y)), gaps: gaps.sort((x, y) => y.chats - x.chats) };
+		return { home: this.home, root: this.root || '', accounts, folders: folders.sort((x, y) => key(x) - key(y)), leftovers: leftovers.sort((x, y) => key(x) - key(y)), gaps: gaps.sort((x, y) => y.chats - x.chats) };
 	}
 
 	// the tail of the memory log, newest first, for one profile's folder

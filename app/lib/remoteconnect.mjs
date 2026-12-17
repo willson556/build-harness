@@ -52,8 +52,9 @@ export const fromLog = (txt) => {
 export const whoOf = (l) => { const s = String(l || '').trim(); const b = s.indexOf('\\'); if (b > 0) return { domain: s.slice(0, b), user: s.slice(b + 1) }; const a = s.lastIndexOf('@'); return a > 0 ? { user: s.slice(0, a), domain: s.slice(a + 1) } : { user: s, domain: '' }; };
 
 export class Remotes {
-	constructor({ file, credDir, home = os.homedir(), desktops, tunnel = null, systemd = true, freerdp = 'xfreerdp3', vncviewer = 'vncviewer', dataDir = null, off = false, roots = null } = {}) {
+	constructor({ file, credDir, home = os.homedir(), desktops, tunnel = null, systemd = true, freerdp = 'xfreerdp3', vncviewer = 'vncviewer', dataDir = null, off = false, roots = null, opensslConf = '' } = {}) {
 		Object.assign(this, { file, credDir: credDir || path.join(home, '.config'), home, desktops, tunnel, systemd, freerdp, vncviewer, dataDir, off });
+		this.rdpEnv = opensslConf ? { OPENSSL_CONF: opensslConf } : {}; // FreeRDP only: OpenSSL's legacy provider for NTLM's MD4/RC4 (lib/config.mjs FREERDP_OPENSSL_CONF)
 		this.roots = roots || [...secretRoots(), this.credDir]; // where a login file may be: a secret form's places, and this server's own login folder
 		this.hosts = new Map(); this.loaded = null; this.busy = new Map(); this.writing = Promise.resolve(); // busy: name -> {what, p}, one login attempt per host at a time (review)
 		if (desktops) desktops.remoteKill = (r) => this.killClient(r); // a desktop that stops takes its client with it
@@ -181,7 +182,7 @@ export class Remotes {
 		if (h.via) throw err(409, `${name} is reached through the tunnel; Connect tests it`);
 		const out = await new Promise((resolve) => {
 			const p = spawn(this.freerdp, [`/v:${this.target(h)}`, `/u:${who.user}`, ...(who.domain ? [`/d:${who.domain}`] : []), '/from-stdin:force', '+auth-only', '/cert:ignore', "/auth-pkg-list:!kerberos", '/log-level:INFO'],
-				{ env: cleanEnv({ DISPLAY: '' }), stdio: ['pipe', 'pipe', 'pipe'] });
+				{ env: cleanEnv({ DISPLAY: '', ...this.rdpEnv }), stdio: ['pipe', 'pipe', 'pipe'] });
 			let buf = ''; const add = (d) => { buf = (buf + d).slice(-65536); };
 			p.stdout.on('data', add); p.stderr.on('data', add);
 			const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch {} }, 30_000);
@@ -286,7 +287,7 @@ export class Remotes {
 		const args = h.protocol === 'rdp'
 			? ['stdbuf', '-oL', '-eL', this.freerdp, `/v:${target}`, `/u:${who.user}`, ...(who.domain ? [`/d:${who.domain}`] : []), '/from-stdin:force', '/f', '/cert:ignore', "/auth-pkg-list:!kerberos", '-gfx', '-aero', '-wallpaper', '/bpp:16', '/network:lan', '/log-level:INFO']
 			: ['stdbuf', '-oL', '-eL', this.vncviewer, ...(fit ? [] : ['-FullScreen']), '-AlertOnFatalError=0', '-ReconnectOnError=0', ...(who.user ? [] : ['-SecurityTypes=VncAuth,None']), target]; // no user: never the macOS login, which would ask for one
-		const env = { ...D.env(r.id), ...(h.protocol === 'vnc' && who.user && !l.two ? { VNC_USERNAME: who.user } : {}),
+		const env = { ...D.env(r.id), ...(h.protocol === 'rdp' ? this.rdpEnv : {}), ...(h.protocol === 'vnc' && who.user && !l.two ? { VNC_USERNAME: who.user } : {}),
 			...(viaM ? { RC_VIA_BIN: this.tunnel.bin, RC_VIA_ID: viaM.id, RC_VIA_PORT: String(h.port || (h.protocol === 'vnc' ? 5900 : 3389)), RC_LOCAL_PORT: String(lport), ...(this.tunnel.relay ? { TUNNEL_RELAY: this.tunnel.relay } : {}) } : {}) };
 		const line = l.two ? '2' : '1';
 		r.remote = { host: h.name, protocol: h.protocol, at: Date.now() };

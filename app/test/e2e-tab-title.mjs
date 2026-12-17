@@ -13,9 +13,9 @@ const api = async (method, url, body) => { const r = await fetch(BASE + url, { m
 const make = async (cwd, title) => { mkdirSync(cwd, { recursive: true }); const { id, error } = await api('POST', '/api/sessions', { cwd }); if (!id) { console.log(`FAIL create a chat in ${cwd}: ${error}`); process.exit(1); } if (title) await api('PATCH', `/api/sessions/${id}`, { title }); return id; };
 const chats = [
 	{ id: await make(path.join(PROJ, 'build-harness'), 'Clean up build harness tab titles'), want: 'Clean up build harness tab titles' },
-	{ id: await make(path.join(PROJ, 'maple-agent'), 'Retrain the **jump** detector with the new clips from yesterday afternoon run on the far field'), want: 'Retrain the jump detector with the new clips from yesterday afternoon run on… · maple-agent' },
+	{ id: await make(path.join(PROJ, 'birch-agent'), 'Retrain the **jump** detector with the new clips from yesterday afternoon run on the far field'), want: 'Retrain the jump detector with the new clips from yesterday afternoon run on… · birch-agent' },
 	{ id: await make(DIR, 'Plan the week'), want: 'Plan the week · Scratch' },
-	{ id: await make(path.join(PROJ, 'maple-agent')), want: 'New chat · maple-agent' },
+	{ id: await make(path.join(PROJ, 'birch-agent')), want: 'New chat · birch-agent' },
 ];
 const browser = await chromium.launch({ executablePath: EXE });
 const errors = [];

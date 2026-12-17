@@ -6,10 +6,12 @@
 // other key hides them. Letting go of Control, a click, leaving the window, an open sheet or a popped-out window (which holds one
 // chat, ⌃digits do nothing there) hides or skips them. A feed repaint rebuilds rows, so while shown a MutationObserver on the list
 // puts the numbers back on the new rows. Wired from app.js; nothing runs at load.
+// Since 2026-12-16 (Ben's task board: Ctrl+Shift+number, "make the shortcut numbers visible on the rows (a discreet hint while the
+// modifier is held)"; Control on a Mac too) the same numbers show while ⌃⇧ is held: the chord js/shortcuts.js reads.
 import { $ } from '/js/core.js';
 export const HOLD_MS = 500; // was 1200 (Ben, 2026-11-30: "change it to .5")
 export function initKeyHints({ S, POPOUT }) {
-	if (POPOUT) return; // one chat, no list, no ⌃1-9
+	if (POPOUT) return; // one chat, no list, no ⌃1-9 or ⌃⇧1-9
 	let timer = 0, shown = false, mo = null, raf = 0;
 	const list = () => $('sessions');
 	function paint() {
@@ -33,17 +35,19 @@ export function initKeyHints({ S, POPOUT }) {
 		const box = list(); box?.classList.remove('keyhints');
 		for (const el of box?.querySelectorAll('.ident[data-key]') || []) el.removeAttribute('data-key');
 	}
+	// the held chords that show the numbers: ⌃ alone and ⌃⇧
+	const held = (e) => e.ctrlKey && !e.metaKey && !e.altKey;
+	const MODS = new Set(['Control', 'Shift']);
 	addEventListener('keydown', (e) => {
-		if (e.key === 'Control') {
-			if (e.repeat || timer || shown) return;
-			if (e.metaKey || e.altKey || e.shiftKey) return;
+		if (MODS.has(e.key)) {
+			if (e.repeat || timer || shown || !held(e)) return;
 			timer = setTimeout(show, HOLD_MS);
 			return;
 		}
-		if (timer) { clearTimeout(timer); timer = 0; } // a ⌃ shortcut, not a hold
-		if (shown && !(e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (/^Digit[1-9]$/.test(e.code) || e.code === 'ArrowUp' || e.code === 'ArrowDown'))) hide();
+		if (timer) { clearTimeout(timer); timer = 0; } // a ⌃ / ⌃⇧ shortcut, not a hold
+		if (shown && !(held(e) && (/^Digit[1-9]$/.test(e.code) || (!e.shiftKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))))) hide();
 	}, true);
-	addEventListener('keyup', (e) => { if (e.key === 'Control' || !e.ctrlKey) hide(); }, true);
+	addEventListener('keyup', (e) => { if (!held(e)) hide(); }, true); // letting go of Shift with ⌃ still down keeps them: ⌃ alone shows them too
 	addEventListener('pointerdown', hide, true);
 	addEventListener('blur', hide);
 	document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });

@@ -17,6 +17,8 @@
 // (2026-12-14: one capture keydown listener on window that stops keys an IME is composing, js/keys.js initImeGuard(), first thing after app.js's imports; and the ⌃E, ⌃B, viewer Esc and rewind-picker listeners' text in place (letter(), composing(), key repeat); re-recorded.)
 // (2026-12-14: keyboard everywhere: #sheet keydown (Tab wraps, js/sheets.js), #bd-tabs keydown (js/tabkeys.js), a window keydown and a capture #input keydown (js/shortcuts.js); re-recorded, additions only.)
 // (2026-12-11: the /api/me fetch's key text gained paintNotFrom(), build rows' "not from Ben" name, js/sysmsg.js; re-recorded, same order and count.)
+// (2026-12-16: one window storage listener, the open chat's draft written by another window, js/composer.js (Quick thought ⌘Enter on Continue here); re-recorded, additions only.)
+// (2026-12-16: the ⌃1-9 hints' window keyup listener text changed (held(): ⌃ or ⌃⇧, js/keyhints.js); re-recorded, text only.)
 // lists the changes made to the order on purpose since then; they are applied to the golden before comparing. --record rewrites the
 // golden from this tree (a deliberate new order: re-record, or add the change to MOVES).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';

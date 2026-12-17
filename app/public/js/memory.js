@@ -8,6 +8,7 @@ import { emptyState, h, $, api, toast, fail, ago, trunc } from '/js/core.js';
 import { icon } from '/js/icons.js';
 import { cardKeys } from '/js/tabkeys.js';
 import { initRecap } from '/js/memory-recap.js';
+import { projectTree } from '/js/memory-tree.js';
 export function initMemory(ctx) {
 const { meetingsBlock, S, $app, $input, go, md, openSheet, closeSheet, syncViewSel, saveDraft, loadSessions, openViewer, acctTag, focusBox } = ctx;
 const recap = initRecap({ md, acctTag, repaint: () => { if (MM.on && !MM.open) paintList(); } }); // the weekly recap band (js/memory-recap.js)
@@ -15,6 +16,11 @@ const MM = { on: false, last: null, data: null, open: null, detail: null, chats:
 const TYPE_NAMES = { feedback: 'Feedback', project: 'Project', reference: 'Reference', user: 'User', other: 'Other type', '': 'No type' };
 const WHY = { tmp: 'test folder under /tmp', worktree: 'a worktree', gone: 'its folder is gone', unknown: 'no chat or project matches it', empty: 'no notes' };
 const key = (a, f) => `${a}\0${f}`;
+// the list's folder folds (js/memory-tree.js): shut unless opened, per device (the design guide: folds remember their state per device)
+let folds = null;
+const foldOpen = (k) => { if (!folds) { try { folds = JSON.parse(localStorage.getItem('mmFolds') || '{}') || {}; } catch { folds = {}; } } return Boolean(folds[k]); };
+const setFold = (k, on) => { foldOpen(k); if (on) folds[k] = 1; else delete folds[k]; try { localStorage.setItem('mmFolds', JSON.stringify(folds)); } catch {} };
+const NAV = '.mm-card, .mm-tsum';
 const writable = (account) => MM.data?.accounts.find((a) => a.name === account)?.writable;
 
 function build() {
@@ -73,16 +79,35 @@ function openProject(o) {
 
 /* ---------- the list ---------- */
 const match = (r, q) => !q || `${r.name} ${r.path || ''} ${r.account}`.toLowerCase().includes(q.toLowerCase());
-function card(r) {
+function card(r, label = r.name) {
 	const lines = r.indexLines || 0, cap = lines > 200 ? ' bad' : lines > 150 ? ' warn' : '';
 	const el = h('div', { class: 'jb-card mm-card' + (r.problems ? ' s-failed' : ''), tabindex: 0, role: 'button', 'data-key': key(r.account, r.folder) },
-		h('div', { class: 'jb-h' }, r.problems ? h('span', { class: 'jb-dot failed', title: `${r.problems} problem${r.problems > 1 ? 's' : ''}` }) : null, h('b', { class: 'jb-n' }, r.name), acctTag(r.account), h('span', { class: 'jb-st' }, `${r.notes} note${r.notes === 1 ? '' : 's'}`)),
+		h('div', { class: 'jb-h' }, r.problems ? h('span', { class: 'jb-dot failed', title: `${r.problems} problem${r.problems > 1 ? 's' : ''}` }) : null, h('b', { class: 'jb-n', title: r.path || r.folder }, label), acctTag(r.account), h('span', { class: 'jb-st' }, `${r.notes} note${r.notes === 1 ? '' : 's'}`)),
 		h('div', { class: 'bd-m mm-m' }, h('span', { class: 'mm-cap' + cap }, `index ${lines}/200`), h('span', null, `${r.chats} chat${r.chats === 1 ? '' : 's'}`),
 			r.lastWritten ? h('span', null, `written ${ago(r.lastWritten)}`) : null, r.lastTidied ? h('span', null, `tidied ${ago(r.lastTidied)}`) : null),
 		r.types ? h('div', { class: 'mm-types' }, Object.entries(r.types).filter(([, n]) => n).map(([t, n]) => h('span', { class: 'bd-tag' }, `${t} ${n}`))) : null);
 	const open = () => openProject({ account: r.account, folder: r.folder, name: r.name });
-	el.addEventListener('click', open); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) open(); else cardKeys(e, el, '.mm-card'); });
+	el.addEventListener('click', open); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) open(); else cardKeys(e, el, NAV); });
 	return el;
+}
+// one level of the folder tree: runs of plain folders as a grid of cards, a folder with projects inside as a fold (its own cards first)
+function treeLevel(items, q) {
+	const out = []; let grid = null;
+	for (const it of items) {
+		if (it.kind === 'leaf') { if (!grid) out.push(grid = h('div', { class: 'jb-grid' })); grid.append(...it.rows.map((r) => card(r, it.label))); continue; }
+		grid = null; out.push(treeFold(it, q));
+	}
+	return out;
+}
+function treeFold(g, q) {
+	const sum = h('summary', { class: 'mm-tsum', title: g.key },
+		h('b', { class: 'mm-tn' }, g.label), g.problems ? h('span', { class: 'jb-dot failed', title: `${g.problems} problem${g.problems > 1 ? 's' : ''} inside` }) : null,
+		...g.accounts.map((a) => acctTag(a)), h('span', { class: 'jb-st' }, `${g.count} inside`), g.newest ? h('span', { class: 'mm-tw' }, `written ${ago(g.newest)}`) : null);
+	sum.addEventListener('keydown', (e) => cardKeys(e, sum, NAV));
+	const own = g.rows.length ? [{ kind: 'leaf', label: g.label, rows: g.rows }] : [];
+	const box = h('details', { class: 'mm-tree', 'data-key': g.key, open: q || foldOpen(g.key) ? true : null }, sum, h('div', { class: 'mm-tree-b' }, treeLevel([...own, ...g.children], q)));
+	box.addEventListener('toggle', () => { if (!MM.q.trim()) setFold(g.key, box.open); }); // a filter opens every fold with a match: not saved
+	return box;
 }
 function leftoverRow(r) {
 	const ok = writable(r.account);
@@ -103,7 +128,7 @@ function paintList() {
 	const out = [];
 	if (!D.accounts.some((a) => a.writable)) out.push(h('div', { class: 'mm-note-ro' }, 'Read-only here: this instance may not change these profiles’ memory.'));
 	const rb = recap.band(); if (rb) out.push(rb);
-	out.push(h('div', { class: 'jb-group' }, h('div', { class: 'bd-sep' }, `Projects · ${rows.length}`, h('span', null, 'newest change first')), rows.length ? h('div', { class: 'jb-grid' }, rows.map(card)) : (q ? emptyState('Nothing found.') : emptyState('No projects yet.', 'Memory appears here once a chat saves a note.'))));
+	out.push(h('div', { class: 'jb-group' }, h('div', { class: 'bd-sep' }, `Projects · ${rows.length}`, h('span', null, 'by folder, newest change first')), rows.length ? h('div', { class: 'mm-treel' }, treeLevel(projectTree(rows, { root: D.root, home: D.home }), q)) : (q ? emptyState('Nothing found.') : emptyState('No projects yet.', 'Memory appears here once a chat saves a note.'))));
 	if (gaps.length) out.push(h('div', { class: 'jb-group' }, h('div', { class: 'bd-sep' }, `No memory yet · ${gaps.length}`, h('span', null, 'chats ran here, nothing was saved')),
 		h('div', { class: 'mm-gaps' }, gaps.map((g) => h('button', { type: 'button', class: 'mm-gap', onclick: () => openProject({ account: g.account, folder: g.folder, name: g.name }) }, h('b', null, g.name), acctTag(g.account), h('span', { class: 'jb-st' }, `${g.chats} chat${g.chats === 1 ? '' : 's'}`))))));
 	if (left.length) out.push(h('details', { class: 'jb-group mm-lefts', open: q ? true : null }, h('summary', { class: 'bd-sep' }, h('b', null, `Leftovers · ${left.length}`), h('span', null, 'test, worktree and empty folders')), left.map(leftoverRow)));

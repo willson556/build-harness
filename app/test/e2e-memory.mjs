@@ -1,5 +1,5 @@
 // The memory explorer page (#/projects; js/memory.js, lib/memory.mjs), end to end on a THROWAWAY instance it starts itself with two
-// stand-in profiles (never ~/.claude): list (cards, No memory yet, Leftovers), a project (health fixes, notes by type), a note
+// stand-in profiles (never ~/.claude): list (cards in a folder tree, No memory yet, Leftovers), a project (health fixes, notes by type), a note
 // (edit + save, a stale edit refused, delete + Undo, move to the other profile), merging a leftover worktree, and Ask Claude (a new
 // chat in the project with the draft in the box, not sent). Then the phone layout. Screenshots in OUT.
 //   node app/test/e2e-memory.mjs [outdir]
@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { launch, ctx, check, summary, waitFor } from './lib/browser.mjs';
 
 const OUT = process.argv[2] || '/tmp/e2e-memory';
@@ -25,6 +26,15 @@ await put(mem(P, HOME), { 'MEMORY.md': '- [H](h.md) — home\n', 'h.md': note('h
 await put(mem(W, HOME), { 'MEMORY.md': '- [W](w.md) — work\n', 'w.md': note('w', 'work note', 'reference') });
 await put(mem(P, WT), { 'MEMORY.md': '- [Wt](wt.md) — wt\n', 'wt.md': note('wt', 'from a worktree', 'project') });
 await put(path.join(P, 'projects', enc(path.join(WS, 'other'))), { 'b.jsonl': '{}\n' });
+// the folder tree (Ben, 2026-12-16): grp has memory of its own and two projects inside; a chat in each names the subfolders
+const GRP = path.join(WS, 'grp');
+for (const [cwd, word] of [[GRP, 'grp'], [path.join(GRP, 'alpha'), 'alpha'], [path.join(GRP, 'beta'), 'beta']]) {
+	await fs.mkdir(cwd, { recursive: true });
+	await put(mem(P, cwd), { 'MEMORY.md': `- [${word}](${word}.md) — ${word}\n`, [`${word}.md`]: note(word, `${word} note`, 'reference') });
+	const id = randomUUID(), u = randomUUID(), at = Date.now() - 60_000, line = (type, message, extra) => JSON.stringify({ isSidechain: false, userType: 'external', entrypoint: 'cli', cwd, sessionId: id, version: '2.1.0', type, message, timestamp: new Date(at).toISOString(), ...extra });
+	await fs.writeFile(path.join(P, 'projects', enc(cwd), `${id}.jsonl`), [line('user', { role: 'user', content: [{ type: 'text', text: `tree ${word}` }] }, { parentUuid: null, uuid: u, origin: { kind: 'human' } }),
+		line('assistant', { role: 'assistant', model: 'claude-haiku-4-5-20251001', content: [{ type: 'text', text: 'ok' }] }, { parentUuid: u, uuid: randomUUID() })].join('\n') + '\n');
+}
 await put(path.join(F, 'dream', 'runs', enc(PROJ)), { '2026-11-29_0410.md': '# Memory dream 2026-11-29\n- UPDATE one.md: tightened\n' });
 
 const SHARED0 = '# Shared\n\n- a rule of mine\n\n<!-- memory-dream-unify:begin. nightly -->\n- unified fact\n<!-- memory-dream-unify:end -->\n';
@@ -40,14 +50,35 @@ try {
 	if (BASE) {
 		const page = await (await ctx(browser, 'desktop')).newPage();
 		page.on('pageerror', (e) => errs.push(`desktop: ${e.message}`));
-		await page.goto(BASE + '/#/projects'); await page.waitForSelector('.mm-card', { timeout: 15000 });
+		await page.goto(BASE + '/#/projects'); await page.waitForSelector('.mm-card >> visible=true', { timeout: 15000 });
 		const cards = await page.locator('.mm-card .jb-n').allTextContents();
 		check('list: proj and both Homes', cards.includes('proj') && cards.filter((c) => c === 'Home').length === 2, cards.join(', '));
 		check('chat pane hidden, tab lit', await page.locator('#chat').isHidden() && await page.locator('#open-mem.on').count() === 1);
 		check('No memory yet lists "other"', (await page.locator('.mm-gap b').allTextContents()).includes('other'));
 		check('Leftovers folded with the worktree', /Leftovers · 1/.test(await page.locator('.mm-lefts summary').textContent()) && !(await page.locator('.mm-lefts').getAttribute('open') != null));
 		check('proj card shows its problems', await page.locator('.mm-card', { hasText: 'proj' }).locator('.jb-dot.failed').count() === 1);
+		// the folder tree: grp is a fold, shut at first; open shows its own card then alpha and beta; the state survives a reload; a filter
+		// opens a fold with a match without saving it
+		const fold = page.locator('.mm-tree[data-key="grp"]');
+		check('tree: grp is a shut fold saying 2 inside', await fold.count() === 1 && await fold.getAttribute('open') == null && /2 inside/.test(await fold.locator('> summary').textContent()) && !(await page.locator('.mm-card', { hasText: 'alpha' }).isVisible()));
+		await fold.locator('> summary').click();
+		const inGrp = await fold.locator('.mm-card .jb-n').allTextContents();
+		check('tree: open shows grp, then alpha and beta by their own names', inGrp[0] === 'grp' && inGrp.includes('alpha') && inGrp.includes('beta') && inGrp.length === 3, inGrp.join(', '));
+		check('tree: proj and Home stay top-level cards', await page.locator('.mm-treel > .jb-grid .mm-card', { hasText: 'proj' }).count() === 1 && await page.locator('.mm-treel > .jb-grid .mm-card .jb-n', { hasText: 'Home' }).count() === 2);
 		await page.screenshot({ path: `${OUT}/desktop-list.png` });
+		await page.reload(); await page.waitForSelector('.mm-tree');
+		check('tree: the open fold survives a reload', await page.locator('.mm-tree[data-key="grp"]').getAttribute('open') != null);
+		await page.locator('.mm-tree[data-key="grp"] > summary').click(); await page.waitForTimeout(100);
+		await page.fill('#mm-filter', 'grp'); await page.waitForTimeout(100);
+		check('tree: a filter opens the fold with a match', await page.locator('.mm-tree[data-key="grp"]').getAttribute('open') != null && await page.locator('.mm-tree .mm-card >> visible=true').count() === 3);
+		await page.fill('#mm-filter', 'alpha'); await page.waitForTimeout(100);
+		check('tree: one match in a folder shows as one card with its path', JSON.stringify(await page.locator('.mm-treel .mm-card .jb-n').allTextContents()) === '["grp/alpha"]');
+		await page.fill('#mm-filter', ''); await page.waitForTimeout(100);
+		check('tree: clearing it leaves the fold as it was (shut)', await page.locator('.mm-tree[data-key="grp"]').getAttribute('open') == null);
+		await page.locator('.mm-tree[data-key="grp"] > summary').focus(); await page.keyboard.press('Enter');
+		check('tree: Enter on the fold opens it', await page.locator('.mm-tree[data-key="grp"]').getAttribute('open') != null);
+		await page.keyboard.press('ArrowRight');
+		check('tree: an arrow key goes from the fold to its first card', await page.evaluate(() => document.activeElement?.querySelector('.jb-n')?.textContent) === 'grp');
 
 		await page.locator('.mm-card', { hasText: 'proj' }).click(); await page.waitForSelector('.mm-nrow');
 		check('project: title and notes by type', (await page.locator('#mm-title').textContent()) === 'proj' && await page.locator('.mm-nrow').count() === 3);
@@ -125,7 +156,7 @@ try {
 		check('moved into work Home with its index line', /\(three\.md\)/.test(await fs.readFile(path.join(mem(W, HOME), 'MEMORY.md'), 'utf8')) && await fs.access(path.join(mem(P, PROJ), 'three.md')).then(() => false, () => true));
 
 		// leftovers: merge the worktree into proj (suggested first)
-		await page.locator('#mm-back').click(); await page.waitForSelector('.mm-card');
+		await page.locator('#mm-back').click(); await page.waitForSelector('.mm-card >> visible=true');
 		await page.locator('.mm-lefts summary').click();
 		await page.locator('.mm-left').getByRole('button', { name: 'Merge into…' }).click(); await page.waitForSelector('.mm-target');
 		check('merge suggests the worktree’s project first', /proj/.test(await page.locator('.mm-target').first().textContent()) && /suggested/.test(await page.locator('.mm-target').first().textContent()));
@@ -157,7 +188,7 @@ try {
 		// phone
 		const ph = await (await ctx(browser, 'phone')).newPage();
 		ph.on('pageerror', (e) => errs.push(`phone: ${e.message}`));
-		await ph.goto(BASE + '/#/projects'); await ph.waitForSelector('.mm-card', { timeout: 15000 });
+		await ph.goto(BASE + '/#/projects'); await ph.waitForSelector('.mm-card >> visible=true', { timeout: 15000 });
 		const box = await ph.locator('#memview').boundingBox();
 		check('phone: the view fills the width', box && box.width >= 380, JSON.stringify(box));
 		// the sidebar's foot row: the Projects icon fits beside Jobs and never covers Terminal (review, 2026-11-30)
@@ -167,6 +198,9 @@ try {
 			return { n: r.length, bad };
 		});
 		check('phone: foot icons do not overlap', over.n >= 6 && !over.bad.length, JSON.stringify(over));
+		await ph.locator('.mm-tree[data-key="grp"] > summary').click();
+		const pw = await ph.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: innerWidth, card: [...document.querySelectorAll('.mm-tree .mm-card')].map((c) => c.getBoundingClientRect().right) }));
+		check('phone: the open fold fits the width', pw.card.length === 3 && pw.card.every((r) => r <= pw.win + 1) && pw.doc <= pw.win + 1, JSON.stringify(pw));
 		await ph.screenshot({ path: `${OUT}/phone-list.png` });
 		await ph.locator('.mm-card', { hasText: 'proj' }).click(); await ph.waitForSelector('.mm-nrow');
 		await ph.screenshot({ path: `${OUT}/phone-project.png` });

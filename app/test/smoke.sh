@@ -4,7 +4,7 @@
 # and meeting mode, the message box and its swipe-up send, sidebar, transcript, the open chat's session (phone, desktop), shell (desktop, phone) and find/self-update/lock/
 # restart pill) and 5
 # scripted-backend e2e scripts that need no server. Needs Playwright (the main checkout's app/node_modules, or PLAYWRIGHT_DIR) and a headless Chromium.
-# Takes about 2 to 3 minutes on an idle vm100; give it a 10 minute timeout. SMOKE_JOBS=1 (one at a time, 11 minutes): 15 minutes, in the background.
+# Takes about 2 to 3 minutes on an idle server; give it a 10 minute timeout. SMOKE_JOBS=1 (one at a time, 11 minutes): 15 minutes, in the background.
 # Usage: sh test/smoke.sh   (npm run smoke). `npm run smoke -- --changed` runs only the checks the files changed against master need
 # (test/scope.mjs; the full list when a file the whole page shares changed), SMOKE_ONLY=a,b only those by name. Prints each check's block in list order, with its time; the last line is "smoke: all passed" or "smoke: FAILED" (exit 0 / 1).
 # SMOKE_JOBS=n checks at once (default from CPUs and free memory, at most 8; SMOKE_JOBS=1 = one at a time), SMOKE_TIMEOUT_S=200 per check,

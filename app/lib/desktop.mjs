@@ -106,7 +106,7 @@ export class Desktops {
 	async init() {
 		// the runtime folder is made by the first start (launch), not here: every test server would otherwise leave one behind
 		if (existsSync(this.dir)) chmodSync(this.dir, 0o700);
-		// 'auto': systemd when a user manager answers (vm100), else detached process groups (a container). Without a systemd slice nothing caps
+		// 'auto': systemd when a user manager answers (the maintainer's server), else detached process groups (a container). Without a systemd slice nothing caps
 		// the desktops' memory, so the free-memory check reads the container's own limit (cgroup) too.
 		if (this.systemdMode === 'auto') this.systemd = await systemdReachable();
 		if (!this.systemd && this.memAvail === memAvailable) this.memAvail = cgroupAvailable;

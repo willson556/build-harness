@@ -22,14 +22,14 @@
        file in the pane, a card, a meeting, a stashed text, a chip), so each is reachable from the keyboard. The menus themselves are
        keyboard lists (js/keylist.js: ↑↓ Home End, Enter, 1–9, Esc, focus back to where it was).
    Keys are read by e.code (a Mac's ⌥ letters type symbols). Nothing runs at load: initShortcuts(ctx) installs the listeners. */
-import { h, toast, $ } from '/js/core.js'; import { kl, letter, layoutChar } from '/js/keys.js'; // kl: the labels in Mac symbols here, Ctrl+ / Alt+ / Shift+ off a Mac (js/keys.js)
+import { h, toast, fail, api, $ } from '/js/core.js'; import { kl, letter, layoutChar } from '/js/keys.js'; // kl: the labels in Mac symbols here, Ctrl+ / Alt+ / Shift+ off a Mac (js/keys.js)
 
 export function shortcutGroups(MAC) {
 	const ALT = '⌥', C = '⌃', A = (k) => `⌥⇧${k}`; // written with the Mac's symbols; the sheet shows them through kl()
 	return [
 		{ name: 'Anywhere', rows: [
 			['?  ⌃/', 'These shortcuts (⌃/ works while typing too); Enter runs the highlighted one', 'keys'],
-			[MAC ? '⌘K' : '⌃K', 'Quick thought and search: find chats, projects, files and meetings (↓ Enter opens, Tab its actions, ⌘Enter sends what you typed to that chat, 5 s to undo)', 'quick'],
+			[MAC ? '⌘K' : '⌃K', 'Quick thought and search: find chats, projects, files and meetings (↓ Enter opens, Tab its actions, ⌘Enter does the chosen action and opens that chat in its own window)', 'quick'],
 			[`${C}⇧N  ${ALT}⇧N`, 'Quick thought (the same box)', 'quick'],
 			[`${C}N  ${ALT}N`, 'New chat in a project', 'newchat'],
 			[`${C}G  ${C}⇧F`, 'Search everything: the sidebar search box (chats, files you opened, files Claude touched, meetings)', 'search'],
@@ -50,12 +50,14 @@ export function shortcutGroups(MAC) {
 			[A('D'), 'Desktops and back', 'desktops'],
 			[A('A'), 'Agents (the visualizer) and back; it is a picture, Esc leaves it', 'agents'],
 			[A('V'), 'The Vault (your secrets, in a sheet)', 'vault'],
+			['', 'What’s new: what each update changed (Esc goes back)', 'whatsnew'],
 			[`${C}\``, 'Terminal and back (tmux shells that survive restarts; every other key goes to the shell)', 'term'],
 			[`${C}⇧\``, 'New terminal tab (from a chat: in its folder and account)'],
 		] },
 		{ name: 'Chats in the sidebar', rows: [
 			[`${ALT}↑↓  ${C}↑↓`, 'Previous / next chat (from the top one on to the search box)', 'next'],
-			[`${ALT}1–9  ${C}1–9`, 'Chat 1–9 in the list (hold ⌃ to see the numbers)'],
+			['⌃⇧1–9', 'Open chat 1–9 of the list as it is drawn: chats in folded sections or filtered out are not counted; during a search, its matches are (hold ⌃⇧ to see the numbers on the rows). Control on a Mac too, like the other keys; works in Chrome on Windows and Linux, which keeps ⌃1–9 for its tabs. Enter here lists the nine to pick from', 'nth'],
+			[`${ALT}1–9  ${C}1–9`, 'The same where the browser lets them through (Chrome keeps ⌃1–9 for tabs off a Mac, and on Linux Alt+1–9 too; hold ⌃ to see the numbers)'],
 			['←', 'At the start of the message box: into the chat list (↑↓ Home End walk it, Enter opens, → or Esc back, typing searches)', 'list'],
 			['↑ ← →', 'From the top of the list or the empty search box: the filter chips (←→ walk, Space or Enter picks, ↓ back)'],
 			[`${C}U`, 'Only the unread, waiting and working chats; again for every chat', 'unread'],
@@ -77,6 +79,7 @@ export function shortcutGroups(MAC) {
 			[`${C}.`, 'Read the last reply aloud / stop reading', 'read'],
 			[MAC ? '⌃Esc' : '⌃Esc  ⌃⇧Backspace', 'Stop the current turn (the Stop button; Ctrl+Esc is the Start menu on Windows)', 'stop'],
 			[MAC ? `${C}O  ${ALT}O` : `${ALT}O`, 'Pop the chat out into a window of its own', 'popout'],
+			[A('T'), 'Start a meeting in this chat (a live transcript of the call that Claude sees with each message); again closes it, the transcript is kept. On a chat focused in the list: starts it there and opens that chat', 'meeting'],
 			[A('C'), 'Copy the last reply', 'copyreply'],
 			[A('K'), 'The links in this chat (links, file paths, previews; newest first): type to filter, Enter opens it, ⌥Enter only goes to it', 'links'],
 			[A('L'), 'Into the transcript: ↑↓ PgUp PgDn Home End scroll it, Tab walks its buttons and links, Esc back to the message box', 'transcript'],
@@ -145,7 +148,7 @@ export function initShortcuts(ctx) {
 			sel = Math.max(0, Math.min(sel, rows.length - 1)); mark();
 		};
 		const mark = () => { for (const el of list.querySelectorAll('.krow.hl')) { el.classList.remove('hl'); el.setAttribute('aria-selected', 'false'); } const el = list.querySelector(`#sc-${sel}`); if (el) { el.classList.add('hl'); el.setAttribute('aria-selected', 'true'); list.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); } };
-		q.addEventListener('input', () => { sel = 0; paint(); });
+		q.addEventListener('input', () => { sel = 0; paint(); const ph = q.value.trim().toLowerCase(), i = ph.includes(' ') ? rows.findIndex((r) => `${r.what}`.toLowerCase().includes(ph)) : -1; if (i > 0) { sel = i; mark(); } }); // several words: the highlight goes to the first entry that has them as a phrase ("start a meeting")
 		q.addEventListener('keydown', (e) => {
 			if (e.isComposing) return;
 			const n = rows.length; if (!n) return;
@@ -159,7 +162,15 @@ export function initShortcuts(ctx) {
 		q.value = text; paint(); requestAnimationFrame(() => q.focus());
 	}
 	const own = (t) => t?.closest?.('#term, .xterm, #kin, #deskview'); // a terminal or a remote desktop keeps its keys
-	const GO = { J: 'jobs', E: 'meetings', P: 'projects', D: 'desktops', A: 'agents', V: 'vault', U: 'attach', C: 'copyreply', L: 'transcript', K: 'links', R: 'region' };
+	// ⌃⇧1-9: chat N of the list as drawn, S.visible, the same rows ⌃1-9 and the number hints count (Ben's task board,
+	// 2026-12-16: "Ctrl+Shift+number ... should select from the visible chats in the sidebar", then "no i mean ctrl shift on mac as well": Control
+	// on every platform, no ⌘⇧, whose 3/4/5/6 are macOS screenshots; Chrome off a Mac keeps Ctrl+1-9 for tabs). By e.code: Shift turns the
+	// digit into ! @ # (or AZERTY's digits themselves).
+	const nthKey = (e) => e.shiftKey && e.ctrlKey && !e.altKey && !e.metaKey && /^Digit[1-9]$/.test(e.code) ? Number(e.code.slice(5)) : 0;
+	function nth(n) { const s = S.visible?.[n - 1]; if (s) ctx.openById(s.id); else toast(S.visible?.length ? `The list shows ${S.visible.length} chat${S.visible.length === 1 ? '' : 's'}.` : 'No chats in the list.'); }
+	// the list's entry: the nine as a list to pick from (1-9 or ↑↓ Enter)
+	function nthPick() { if (POPOUT) return toast('This window holds one chat: the list is in the main window.'); const it = (S.visible || []).slice(0, 9).map((s, i) => ({ name: s.title || 'Untitled', desc: s.project || '', i })); if (!it.length) return toast('No chats in the list.'); ctx.keyList({ title: 'Chats in the list', items: it, onPick: (x) => { closeSheet(); nth(x.i + 1); } }); }
+	const GO = { T: 'meeting', J: 'jobs', E: 'meetings', P: 'projects', D: 'desktops', A: 'agents', V: 'vault', U: 'attach', C: 'copyreply', L: 'transcript', K: 'links', R: 'region' };
 	const goKey = (e) => Object.keys(GO).find((L) => letter(e, L)); // by the letter typed (AZERTY, Dvorak), by position where it types none (a Mac's ⌥ symbols)
 	addEventListener('keydown', (e) => {
 		if (e.isComposing || e.repeat) return;
@@ -168,9 +179,10 @@ export function initShortcuts(ctx) {
 		if ((e.key === '/' || (e.code === 'Slash' && !/^[ -~]$/.test(e.key))) && e.ctrlKey && !e.metaKey && !e.altKey && !own(t)) { e.preventDefault(); if (!$('sheet').hidden) closeSheet(); sheet(); return; }
 		if (e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey && !own(t) && $('sheet').hidden) { e.preventDefault(); region(e.shiftKey ? -1 : 1); return; }
 		if (((e.key === 'Enter' && e.altKey && !e.shiftKey) || (MAC && e.key === 'F10' && e.shiftKey && !e.altKey)) && !e.ctrlKey && !e.metaKey && !own(t) && !e.defaultPrevented && !TEXT(t)) { menuAt(t); e.preventDefault(); return; }
+		{ const n = !POPOUT && !own(t) && $('sheet').hidden && nthKey(e); if (n) { e.preventDefault(); nth(n); return; } }
 		if (own(t) || e.ctrlKey || e.metaKey || !e.altKey) return;
 		const L = e.shiftKey && goKey(e); if (L && TEXT(t) && t !== $input) return; // other text boxes (search, rename, forms) keep a Mac's ⌥⇧ characters (Î Ô ∏ ◊ …); the message box, where the focus lives, takes the keys
-		if (L && !(POPOUT && !['copyreply', 'transcript', 'attach', 'links', 'region'].includes(GO[L]))) { e.preventDefault(); if (!$('sheet').hidden) closeSheet(); actions[GO[L]]?.(); return; }
+		if (L && !(POPOUT && !['copyreply', 'transcript', 'attach', 'links', 'region', 'meeting'].includes(GO[L]))) { e.preventDefault(); if (!$('sheet').hidden) closeSheet(); actions[GO[L]]?.(); return; }
 		if (!e.shiftKey && letter(e, 'Z') && !layoutChar(e)) { const b = $('toast')?.querySelector('button'); if (b && visible(b)) { e.preventDefault(); b.click(); } }
 	});
 	// a waiting approval card from the empty message box: ↑ onto its buttons (never one pressed by a key alone), ⌃D denies it.
@@ -245,7 +257,24 @@ export function initShortcuts(ctx) {
 		// ⌥Enter in the list: go to the link without opening it (the list's own Enter would open it); on this list's own box, so it goes with it
 		Promise.resolve(ready).then(() => { const box = $('sheet').querySelector('.keylist'); box?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) { only = true; e.preventDefault(); e.stopPropagation(); box.querySelector('.optc.hl')?.click(); } }, true); });
 	}
+	// ⌥⇧T: meeting mode in the focused chat (Ben's task board, 2026-12-16: "a keyboard shortcut to start a meeting (meeting mode / recording)
+	// in the focused chat"): the chat row the list's keyboard focus is on, else the open chat. In the open chat it toggles, like the chat
+	// sheet's Meeting / End meeting button (toggleMeeting, js/convo.js); a focused row that is not open gets its meeting switched on and opens.
+	async function meeting() {
+		const r = ctx.rowAt?.();
+		if (r && r.id !== S.current) {
+			if (r.archivedRow) return toast('Unarchive it first.');
+			try { await api('PATCH', `/api/sessions/${r.id}`, { meeting: true }); } catch (e) { return fail(e); } // always: the row's meeting flag can be stale (ended on another device a moment ago)
+			ctx.openById(r.id);
+			return toast(r.meeting ? 'That chat already has a meeting: opened it.' : 'Meeting started in that chat.');
+		}
+		if (!S.status) return toast('Open a chat first.');
+		const was = Boolean(S.status.meeting), id = S.status.id;
+		await ctx.toggleMeeting();
+		if (S.status?.id !== id || Boolean(S.status.meeting) === was) return; // it failed (toggleMeeting said why) or the chat changed
+		toast(was ? 'Meeting closed. The transcript is kept.' : `Meeting started. ${kl('⌥⇧T')} again closes it.`);
+	}
 	// the keys in the buttons' tooltips (the design guide: tooltips show the key)
 	if (fine) for (const [id, k] of [['open-jobs', 'J'], ['open-mtg', 'E'], ['open-mem', 'P'], ['open-desk', 'D'], ['open-viz', 'A'], ['attach', 'U']]) { const b = $(id); if (b && !/\(.+\)$/.test(b.title)) b.title = `${b.title || b.getAttribute('aria-label')} (${kl('⌥⇧' + k)})`; }
-	return { sheet, intoLog, links, region };
+	return { sheet, intoLog, links, region, meeting, nthPick };
 }

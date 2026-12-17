@@ -206,13 +206,13 @@
 	},
 	{
 		"name": "fallback-six-items",
-		"text": "Six hosts were checked:\n- nas\n- pve\n- pi\n- vm100\n- vm104\n- mac\n\nAll passed.",
+		"text": "Six hosts were checked:\n- nas\n- pve\n- pi\n- vm300\n- vm301\n- mac\n\nAll passed.",
 		"how": "fallback",
 		"spoken": [
 			"Six hosts were checked:",
 			"The rest is in the chat."
 		],
-		"shown": "- nas\n- pve\n- pi\n- vm100\n- vm104\n- mac\n\nAll passed."
+		"shown": "- nas\n- pve\n- pi\n- vm300\n- vm301\n- mac\n\nAll passed."
 	},
 	{
 		"name": "fallback-list-with-paths",
@@ -526,10 +526,10 @@
 	},
 	{
 		"name": "symbols",
-		"text": "Ping was ~12 ms (on vm100) → fine; CPU ≥ 90% & memory < 2 GB.",
+		"text": "Ping was ~12 ms (on vm300) → fine; CPU ≥ 90% & memory < 2 GB.",
 		"how": "plain",
 		"spoken": [
-			"Ping was about twelve milliseconds, on V M one hundred, so fine; C P U at least ninety percent and memory less than two gigabytes."
+			"Ping was about twelve milliseconds, on V M three hundred, so fine; C P U at least ninety percent and memory less than two gigabytes."
 		],
 		"shown": ""
 	},

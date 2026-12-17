@@ -55,14 +55,16 @@ $cmd = "& '$(Q $node)' '$(Q $Script)' $runnerArgs # runner $sum"
 $taskArgs = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$cmd`""
 # already installed the same way and running: leave it, so an update does not cut the chats running on Windows short
 $have = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-if ($have -and $have.Actions[0].Arguments -eq $taskArgs -and (Test-Listening)) {
+if ($have -and $have.Actions[0].Arguments -eq $taskArgs -and $have.Settings.Priority -eq 4 -and (Test-Listening)) {   # an older task at the default priority 7 is re-registered
   Write-Host "install-runner: already running on 127.0.0.1:$Port, unchanged (log: $log)" -ForegroundColor Green; exit 0
 }
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArgs
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
-  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
+  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -Priority 4
+# -Priority 4 = normal: a task's default is 7 (below normal), which the runner and every chat it starts (node, claude.exe) inherit, so
+# chats crawled whenever the PC was busy (David, 2026-12-16)
 Stop-Runner
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName
