@@ -395,10 +395,10 @@ function Set-Profile([string]$name, [bool]$on) {   # COMPOSE_PROFILES keeps its 
   Set-Var "COMPOSE_PROFILES" ($pr -join ',')
 }
 # ---------- this PC's names and address, for -Access lan on every interface (phone pairing plan, 2026-12-16) ----------
-# The pairing QR codes lead with NAMES, because the address is often a DHCP lease that changes (a new address broke the certificate and
-# the QR codes): the PC's DNS name when it has a domain (office DNS finds it), NAME.local (iPhones and Macs find it by mDNS). Then ONE
-# address, the one on the default route: a browser that opens an address sends no name, and in Docker Caddy cannot tell which address was
-# dialled, so only LAN_HOST's address can get a matching certificate (review, 2026-12-16: a second address would warn forever).
+# ONE address, the one on the default route, comes first: it works now (2026-12-16: a name may resolve to an unreachable address too, e.g.
+# the WSL or Hyper-V vEthernet adapters that a PC registers in DNS beside its Wi-Fi). Only that address can get a matching certificate: a
+# browser that opens an address sends no name, and in Docker Caddy cannot tell which was dialled (review, 2026-12-16). Then the NAMES, which
+# keep working when the address (often a DHCP lease) changes: the PC's DNS name when it has a domain, NAME.local (mDNS).
 function Test-DnsName([string]$n) { return ($n -match '^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$') }
 function Test-PrivateIpv4([string]$a) { return ($a -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)') }   # RFC 1918 and CGNAT (Tailscale and similar)
 function Get-PcNames {
@@ -508,7 +508,7 @@ function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what wa
       # LAN_HOST is the certificate a browser that opens an ADDRESS gets (it sends no name, and in Docker Caddy cannot tell which address
       # was dialled), so the address when there is one; names get their own certificates by the name they send (docker\Caddyfile.lan)
       $h = $(if ($ip) { $ip } else { $names[0] })
-      $list = @(@($names) + @($(if ($ip) { $ip })) | Where-Object { $_ })
+      $list = @(@($(if ($ip) { $ip })) + @($names) | Where-Object { $_ })   # the address first (it works now), then the names
       Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" (($list | Where-Object { $_ -ne $h }) -join ' ')
       Set-Var "REMOTE_URLS" (($list | ForEach-Object { "https://${_}:$rport" }) -join ',')
     } else {

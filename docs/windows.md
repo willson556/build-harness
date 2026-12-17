@@ -80,7 +80,8 @@ For a phone, build has a second port, 3011, that needs a login:
 
 1. The installer starts Caddy beside build. Caddy makes its own certificate authority and certificates for this PC's names (its domain name
    when it is in one, `<pcname>.local`) and its current addresses, and answers on `https://<name or address>:3011`. The installer prints those
-   addresses, names first: a name keeps working when the PC's address changes (a DHCP lease); an address does not (run
+   addresses, the address first (it works now), then the names: a name keeps working when the PC's address changes (a DHCP lease), if the
+   phone's network finds it (it can also resolve to Hyper-V or WSL adapters the phone cannot reach); an address does not (run
    `.\install.ps1 -Access lan` again to add the new one). Nothing on that port answers before a device has paired, except the pairing page.
 2. **Windows Firewall:** the installer asks for administrator rights once (a Windows prompt) to add two rules: allow TCP 3011 on Domain
    and Private networks, and block it on Public ones (a cafe or hotel Wi-Fi). If you decline, it prints the one command to run in an

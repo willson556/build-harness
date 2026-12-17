@@ -252,10 +252,10 @@ prof_set() { # prof_set NAME on|off: COMPOSE_PROFILES keeps its other entries
 	[[ $2 == on ]] && new+=${new:+,}$1
 	setvar COMPOSE_PROFILES "$new"
 }
-# this machine's names and address for --access lan on every interface (phone pairing plan, 2026-12-16): the pairing QR codes lead with
-# NAMES, because an address is often a DHCP lease that changes. Its DNS name (when it has a domain), NAME.local (mDNS, when avahi runs).
-# Then ONE address, the default route's: a browser that opens an address sends no name, and in Docker Caddy cannot tell which address was
-# dialled, so only LAN_HOST's address can get a matching certificate (review, 2026-12-16).
+# this machine's address and names for --access lan on every interface (phone pairing plan, 2026-12-16). ONE address, the default route's,
+# comes first: it works now (a name may also resolve to an unreachable address, e.g. a VM or container bridge), and only LAN_HOST's address
+# can get a matching certificate (a browser that opens an address sends no name; in Docker Caddy cannot tell which was dialled). Then the
+# NAMES, which keep working when the address changes: its DNS name (when it has a domain), NAME.local (mDNS, when avahi runs).
 pc_names() { # one per line, lower case
 	local short fq
 	{
@@ -297,7 +297,7 @@ apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for,
 			# LAN_HOST is the certificate a browser that opens an ADDRESS gets (it sends no name, and in Docker Caddy cannot tell which address
 			# was dialled), so the address when there is one; names get their own certificates by the name they send (docker/Caddyfile.lan)
 			if [[ -n $ip ]]; then host=$ip; else host=${names[0]}; fi
-			for x in ${names[@]+"${names[@]}"} $ip; do
+			for x in $ip ${names[@]+"${names[@]}"}; do   # the address first (it works now), then the names
 				[[ $x == "$host" ]] || others+=${others:+ }$x
 				urls+=${urls:+,}https://$x:$rport
 			done

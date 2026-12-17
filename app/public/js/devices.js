@@ -80,8 +80,12 @@ export function initDevices({ openSheet, closeSheet }) {
 			try { const r = await api('POST', '/api/devices/qr', { text: `${base}/pair/#${c.secret}` }); addQr(base, r.svg); other.value = ''; } catch (e) { fail(e); }
 		};
 		other.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); showOther(); } });
+		// an address first and names after (the lan installers, 2026-12-16): say which is which, so the phone is paired on a name only when it finds it
+		const isAddr = (b) => /^https?:\/\/(\[|\d+\.\d+\.\d+\.\d+(:|$))/.test(b);
+		const named = c.qrs.length > 1 && isAddr(c.qrs[0].base) && c.qrs.some((q) => !isAddr(q.base));
 		const node = h('div', { id: 'pair-sheet' }, h('h2', null, 'Pair a device'),
 			h('div', { class: 'sub mb-3' }, c.qrs.length ? 'Scan a QR code with the device’s camera (the one for the network it is on). Or open the address with /pair/ on the device and type the code.' : `Open this PC’s address with /pair/ on the device (for example ${example(c)}/pair/) and type the code, or type the address below for a QR code.`),
+			named ? h('div', { class: 'sub mb-3 pair-names' }, 'The first code is this PC’s address: it works now. The others use its name, which keeps working when the PC’s address changes, if the phone’s network can find that name. If a name opens on the phone, pair with that one.') : null,
 			qrs, codeEl, h('div', { class: 'sub pair-note' }, 'Works once. ', left),
 			h('div', { class: 'row mt-3 gap-2 ai-c' }, other, h('button', { class: 'btn sm', type: 'button', onclick: showOther }, 'Show QR')),
 			status,

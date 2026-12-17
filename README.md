@@ -117,7 +117,7 @@ was edited to do so. Phones use port 3011, which serves nothing but a pairing pa
 ./install.sh --access lan     # every interface; or --bind ADDR for one address. --lan-host NAME adds a name of your own
 ```
 
-The certificate and the pairing QR codes use this machine's names (its DNS name, `NAME.local`) and its current addresses, names first, so a
+The certificate and the pairing QR codes use this machine's names (its DNS name, `NAME.local`) and its current address (first: it works now), so a
 phone that uses a name keeps working when the address changes (run the installer with `--access lan` again to add a new address).
 
 1. Open build on this machine: **Settings -> Notifications & security -> Phones and other devices -> Pair a device** (QR codes and a code).

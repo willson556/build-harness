@@ -39,7 +39,7 @@ const stopInstance = async () => { if (D) { const d = D; D = null; await run(pat
 try {
 	const rp = await freePort(), cp = await freePort();
 	const out = await run(path.join(HERE, 'instance.sh'), ['start', `REMOTE_PORT=${rp}`, 'BUILD_IN_DOCKER=1', 'BUILD_BIND=0.0.0.0', 'REMOTE_TRUSTED_PROXY=127.0.0.1', 'LAN_HOST=pc.test',
-		`LOCAL_CA_ORIGIN=https://127.0.0.1:${cp}`, `REMOTE_URLS=https://pc.test:${cp},https://pc.local:${cp}`, `BUILD_REMOTE_PORT=${cp}`]);
+		`LOCAL_CA_ORIGIN=https://127.0.0.1:${cp}`, `REMOTE_URLS=https://127.0.0.1:${cp},https://pc.test:${cp},https://pc.local:${cp}`, `BUILD_REMOTE_PORT=${cp}`]);
 	const env = Object.fromEntries([...out.matchAll(/(?:export )?(BASE|D|PORT)=['"]?([^'"\s;]+)/g)].map((m) => [m[1], m[2]]));
 	BASE = env.BASE; D = env.D;
 	// the shipped Caddyfile, with only where things are changed: storage and the pinned root under $T, the https port, build's address
@@ -69,7 +69,7 @@ try {
 	check('PC: nothing blocks pairing (remote port published on 0.0.0.0)', devs.canPair === true && devs.blocked === null, JSON.stringify(devs).slice(0, 120));
 	const code = await (await fetch(`${BASE}/api/devices/pair-code`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
 	check('PC: the pairing code carries the root’s fingerprint, read through Caddy', code.ca?.fingerprint === root.fingerprint, code.ca?.fingerprint);
-	check('PC: the sheet’s address is https on the published port', code.scheme === 'https' && Number(code.port) === cp && code.qrs?.[0]?.base === `https://pc.test:${cp}`, JSON.stringify({ s: code.scheme, p: code.port, q: code.qrs?.map((q) => q.base) }));
+	check('PC: the sheet’s address is https on the published port', code.scheme === 'https' && Number(code.port) === cp && code.qrs?.[0]?.base === `https://127.0.0.1:${cp}` && code.qrs?.[1]?.base === `https://pc.test:${cp}`, JSON.stringify({ s: code.scheme, p: code.port, q: code.qrs?.map((q) => q.base) }));
 	const prof = await get(cp, 'pc.test', '/pair/build-local-ca.mobileconfig');
 	check('the iPhone profile is open without a device, through Caddy to build', prof.status === 200 && prof.headers['content-type'] === 'application/x-apple-aspen-config', String(prof.status));
 	check('it holds the same root', prof.body.toString().includes(`<data>${root.der.toString('base64')}</data>`) && prof.body.toString().includes(root.fingerprint));
@@ -101,6 +101,7 @@ try {
 	await pc.waitForSelector('#pair-sheet .pair-code', { timeout: 5000 }).catch(() => null);
 	const fp = ((await pc.textContent('#pair-sheet .pair-fp').catch(() => '')) || '').trim();
 	check('PC: Pair a device goes straight to the code (nothing blocks it) and shows the certificate fingerprint', fp === root.fingerprint, fp);
+	check('PC: an address first and names after: the sheet says which works now and which survives an address change', /first code is this PC’s address: it works now/.test((await pc.textContent('#pair-sheet .pair-names').catch(() => '')) || ''));
 	if (SHOTS) await pc.screenshot({ path: `${SHOTS}/remote-lan-pc-sheet.png` });
 	const typed = ((await pc.textContent('#pair-sheet .pair-code')) || '').trim();
 

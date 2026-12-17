@@ -1,9 +1,44 @@
 {
   "channels": {
-    "edge": "2026.12.16-3",
+    "edge": "2026.12.16-4",
     "stable": null
   },
   "releases": [
+    {
+      "version": "2026.12.16-4",
+      "date": "2026-12-17",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.16-4",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:2231c0ce835d894e7c72df45176fe8dab771b3ed6465dacb7e16246e09f74e9a",
+          "sizeBytes": 4021138991
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.16-4",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:f820cd04305eadc83a167e975fbb68f7f50782f3a12e8d2fc3a3335b6b4d446e",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "The phone pairing sheet now lists this PC's address first, since its name can point a phone at an unreachable network adapter, and says which code keeps working when the address changes."
+      ]
+    },
     {
       "version": "2026.12.16-3",
       "date": "2026-12-17",
