@@ -229,12 +229,30 @@ async function phone(browser) {
 	await context.close();
 }
 
+// a one-page PDF whose page just fits the overlay's height, with classic scrollbars (Ben, 2026-12-18: "this preview jitters"): the scrollbar
+// came and went every frame (its width narrowed the page, which then fit; gone, the page was 3 px too tall again). The box keeps the
+// scrollbar's room (.zdoc scrollbar-gutter), so the page holds one width.
+async function onePage() {
+	const b = await launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+	try {
+		const { page } = await open(b, 'one-page PDF', { width: 1139, height: 1357 });
+		await page.route((u) => u.pathname === '/api/file' && u.searchParams.get('path') === PDF && !u.searchParams.get('page') && !u.searchParams.get('text'), (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ path: PDF, name: 'report.pdf', size: 9e5, mtime: 1, kind: 'pdf', pages: 1 }) }));
+		await page.locator(`#log a[data-fp="${PDF}"]`).click();
+		await page.waitForSelector('#viewer.voverlay .zpg[data-ok]', { timeout: 5000 }); await sleep(800);
+		const w = await page.evaluate(() => new Promise((res) => { const seen = new Set(); let n = 0; const f = () => { seen.add(document.querySelector('#viewer .zdoc')?.clientWidth); if (++n < 60) requestAnimationFrame(f); else res([...seen]); }; f(); }));
+		// still the edge case: the page's column within a few px of the box's height (else the check passes without testing anything)
+		const edge = await page.evaluate(() => { const z = document.querySelector('#viewer .zdoc'); return z.scrollHeight - z.clientHeight; });
+		check('a one-page PDF that just fits the overlay holds one width with classic scrollbars (no scrollbar flicker)', w.length === 1 && Math.abs(edge) < 24, JSON.stringify({ widths: w, edge }));
+	} finally { await b.close(); }
+}
+
 if (process.env.MOV_SERVE) { script(); console.log(`serving the scripted backend on ${PORT} (MOV_SERVE: no browsers, for a look in a real browser)`); await new Promise(() => {}); }
 try {
 	const cr = await launch();
 	await desktop(cr);
 	await phone(cr);
 	await cr.close();
+	await onePage();
 } catch (e) { check('threw', false, String(e.stack || e)); }
 check('no JavaScript errors on the page', errors.length === 0, errors.slice(0, 3).join(' | '));
 server.close();

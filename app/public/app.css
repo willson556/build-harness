@@ -2646,9 +2646,11 @@ html[data-theme="obsidian"] .prose.reply.pinnedmsg { border-left-color: var(--ac
 .m3d-u { color: var(--muted-2); }
 .m3d-sub { margin: 4px 0 12px; word-break: normal !important; }
 @media (pointer: coarse) { .m3d-b { min-height: 40px; } .m3d-u { display: none; } }
-/* PDF pages in the viewer (zoomDoc()): a natively scrolling box; the column's width is fit × zoom */
+/* PDF pages in the viewer (zoomDoc()): a natively scrolling box; the column's width is fit × zoom. scrollbar-gutter: the scrollbar's room
+   is kept always, so a page that just fits the box's height cannot toggle a classic scrollbar on and off every frame (its width sets the
+   page's height; Ben, 2026-12-18: "this preview jitters", a one-page PDF in the media overlay) */
 .zdocwrap { position: relative; width: 100%; height: 100%; }
-.zdoc { position: relative; width: 100%; height: 100%; overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--sunken); outline: 0; }
+.zdoc { position: relative; width: 100%; height: 100%; overflow: auto; scrollbar-gutter: stable; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--sunken); outline: 0; }
 .zcol { margin: 8px 8px 0; padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: calc(8px * var(--z, 1)); }
 .zpg { display: block; width: 100%; height: auto; aspect-ratio: auto var(--ar, 612 / 792); background: var(--paper); border-radius: var(--r-4); box-shadow: var(--shadow-1); -webkit-user-drag: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* a page's see-through words over its picture (js/text-layer.js): the picture is not selectable (.zpg), the words are */

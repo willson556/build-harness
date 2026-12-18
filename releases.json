@@ -1,9 +1,44 @@
 {
   "channels": {
-    "edge": "2026.12.18-2",
+    "edge": "2026.12.18-3",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-3",
+      "date": "2026-12-18",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:45c97cc76910f43a7354ca6a15c2282c3438ddb1f03057f82f4a13e4eb1cfb2e",
+          "sizeBytes": 4038703865
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-3",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:89eac6e78314439ba4d2a465a3851643c5edecc3c0252ca3d3cb7a1e4830b564",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Fixed: A PDF opened over the chat no longer shakes when its page just fits the window."
+      ]
+    },
     {
       "version": "2026.12.18-2",
       "date": "2026-12-18",
