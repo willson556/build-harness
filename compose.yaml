@@ -147,6 +147,52 @@ services:
       default:
         ipv4_address: 172.29.88.250
 
+  # Reach build from anywhere, two opt-in ways (Ben, 2026-12-18: "Both, as options"; docs/research/2026-12-16-phone-pairing-plan.md).
+  # Both forward ONLY to build's login-only remote port (3011): every device still pairs, and build's own port 3009 refuses them
+  # (they are neither loopback nor DIRECT_ALLOW). build believes their X-Forwarded-For/-Proto because the installer adds their fixed
+  # addresses to REMOTE_TRUSTED_PROXY.
+  #
+  # Tailscale (profile "tailscale"; install.sh --tailscale, install.ps1 -Tailscale): joins your tailnet as TS_HOSTNAME and serves
+  # https://<TS_HOSTNAME>.<tailnet>.ts.net with a real certificate (`tailscale serve`, set by the installer and kept in the state
+  # volume). Free for personal use only. Userspace networking: no extra capabilities and no /dev/net/tun (the updater's compose check
+  # refuses cap_add and devices). TS_AUTHKEY is read from the installer's environment on the first start only, never written to .env.
+  tailscale:
+    profiles: ["tailscale"]
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:-build}
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:-build}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    depends_on:
+      - build
+    networks:
+      default:
+        ipv4_address: 172.29.88.249
+
+  # Cloudflare Tunnel (profile "cloudflare"; install.sh --cloudflare, install.ps1 -Cloudflare): an outbound tunnel to Cloudflare,
+  # which answers on your hostname on the INTERNET. Free for business use. The tunnel's public hostname must point at
+  # http://build:3011 and have a Cloudflare Access application in front (SECURITY.md); the installer checks that Access answers
+  # first. TUNNEL_TOKEN (from the Cloudflare dashboard) is in tunnel.env (mode 600), read by this service ONLY: never in .env, which
+  # build's own container gets, so no chat can read the token (review, 2026-12-18).
+  cloudflared:
+    profiles: ["cloudflare"]
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - path: tunnel.env
+        required: false
+    depends_on:
+      - build
+    networks:
+      default:
+        ipv4_address: 172.29.88.248
+
 networks:
   default:
     ipam:
@@ -158,3 +204,4 @@ volumes:
   voice-models:
   caddy-data:
   caddy-config:
+  tailscale-state:

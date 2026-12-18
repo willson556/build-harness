@@ -39,7 +39,7 @@ const stopInstance = async () => { if (D) { const d = D; D = null; await run(pat
 try {
 	const rp = await freePort(), cp = await freePort();
 	const out = await run(path.join(HERE, 'instance.sh'), ['start', `REMOTE_PORT=${rp}`, 'BUILD_IN_DOCKER=1', 'BUILD_BIND=0.0.0.0', 'REMOTE_TRUSTED_PROXY=127.0.0.1', 'LAN_HOST=pc.test',
-		`LOCAL_CA_ORIGIN=https://127.0.0.1:${cp}`, `REMOTE_URLS=https://127.0.0.1:${cp},https://pc.test:${cp},https://pc.local:${cp}`, `BUILD_REMOTE_PORT=${cp}`]);
+		`LOCAL_CA_ORIGIN=https://127.0.0.1:${cp}`, `REMOTE_URLS=https://127.0.0.1:${cp},https://pc.test:${cp},https://pc.local:${cp},https://build-pc.tail1234.ts.net`, `BUILD_REMOTE_PORT=${cp}`]);
 	const env = Object.fromEntries([...out.matchAll(/(?:export )?(BASE|D|PORT)=['"]?([^'"\s;]+)/g)].map((m) => [m[1], m[2]]));
 	BASE = env.BASE; D = env.D;
 	// the shipped Caddyfile, with only where things are changed: storage and the pinned root under $T, the https port, build's address
@@ -104,6 +104,8 @@ try {
 	check('PC: Pair a device goes straight to the code (nothing blocks it) and shows the certificate fingerprint', fp === root.fingerprint, fp);
 	check('PC: the sheet warns the first visit needs a one-time "continue" before the page can offer the certificate', /warns that the connection is not private/.test((await pc.textContent('#pair-sheet .pair-ca').catch(() => '')) || ''));
 	check('PC: an address first and names after: the sheet says which works now and which survives an address change', /first code is this PC’s address: it works now/.test((await pc.textContent('#pair-sheet .pair-names').catch(() => '')) || ''));
+	const caps = await pc.$$eval('#pair-sheet .pair-qr figcaption', (els) => els.map((e) => e.textContent));
+	check('PC: a tailnet address is labelled Tailscale, and the sheet says what it needs (the Tailscale option, 2026-12-18)', caps.includes('https://build-pc.tail1234.ts.net · Tailscale') && /Tailscale app signed in to your tailnet/.test((await pc.textContent('#pair-sheet .pair-tailnet').catch(() => '')) || ''), caps.join(' | '));
 	if (SHOTS) await pc.screenshot({ path: `${SHOTS}/remote-lan-pc-sheet.png` });
 	const typed = ((await pc.textContent('#pair-sheet .pair-code')) || '').trim();
 

@@ -1,9 +1,44 @@
 {
   "channels": {
-    "edge": "2026.12.18-1",
+    "edge": "2026.12.18-2",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-2",
+      "date": "2026-12-18",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-2",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:9aec95e04140c73f3850da2b8f34227e2ea94518bb7bd6ad7de6bae54c86779c",
+          "sizeBytes": 4038703901
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-2",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:901d11bb80d609a4bac71ce88b2c7be4528313f9f50bbc147e8d89c26467fa76",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Install: Build can now be reached from anywhere, with Tailscale for personal use or a Cloudflare Tunnel behind a Cloudflare Access login for work; phones still pair."
+      ]
+    },
     {
       "version": "2026.12.18-1",
       "date": "2026-12-18",

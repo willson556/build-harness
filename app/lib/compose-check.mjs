@@ -3,7 +3,7 @@
 // it is laid over the install. Input is `docker compose config --format json` of the staged files (every profile, the install's own .env):
 // compose has already merged the files, expanded every ${VAR} and made bind sources absolute, so this reads one plain structure.
 // Refused: privileged, cap_add, host pid/ipc/uts/network/userns/cgroup, devices, unconfined security_opt, a bind (or a local-driver volume bound
-// to a folder) whose source is outside the allowed folders, the Docker socket in any service but `updater`, and any image that is not ours or caddy.
+// to a folder) whose source is outside the allowed folders, the Docker socket in any service but `updater`, and any image that is not ours, caddy, tailscale/tailscale or cloudflare/cloudflared (the opt-in remote-access sidecars, 2026-12-18).
 import path from 'node:path';
 
 // the .env keys that name a host folder the shipped compose files mount (install.sh / install.ps1 write them; .env.example lists them)
@@ -22,6 +22,8 @@ const inside = (p, root) => p === root || p.startsWith(root === '/' ? '/' : `${r
 // "ghcr.io/o/x-app:tag@sha256:..." -> "ghcr.io/o/x-app"
 export const imageRepo = (ref) => { let r = String(ref).split('@')[0]; const slash = r.lastIndexOf('/'); const colon = r.lastIndexOf(':'); if (colon > slash) r = r.slice(0, colon); return r; };
 const CADDY = new Set(['caddy', 'docker.io/caddy', 'docker.io/library/caddy', 'library/caddy', 'index.docker.io/library/caddy']);
+// the opt-in remote-access sidecars (Ben, 2026-12-18: "Both, as options"; compose profiles tailscale / cloudflare), every spelling imageRepo() may give
+const SIDECARS = new Set(['tailscale/tailscale', 'docker.io/tailscale/tailscale', 'index.docker.io/tailscale/tailscale', 'cloudflare/cloudflared', 'docker.io/cloudflare/cloudflared', 'index.docker.io/cloudflare/cloudflared']);
 // the repositories a release's compose may use: the updater's own image (an -app image) and its -voice sibling, and caddy
 export function allowedRepos(ownImage) {
 	const own = imageRepo(ownImage || ''), set = new Set();
@@ -56,7 +58,7 @@ export function checkCompose(cfg, { installDir, envText = '', ownImage = '' }) {
 		for (const o of sv.security_opt || []) if (/unconfined|label[=:]disable/i.test(String(o))) no(`security_opt ${o}`);
 		if (sv.sysctls && Object.keys(sv.sysctls).some((k) => !/^net\./.test(k))) no('a sysctl outside net.*');
 		if (!sv.image) no('no image (a service must name one of ours)');
-		else if (!repos.has(imageRepo(sv.image)) && !CADDY.has(imageRepo(sv.image))) no(`image ${sv.image} is not one of ours or caddy`);
+		else if (!repos.has(imageRepo(sv.image)) && !CADDY.has(imageRepo(sv.image)) && !SIDECARS.has(imageRepo(sv.image))) no(`image ${sv.image} is not one of ours, caddy, tailscale/tailscale or cloudflare/cloudflared`);
 		for (const v of sv.volumes || []) {
 			if (v.type !== 'bind') continue;
 			const src = String(v.source || '');

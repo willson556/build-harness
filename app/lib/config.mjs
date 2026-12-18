@@ -242,6 +242,9 @@ export const REMOTE_BIND = envOr('BUILD_BIND');
 export const LAN_HOST = envOr('LAN_HOST');
 // where build asks for that root: Caddy's own https port on the compose network (default https://<REMOTE_TRUSTED_PROXY>:443); tests point it at a local Caddy
 export const LOCAL_CA_ORIGIN = envOr('LOCAL_CA_ORIGIN');
+// compose's profiles (COMPOSE_PROFILES in .env, through env_file): `tailscale` or `cloudflare` means a sidecar carries phones to the remote
+// port even when BUILD_BIND keeps it off the network (lib/remote-access.mjs pairBlocker). Never admits anyone.
+export const COMPOSE_PROFILES = csv('COMPOSE_PROFILES');
 // optional: only these client addresses (IPv4 or CIDR) may use the remote listener at all (works natively and on Linux Docker; not on Docker Desktop)
 export const REMOTE_ALLOW = csv('REMOTE_ALLOW');
 // the local TLS proxy in front of the remote port (Caddy `tls internal`: its own container address), the only peer whose X-Forwarded-For/-Proto
@@ -251,6 +254,14 @@ export const REMOTE_TRUSTED_PROXY = csv('REMOTE_TRUSTED_PROXY');
 export const ALLOWED_HOSTS = csv('ALLOWED_HOSTS');
 // set by the Docker image: the local port is for this PC only (a LAN-address Host there is refused) and DIRECT_ALLOW should name the gateway alone
 export const IN_DOCKER = envOr('BUILD_IN_DOCKER') === '1';
+// the Cloudflare Tunnel option (Ben, 2026-12-18; lib/cf-access.mjs): the cloudflared container's address (also in REMOTE_TRUSTED_PROXY); every
+// request from it must carry a valid Cloudflare Access token for team CF_ACCESS_TEAM and application audience CF_ACCESS_AUD, or is refused.
+// CF_ACCESS_CERTS_URL only for tests (default https://<team>.cloudflareaccess.com/cdn-cgi/access/certs).
+// In Docker it defaults to the fixed compose address 172.29.88.248 (review, 2026-12-18: a hand-edited .env without it had no check at all);
+// that address exists only when the cloudflare profile runs.
+export const CLOUDFLARE_PROXY = envOr('CLOUDFLARE_PROXY') || (IN_DOCKER ? '172.29.88.248' : '');
+// announce: the boot warning about a missing team or audience only when Cloudflare is configured at all (not on every Docker install's default address)
+export const CF_ACCESS = { team: envOr('CF_ACCESS_TEAM'), aud: envOr('CF_ACCESS_AUD'), certsUrl: envOr('CF_ACCESS_CERTS_URL'), announce: Boolean(envOr('CLOUDFLARE_PROXY') || envOr('CF_ACCESS_TEAM') || envOr('CF_ACCESS_AUD') || COMPOSE_PROFILES.includes('cloudflare')) };
 // Ben's default (2026-12-15): DIRECT_ALLOW listing more than the Docker gateway is warned about at boot, and build still starts
 export const directAllowWarning = (list = DIRECT_ALLOW, inDocker = IN_DOCKER) => (inDocker && (list.length > 1 || list.some((e) => e.includes('/')))
 	? `[remote] DIRECT_ALLOW lists ${list.join(', ')}: in Docker it should name only the bridge gateway. Every address on it uses build with no login; pair phones on the remote port instead (docs/features/remote-access.md).` : '');

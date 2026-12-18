@@ -163,6 +163,8 @@ test('compose refusal: privileged, cap_add, host namespaces, devices, unconfined
 	assert.match(mut((s) => { delete s.voice.image; })[0], /no image/);
 	assert.match(mut((s) => { s.extra = { image: 'alpine' }; })[0], /not one of ours/);
 	assert.deepEqual(mut((s) => { s.caddy.image = 'docker.io/library/caddy:2'; }), [], 'caddy by any spelling');
+	for (const img of ['tailscale/tailscale:v1.106.6', 'docker.io/tailscale/tailscale:v1.106.6@sha256:' + 'd'.repeat(64), 'index.docker.io/tailscale/tailscale:stable', 'cloudflare/cloudflared:2026.12.2', 'docker.io/cloudflare/cloudflared:2026.12.2@sha256:' + 'e'.repeat(64)]) assert.deepEqual(mut((s) => { s.caddy.image = img; }), [], `the remote-access sidecar ${img}`);
+	assert.match(mut((s) => { s.caddy.image = 'tailscale/other:1'; }).join(' '), /not one of ours, caddy, tailscale\/tailscale or cloudflare\/cloudflared/, 'a lookalike is refused and the message names the allowed sidecars');
 	assert.match(chk({ services: {}, volumes: {} })[0], /no services/);
 	// a named volume bound to a folder, a secret read from outside
 	const c = good(); c.volumes.x = { driver: 'local', driver_opts: { type: 'none', o: 'bind', device: '/root' } }; assert.match(chk(c)[0], /volume x/);

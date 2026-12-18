@@ -22,6 +22,8 @@ export function cleanBase(s, { scheme = 'http', port = 0 } = {}) {
 }
 // an example address with the published scheme and port, for the sheet's hints
 const example = (c) => { const sch = c.scheme || 'http', p = c.port || 3011; return `${sch}://192.168.1.20${p === (sch === 'https' ? 443 : 80) ? '' : `:${p}`}`; };
+// a tailnet name (the Tailscale option, 2026-12-18): https://<name>.<tailnet>.ts.net
+const isTailnet = (b) => /^https:\/\/[^/]+\.ts\.net(:\d+)?$/i.test(b);
 const svgSrc = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
 export function initDevices({ openSheet, closeSheet }) {
@@ -70,7 +72,7 @@ export function initDevices({ openSheet, closeSheet }) {
 		let c; try { c = await api('POST', '/api/devices/pair-code', {}); } catch (e) { fail(e); return; }
 		const known = new Set(st.devices.map((d) => d.id));
 		const qrs = h('div', { class: 'pair-qrs' });
-		const addQr = (base, svg) => qrs.append(h('figure', { class: 'pair-qr' }, h('img', { src: svgSrc(svg), alt: `QR code that opens ${base}/pair/ with this code`, width: '200', height: '200' }), h('figcaption', null, base)));
+		const addQr = (base, svg) => qrs.append(h('figure', { class: 'pair-qr' }, h('img', { src: svgSrc(svg), alt: `QR code that opens ${base}/pair/ with this code`, width: '200', height: '200' }), h('figcaption', null, isTailnet(base) ? `${base} · Tailscale` : base)));
 		for (const q of c.qrs) addQr(q.base, q.svg);
 		const left = h('span'), status = h('div', { class: 'sub mt-2', role: 'status', 'aria-live': 'polite' });
 		const codeEl = h('div', { class: 'pair-code', 'aria-label': `Pairing code ${c.code.split('').join(' ')}` }, c.code);
@@ -82,10 +84,11 @@ export function initDevices({ openSheet, closeSheet }) {
 		other.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); showOther(); } });
 		// an address first and names after (the lan installers, 2026-12-16): say which is which, so the phone is paired on a name only when it finds it
 		const isAddr = (b) => /^https?:\/\/(\[|\d+\.\d+\.\d+\.\d+(:|$))/.test(b);
-		const named = c.qrs.length > 1 && isAddr(c.qrs[0].base) && c.qrs.some((q) => !isAddr(q.base));
+		const named = c.qrs.length > 1 && isAddr(c.qrs[0].base) && c.qrs.some((q) => !isAddr(q.base) && !isTailnet(q.base)), tailnet = c.qrs.some((q) => isTailnet(q.base));
 		const node = h('div', { id: 'pair-sheet' }, h('h2', null, 'Pair a device'),
 			h('div', { class: 'sub mb-3' }, c.qrs.length ? 'Scan a QR code with the device’s camera (the one for the network it is on). Or open the address with /pair/ on the device and type the code.' : `Open this PC’s address with /pair/ on the device (for example ${example(c)}/pair/) and type the code, or type the address below for a QR code.`),
 			named ? h('div', { class: 'sub mb-3 pair-names' }, 'The first code is this PC’s address: it works now. The others use its name, which keeps working when the PC’s address changes, if the phone’s network can find that name. If a name opens on the phone, pair with that one.') : null,
+			tailnet ? h('div', { class: 'sub mb-3 pair-tailnet' }, 'The Tailscale code works from anywhere, on a phone with the Tailscale app signed in to your tailnet. Pair with it to keep using build away from this network.') : null,
 			qrs, codeEl, h('div', { class: 'sub pair-note' }, 'Works once. ', left),
 			h('div', { class: 'row mt-3 gap-2 ai-c' }, other, h('button', { class: 'btn sm', type: 'button', onclick: showOther }, 'Show QR')),
 			status,

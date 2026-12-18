@@ -113,6 +113,38 @@ Docker Desktop, and so build, start only once someone signs in to Windows.
 traffic, and a plain-http page has no push notifications, microphone or clipboard). `-Access lan -Bind ADDR` keeps it to one adapter's address
 (the certificate is then for that address, or for `-LanHost`).
 
+### From anywhere: Tailscale or Cloudflare Tunnel
+
+Both are off by default and work beside `-Access lan` or on their own. They carry phones to the login-only port (3011) only, and
+every device still pairs with a code from this PC (neither login replaces pairing). Tailscale suits a personal install;
+Cloudflare suits a work one.
+
+**Tailscale** (`.\install.ps1 -Tailscale`): free for **personal use only**. A Tailscale container joins your tailnet as
+`build-<pcname>` (`-TailscaleName` to choose) and serves `https://build-<pcname>.<tailnet>.ts.net` with a real certificate,
+reachable from anywhere a device runs the Tailscale app signed in to your tailnet. First turn on **MagicDNS** and **HTTPS
+certificates** in the Tailscale admin console (DNS page). The installer prints a link once: open it to approve the machine.
+It needs no extra rights on the PC and no firewall rule (it connects out). `-NoTailscale` turns it off (remove the machine in the
+admin console too).
+
+**Cloudflare Tunnel** (`.\install.ps1 -Cloudflare ...`): free for business use, needs a domain on Cloudflare. build is then on the
+**internet**, behind a Cloudflare Access login that build itself checks on every request (anything Access did not sign is refused,
+even the pairing page). In the Cloudflare dashboard (Zero Trust), first:
+1. Networks -> Tunnels -> Create a tunnel -> Cloudflared, name it, pick Docker, and copy the token (the long text after `--token`).
+2. In the tunnel, Public hostname: your hostname (e.g. `build.example.com`) -> Service HTTP, URL `build:3011` (never 3009: that port
+   refuses the tunnel anyway).
+3. Access -> Applications -> Add -> Self-hosted, for that hostname. Policy: Allow, Include: Emails, **your email address**; login
+   method: One-time PIN. Copy the application's **Application Audience (AUD) Tag**.
+4. Your team name is the TEAM in `TEAM.cloudflareaccess.com`.
+
+```powershell
+.\install.ps1 -Cloudflare -CloudflareHost build.example.com -CloudflareTeam TEAM -CloudflareAud <tag>   # asks for the token (hidden)
+```
+
+The token is kept in `tunnel.env` beside `.env`, which only the tunnel container reads, so chats inside build never see it (or set
+`$env:TUNNEL_TOKEN` first). After the start the installer checks the tunnel is connected and that
+the hostname asks for the Access login before anything reaches build. On the phone: open the hostname, sign in with your email and
+the one-time PIN, then pair as usual. `-NoCloudflare` turns it off (delete the tunnel in the dashboard too).
+
 **Host mode.** A paired phone has everything the page has: chats there run commands as you on this PC (`-Host`), or as the container user in
 the mounted folders (sandboxed). Pair only devices that are yours, and remove a lost phone from Settings at once. Danger-list approvals from a
 remote device over plain http are refused (approve them on the PC); over HTTPS they ask for the Face ID check as usual.

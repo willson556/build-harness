@@ -21,6 +21,15 @@
 #                          or 0.0.0.0 for every interface (the --access lan default), so a phone can reach it. Port 3009 stays on
 #                          127.0.0.1 whatever this says. Without --access lan the remote port is plain http: fine on a network you
 #                          trust, not on public Wi-Fi. Applies to a kept .env too. --bind 127.0.0.1 turns remote access off again.
+#   --tailscale            also reach build from anywhere on your tailnet: a Tailscale sidecar joins it (you approve it once in the
+#                          browser) and serves https://<name>.<tailnet>.ts.net with a real certificate. Free for PERSONAL use only.
+#                          Needs MagicDNS and HTTPS certificates on in the tailnet's admin console. Devices still pair.
+#                          --no-tailscale removes it. --tailscale-name NAME: its machine name (default build-<this machine's name>).
+#   --cloudflare           also reach build from the internet through a Cloudflare Tunnel behind a Cloudflare Access login (free for
+#                          business use). Needs --cloudflare-host NAME, --cloudflare-team TEAM, --cloudflare-aud TAG and the tunnel
+#                          token (asked for, or TUNNEL_TOKEN in the environment; kept in tunnel.env, which only the tunnel container
+#                          reads); the dashboard steps are printed when something is missing. build refuses anything through the tunnel that Access did not sign. Devices still pair.
+#                          --no-cloudflare removes it.
 #   --lan-host HOST        --access lan: one more name for the certificate and the QR codes, listed first (kept for later runs), or the
 #                          address to use this time (--lan-host none forgets the name). With --bind ADDR: the one name or address the phone opens.
 #   --projects DIR         folder chats may work in (default: ./workspace sandboxed, ~/projects host)
@@ -124,7 +133,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 HERE=$PWD INSTALL_DIR=$(pwd -P)
 REL_BASE=${BUILD_RELEASE_BASE:-https://github.com/xbenng/build-harness/releases} REL_RAW=${BUILD_RELEASE_RAW:-https://raw.githubusercontent.com/xbenng/build-harness/main}   # where the updater looks for releases (written to .env)
 
-BIND= LANHOST= MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
+TS=0 TSNAME= CF=0 CFHOST= CFTEAM= CFAUD= BIND= LANHOST= MODE=sandboxed ACCESS=local DOMAIN= ALLOW= PROJECTS= DATA= NAME= PORT=3009 BUILD=0 OWNER= TAG=latest YES=0 FORCE=0 DRY=0 NOW=0 WAIT_MIN=45 HISTORY= LOCAL=0 CHANNEL=stable CHANNEL_SET=0
 die() { echo "install: $*" >&2; rm -f .env.new .env.tmp; exit 1; }
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 run() { if ((DRY)); then echo "+ $*"; else "$@"; fi; }
@@ -137,6 +146,14 @@ while (($#)); do
 		--allow) ALLOW=${2:?}; shift 2 ;;
 		--bind) BIND=${2:?}; shift 2 ;;
 		--lan-host) LANHOST=${2:?}; shift 2 ;;
+		--tailscale) TS=1; shift ;;
+		--no-tailscale) TS=-1; shift ;;
+		--tailscale-name) TSNAME=${2:?}; shift 2 ;;
+		--cloudflare) CF=1; shift ;;
+		--no-cloudflare) CF=-1; shift ;;
+		--cloudflare-host) CFHOST=${2:?}; shift 2 ;;
+		--cloudflare-team) CFTEAM=${2:?}; shift 2 ;;
+		--cloudflare-aud) CFAUD=${2:?}; shift 2 ;;
 		--projects) PROJECTS=${2:?}; shift 2 ;;
 		--data) DATA=${2:?}; shift 2 ;;
 		--name) NAME=${2:?}; shift 2 ;;
@@ -242,7 +259,7 @@ else
 fi
 
 # ---------- remote access in .env: --bind and --access lan (works on .env.new, a copy of the real file) ----------
-envval() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }   # envval FILE KEY
+envval() { [[ -f $1 ]] || return 0; sed -n "s/^$2=//p" "$1" | tail -1; }   # envval FILE KEY (a missing file is empty, not a pipefail exit)
 cf_list() { local v; v=$(envval .env.new COMPOSE_FILE); echo "${v:-compose.yaml}"; }
 cf_add() { local l; l=$(cf_list); [[ :$l: == *:$1:* ]] || setvar COMPOSE_FILE "$l:$1"; }
 cf_del() { local l; l=$(cf_list); [[ :$l: == *:$1:* ]] || return 0; l=:$l:; l=${l//:$1:/:}; l=${l#:}; l=${l%:}; setvar COMPOSE_FILE "$l"; }
@@ -266,6 +283,134 @@ pc_names() { # one per line, lower case
 }
 pc_address() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1 || true; }
 is_private_ipv4() { [[ $1 =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; }   # RFC 1918 and CGNAT
+# ---------- REMOTE_URLS / REMOTE_TRUSTED_PROXY shared by the LAN setup and the tunnels (2026-12-18): LAN addresses first, then the tunnels' ----------
+is_tunnel_url() { local cf; cf=$(envval .env.new CF_HOSTNAME); [[ $1 =~ ^https://[^/]+\.ts\.net(:[0-9]+)?$ || ( -n $cf && $1 == "https://$cf" ) ]]; }
+set_urls() { # set_urls "a,b": the LAN part of REMOTE_URLS; tunnel URLs already there are kept after it
+	local out=$1 u; local IFS=,
+	for u in $(envval .env.new REMOTE_URLS); do is_tunnel_url "$u" && [[ ,$out, != *,$u,* ]] && out+=${out:+,}$u; done
+	setvar REMOTE_URLS "$out"
+}
+set_tunnel_url() { # set_tunnel_url OLD NEW: replace (or add, or drop) one tunnel URL
+	local out="" u; local IFS=,
+	for u in $(envval .env.new REMOTE_URLS); do [[ -n $u && $u != "$1" && $u != "$2" ]] && out+=${out:+,}$u; done
+	[[ -n $2 ]] && out+=${out:+,}$2
+	setvar REMOTE_URLS "$out"
+}
+add_proxy() { # add_proxy IP [first]: into REMOTE_TRUSTED_PROXY (the lan Caddy first: build reads its CA from the first entry)
+	local out="" x; local IFS=,
+	for x in $(envval .env.new REMOTE_TRUSTED_PROXY); do [[ -n $x && $x != "$1" ]] && out+=${out:+,}$x; done
+	if [[ ${2:-} == first ]]; then out=$1${out:+,}$out; else out+=${out:+,}$1; fi
+	setvar REMOTE_TRUSTED_PROXY "$out"
+}
+del_proxy() { local out="" x; local IFS=,; for x in $(envval .env.new REMOTE_TRUSTED_PROXY); do [[ -n $x && $x != "$1" ]] && out+=${out:+,}$x; done; setvar REMOTE_TRUSTED_PROXY "$out"; }
+
+# ---------- Tailscale and Cloudflare Tunnel (Ben, 2026-12-18: "Both, as options"; neither on by default) ----------
+# Both carry phones to build's login-only remote port (3011) only; devices still pair (Ben's card, 2026-12-18). Tailscale: free for personal
+# use only; Cloudflare: free for business use, on the internet behind an Access login that build itself checks (lib/cf-access.mjs).
+CF_STEPS="  Cloudflare Tunnel setup (Cloudflare dashboard, Zero Trust):
+    1. Networks -> Tunnels -> Create a tunnel -> Cloudflared, name it, pick Docker, and copy the token (the long text after --token).
+    2. In the tunnel: Public hostname -> your hostname (e.g. build.example.com) -> Service: HTTP, URL: build:3011 (build's login-only port).
+    3. Access -> Applications -> Add -> Self-hosted, for that hostname. Policy: Allow, Include: Emails, your email address; login
+       method: One-time PIN. Copy the application's \"Application Audience (AUD) Tag\".
+    4. Your team name is the TEAM in TEAM.cloudflareaccess.com (Settings -> Custom Pages, or the Access login page's address).
+  Then: ./install.sh --cloudflare --cloudflare-host <hostname> --cloudflare-team <team> --cloudflare-aud <tag>   (it asks for the token)"
+apply_tunnels() { # reads TS, TSNAME, CF, CFHOST, CFTEAM, CFAUD; works on .env.new
+	local n h t a tok old u
+	if ((TS == 1)); then
+		n=${TSNAME:-$(envval .env.new TS_HOSTNAME)}; [[ -n $n ]] || { n=$(uname -n); n=build-${n%%.*}; }
+		n=$(printf '%s' "$n" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g; s/^-*//; s/-*$//' | cut -c1-63)
+		[[ -n $n ]] || die "--tailscale-name: give a machine name of letters, digits and dashes"
+		setvar TS_HOSTNAME "$n"; prof_set tailscale on; add_proxy 172.29.88.249
+		echo "  note: Tailscale: build joins your tailnet as '$n' after it starts (free for personal use only)." >&2
+	elif ((TS == -1)); then
+		prof_set tailscale off; del_proxy 172.29.88.249
+		for u in $(envval .env.new REMOTE_URLS | tr ',' ' '); do [[ $u =~ \.ts\.net(:[0-9]+)?$ ]] && set_tunnel_url "$u" ""; done
+		echo "  note: Tailscale: off (its login stays in the tailscale-state volume; remove the machine in the Tailscale admin console too)." >&2
+	fi
+	if ((CF == 1)); then
+		old=$(envval .env.new CF_HOSTNAME)
+		h=${CFHOST:-$old}; h=$(printf '%s' "$h" | tr 'A-Z' 'a-z' | sed -E 's#^https?://##; s#/.*$##')
+		t=${CFTEAM:-$(envval .env.new CF_ACCESS_TEAM)}; t=$(printf '%s' "$t" | tr 'A-Z' 'a-z' | sed -E 's#^https?://##; s#\.cloudflareaccess\.com.*$##')
+		a=${CFAUD:-$(envval .env.new CF_ACCESS_AUD)}
+		if [[ -z $h || -z $t || -z $a ]]; then echo "$CF_STEPS" >&2; die "--cloudflare needs$([[ -z $h ]] && echo ' --cloudflare-host')$([[ -z $t ]] && echo ' --cloudflare-team')$([[ -z $a ]] && echo ' --cloudflare-aud') (steps above)"; fi
+		[[ $h =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "--cloudflare-host takes the tunnel's public hostname (build.example.com), not '$h'"
+		[[ $t =~ ^[a-z0-9-]{1,63}$ ]] || die "--cloudflare-team takes the team name (the TEAM in TEAM.cloudflareaccess.com), not '$t'"
+		[[ $a =~ ^[A-Za-z0-9]{16,128}$ ]] || die "--cloudflare-aud takes the Access application's Application Audience (AUD) tag, not '$a'"
+		# the token lives in tunnel.env (mode 600), read by the cloudflared container only: never in .env, which build's own container gets (review, 2026-12-18)
+		tok=${TUNNEL_TOKEN:-$(envval tunnel.env TUNNEL_TOKEN)}; tok=${tok:-$(envval .env.new TUNNEL_TOKEN)}   # the last: an earlier test build kept it in .env
+		if [[ -z $tok ]] && ((DRY == 0)); then
+			[[ -t 0 ]] || die "--cloudflare needs the tunnel token: set TUNNEL_TOKEN in the environment (not shown in the process list) or run in a terminal"
+			read -rsp "Cloudflare tunnel token (from step 1; it is not shown): " tok; echo >&2
+		fi
+		if ((DRY == 0)) && ! [[ $tok =~ ^[A-Za-z0-9+/=_-]{40,}$ ]]; then echo "$CF_STEPS" >&2; die "that does not look like a tunnel token (the long text after --token in step 1)"; fi
+		setvar CF_HOSTNAME "$h"; setvar CF_ACCESS_TEAM "$t"; setvar CF_ACCESS_AUD "$a"; [[ -n $(envval .env.new TUNNEL_TOKEN) ]] && setvar TUNNEL_TOKEN ""
+		if ((DRY)); then echo "+ write tunnel.env (TUNNEL_TOKEN, hidden; read only by the cloudflared container)"
+		elif [[ -n $tok ]]; then (umask 077; printf 'TUNNEL_TOKEN=%s\n' "$tok" > tunnel.env); fi
+		setvar CLOUDFLARE_PROXY 172.29.88.248; prof_set cloudflare on; add_proxy 172.29.88.248
+		set_tunnel_url "${old:+https://$old}" "https://$h"
+		echo "  note: Cloudflare Tunnel: https://$h, on the internet behind your Access login (build checks it on every request; devices still pair)." >&2
+	elif ((CF == -1)); then
+		old=$(envval .env.new CF_HOSTNAME); [[ -n $old ]] && set_tunnel_url "https://$old" ""
+		prof_set cloudflare off; del_proxy 172.29.88.248; setvar CLOUDFLARE_PROXY ""; setvar CF_HOSTNAME ""; [[ -n $(envval .env.new TUNNEL_TOKEN) ]] && setvar TUNNEL_TOKEN ""
+		((DRY)) || rm -f tunnel.env
+		echo "  note: Cloudflare Tunnel: off. Delete the tunnel in the Cloudflare dashboard too." >&2
+	fi
+	return 0
+}
+# after the start: join the tailnet (the login link once), turn on `tailscale serve` to build:3011, add the *.ts.net name to REMOTE_URLS;
+# for Cloudflare, check the tunnel is connected and that Access answers before build
+# the first "KEY": "string" in a JSON text (tailscale status --json; no python3 or jq needed: neither is required in sandboxed mode)
+jfield() { grep -o "\"$1\": *\"[^\"]*\"" | head -1 | sed -E 's/^"[^"]*": *"(.*)"$/\1/' || true; }
+start_tunnels() {
+	local pr st state auth name url out i code loc h
+	pr=,$(envval .env COMPOSE_PROFILES),
+	if [[ $pr == *,tailscale,* ]] && { ((TS == 1)) || [[ $(envval .env REMOTE_URLS) != *.ts.net* ]]; }; then
+		if ((DRY)); then echo "+ docker compose exec tailscale tailscale status --json; tailscale serve --bg http://build:3011"
+		else
+			local said=0 t0=$SECONDS
+			while ((SECONDS - t0 < 600)); do
+				st=$(docker compose exec -T tailscale tailscale status --json 2>/dev/null || true)
+				state=$(jfield BackendState <<< "$st")
+				[[ $state == Running ]] && break
+				auth=$(jfield AuthURL <<< "$st")
+				if [[ -n $auth ]] && ((said == 0)); then printf '\nTailscale: open this link once to add build to your tailnet (waiting up to 10 minutes):\n    %s\n' "$auth"; said=1; fi
+				sleep 3
+			done
+			if [[ $state != Running ]]; then echo "install: Tailscale: build did not join the tailnet (state: ${state:-no answer}). Run ./install.sh --tailscale again to get a new link." >&2
+			elif ! out=$(docker compose exec -T tailscale tailscale serve --bg http://build:3011 2>&1); then
+				echo "install: Tailscale: could not turn on https for build. Turn on MagicDNS and HTTPS certificates for your tailnet (https://login.tailscale.com/admin/dns), then run ./install.sh --tailscale again." >&2
+				printf '%s\n' "$out" | head -6 | sed 's/^/    /' >&2
+			else
+				name=$(sed -n '/"Self"/,$p' <<< "$st" | jfield DNSName | tr 'A-Z' 'a-z'); name=${name%.}
+				if ! [[ $name =~ ^[a-z0-9.-]+\.ts\.net$ ]]; then echo "install: Tailscale: build joined, but its tailnet name is '$name' (not a *.ts.net name): add it to REMOTE_URLS in .env by hand." >&2
+				else
+					url=https://$name
+					if [[ ,$(envval .env REMOTE_URLS), != *,$url,* ]]; then
+						cp .env .env.new
+						for u in $(envval .env.new REMOTE_URLS | tr ',' ' '); do [[ $u =~ \.ts\.net(:[0-9]+)?$ ]] && set_tunnel_url "$u" ""; done
+						set_tunnel_url "" "$url"; mv .env.new .env; chmod 600 .env
+						docker compose up -d build >/dev/null 2>&1 || true   # build reads REMOTE_URLS at start (the QR codes and the Host check)
+					fi
+					echo "  Tailscale: $url serves build on your tailnet."
+				fi
+			fi
+		fi
+	fi
+	if [[ $pr == *,cloudflare,* ]]; then
+		h=$(envval .env CF_HOSTNAME)
+		if ((DRY)); then echo "+ check the tunnel is connected (docker compose logs cloudflared) and that https://$h asks for the Access login first"; return 0; fi
+		local logs=""   # captured first: `logs | grep -q` under pipefail fails when grep stops early (SIGPIPE; review, 2026-12-18)
+		for i in $(seq 1 20); do logs=$(docker compose logs cloudflared 2>&1 || true); [[ $logs == *'Registered tunnel connection'* ]] && break; sleep 3; done
+		if [[ $logs != *'Registered tunnel connection'* ]]; then echo "install: Cloudflare Tunnel: not connected yet. Check the token: docker compose logs cloudflared" >&2; return 0; fi
+		out=$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "https://$h/pair/" 2>/dev/null || echo "000 ")
+		code=${out%% *}; loc=${out#* }
+		if [[ $code == 3* && $loc == *cloudflareaccess.com* ]]; then echo "  Cloudflare Tunnel: https://$h asks for the Access login first, as it should."
+		elif [[ $code == 403 ]]; then echo "install: Cloudflare Tunnel: https://$h reached build WITHOUT an Access login (build refused it). Add the Access application for that hostname (step 3):" >&2; echo "$CF_STEPS" >&2
+		elif [[ $code == 000 ]]; then echo "install: Cloudflare Tunnel: this machine could not open https://$h (no answer, or its name does not resolve yet). Check the public hostname (step 2), then run ./install.sh --cloudflare again." >&2
+		else echo "install: Cloudflare Tunnel: https://$h answered $code${loc:+ -> $loc}. Check the public hostname (step 2) and the Access application (step 3)." >&2; fi
+	fi
+	return 0
+}
 apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for, so a re-run with no flags keeps everything
 	local rport bport bind lan=0 host oldbind oldhost
 	rport=$(envval .env.new BUILD_REMOTE_PORT); rport=${rport:-3011}; bport=$(envval .env.new BUILD_PORT); bport=${bport:-3009}
@@ -301,20 +446,20 @@ apply_remote() { # reads BIND, ACCESS, LANHOST; changes only what was asked for,
 				[[ $x == "$host" ]] || others+=${others:+ }$x
 				urls+=${urls:+,}https://$x:$rport
 			done
-			setvar LAN_HOST "$host"; setvar LAN_NAMES "$others"; setvar REMOTE_URLS "$urls"
+			setvar LAN_HOST "$host"; setvar LAN_NAMES "$others"; set_urls "$urls"
 		else
 			# one address (--bind ADDR): the certificate and the QR code are for it (or --lan-host); a new --bind moves them, unless LAN_HOST was set apart by hand
 			host=$LANHOST; [[ $host == none ]] && host=""
 			if [[ -z $host && -n $BIND && ( -z $oldhost || $oldhost == "$oldbind" || $oldbind == 0.0.0.0 ) ]]; then host=$BIND; fi
 			host=${host:-$oldhost}; host=${host:-$bind}
-			setvar LAN_HOST "$host"; setvar LAN_NAMES ""; setvar REMOTE_URLS "https://$host:$rport"
+			setvar LAN_HOST "$host"; setvar LAN_NAMES ""; set_urls "https://$host:$rport"
 		fi
 		prof_set lan on; cf_del compose.remote.yaml
-		setvar REMOTE_TRUSTED_PROXY 172.29.88.250
+		add_proxy 172.29.88.250 first
 	elif [[ -n $BIND ]]; then
 		cf_add compose.remote.yaml
 		if [[ $BIND == 0.0.0.0 ]]; then echo "  note: --bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." >&2
-		else setvar REMOTE_URLS "http://$BIND:$rport"; fi
+		else set_urls "http://$BIND:$rport"; fi
 	fi
 	if [[ -n $BIND || $lan == 1 ]]; then
 		is_loopback "$bind" || echo "  note: the remote port is published on $bind:$rport. It serves only the pairing page to a device that has not paired; pair from Settings -> Phones and other devices on this machine." >&2
@@ -353,10 +498,10 @@ $(head -5 <<<"$cfg")"
 
 ((KEEP_ENV)) && check_exposed   # before anything is changed
 # a kept .env: apply --bind / --access lan to it (the way a hand-edited all-interfaces install is migrated)
-if ((KEEP_ENV)) && [[ -n $BIND || $ACCESS == lan ]]; then
+if ((KEEP_ENV)) && [[ -n $BIND || $ACCESS == lan || $TS != 0 || $CF != 0 ]]; then
 	if ((DRY)); then say "--dry-run: an existing .env would get:"; fi
-	cp .env .env.new; apply_remote
-	if ((DRY)); then diff <(grep -vE '^\s*(#|$)' .env) <(grep -vE '^\s*(#|$)' .env.new) | sed -n 's/^> /  + /p' >&2 || true; rm -f .env.new
+	cp .env .env.new; [[ -n $BIND || $ACCESS == lan ]] && apply_remote; apply_tunnels
+	if ((DRY)); then diff <(grep -vE '^\s*(#|$)' .env) <(grep -vE '^\s*(#|$)' .env.new) | sed -n 's/^> /  + /p' | sed -E 's/^(  \+ TUNNEL_TOKEN=).+/\1(hidden)/' >&2 || true; rm -f .env.new
 	else cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Updated .env (remote access)"; fi
 fi
 
@@ -396,7 +541,8 @@ if ((KEEP_ENV == 0)); then
 		fi
 	fi
 	[[ -n $BIND || $ACCESS == lan ]] && apply_remote   # after the mode and history blocks: they set COMPOSE_FILE, this adds to it
-	if ((DRY)); then echo "--- .env would be:"; grep -vE '^\s*(#|$)' .env.new; ENVFILE=.env.new; trap 'rm -f .env.new' EXIT
+	apply_tunnels
+	if ((DRY)); then echo "--- .env would be:"; grep -vE '^\s*(#|$)' .env.new | sed -E 's/^(TUNNEL_TOKEN=).+/\1(hidden)/'; ENVFILE=.env.new; trap 'rm -f .env.new' EXIT
 	else [[ -e .env ]] && cp -p .env ".env.bak.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; say "Wrote .env"; fi
 fi
 
@@ -543,6 +689,7 @@ if ((DRY == 0)); then
 	[[ ${st:-} == healthy ]] || { docker compose logs --tail 40 build >&2; die "build did not become healthy; logs above."; }
 	((PENDING_SET)) && { pending_clear; PENDING_SET=0; }   # the new server answers: held messages go out now
 fi
+start_tunnels
 origin=$(envget PUBLIC_ORIGIN || echo "http://localhost:$PORT")
 cat <<EOF
 
@@ -554,12 +701,13 @@ Manage: docker compose ps | logs -f build | down    Update: git pull && ./instal
 EOF
 rb=$(envval .env BUILD_BIND); islan=0; [[ ,$(envval .env COMPOSE_PROFILES), == *,lan,* ]] && islan=1
 rpo=$(envval .env BUILD_REMOTE_PORT); rpo=${rpo:-3011}; remote_on=0; [[ -n $rb ]] && ! is_loopback "$rb" && remote_on=1
-if ((remote_on == 0)) && [[ $islan == 1 || -n $BIND ]]; then
+tunnels=$(tr ',' '\n' <<< "$(envval .env COMPOSE_PROFILES)" | grep -xE 'tailscale|cloudflare' | tr '\n' ' ' || true)
+if ((remote_on == 0)) && [[ -z $tunnels ]] && [[ $islan == 1 || -n $BIND ]]; then
 	echo; echo "Phones: the remote port is published on this machine only (${rb:-127.0.0.1}), so no phone can reach build. ./install.sh --access lan opens it to your network."
 fi
-if ((remote_on)); then
+if ((remote_on)) || [[ -n $tunnels ]]; then
 	echo
-	echo "Phone or other device on your network:"
+	echo "Phone or other device$([[ -z $tunnels ]] && echo ' on your network'):"
 	if [[ -n $(envval .env REMOTE_URLS) ]]; then tr ',' '\n' <<< "$(envval .env REMOTE_URLS)" | sed 's|$|/pair/|; s|^|    |'
 	else echo "    (no address set: type this machine's address in the pairing sheet, or set REMOTE_URLS in .env)"; fi
 	echo "  Pair it from Settings -> Phones and other devices -> Pair a device (open build on THIS machine): scan a QR code there with the"
@@ -576,9 +724,12 @@ if ((remote_on)); then
 		if [[ $rb == 0.0.0.0 ]]; then echo "  The names keep working when this machine's address changes; an address QR code does not. Run ./install.sh --access lan again to add a new address."
 			echo "  The address is the one on this machine's default route. If that is a VPN's, give the network's address once: ./install.sh --access lan --lan-host <address>."
 		else echo "  Listening on $rb only: if this machine's address changes, phones lose it. ./install.sh --access lan --bind 0.0.0.0 follows it on every address."; fi
-	else echo "  This is plain http: anyone on the network can read it. --access lan adds a certificate."; fi
-	# a firewall on this machine (phone pairing plan, 2026-12-16): say what to open, never change it from here
-	if systemctl is-active --quiet ufw 2>/dev/null || grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then
+	elif ((remote_on)); then echo "  This is plain http: anyone on the network can read it. --access lan adds a certificate."; fi
+	[[ " $tunnels " == *" tailscale "* ]] && echo "  Tailscale (the *.ts.net address): works from anywhere on a phone with the Tailscale app signed in to your tailnet. Free for personal use only."
+	[[ " $tunnels " == *" cloudflare "* ]] && echo "  Cloudflare (https://$(envval .env CF_HOSTNAME)): on the internet; the phone signs in with Cloudflare Access (your email, a one-time PIN), then pairs."
+	# a firewall on this machine (phone pairing plan, 2026-12-16): say what to open, never change it from here (only the published LAN port needs it)
+	if ((remote_on == 0)); then :
+	elif systemctl is-active --quiet ufw 2>/dev/null || grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then
 		echo "  ufw is on. Docker usually publishes ports past ufw's rules, so phones may reach port $rpo already; if one cannot: sudo ufw allow $rpo/tcp"
 	elif systemctl is-active --quiet firewalld 2>/dev/null; then
 		echo "  firewalld is on. If a phone cannot reach port $rpo: sudo firewall-cmd --permanent --add-port=$rpo/tcp && sudo firewall-cmd --reload"

@@ -17,8 +17,8 @@ Originally written by Sean Kulinski for his own server; adapted and packaged by 
 
 **build is a remote shell.** Anyone who can open its page can make Claude run commands as the user build runs as, and
 chats run with permission prompts skipped. There is **no danger list** in this release: nothing stops a destructive
-command except Claude's own judgement. Never expose it to the internet; keep it on localhost, your LAN or a VPN/tailnet,
-behind the allowlists described in [SECURITY.md](SECURITY.md).
+command except Claude's own judgement. Never expose port 3009; keep it on localhost. Phones use a separate login-only port with
+pairing, on your LAN, your tailnet, or (the one internet path) a Cloudflare Tunnel behind an Access login: [SECURITY.md](SECURITY.md).
 
 ## Install
 
@@ -136,7 +136,29 @@ all (another network, the machine asleep, or a firewall: the installer prints wh
 again keeps the bind address, the mode and the paired devices; `--bind` / `--access lan` also work on an existing install, which is how an
 install that was published by hand is moved over. In host mode a paired phone can run commands as you: pair only your own devices. Details:
 [docs/windows.md](docs/windows.md).
-For a private network, a tailnet (Tailscale, Headscale) plus DNS-01 certificates works well.
+#### From anywhere: Tailscale or Cloudflare Tunnel (`--tailscale`, `--cloudflare`)
+
+Two opt-in sidecars, off by default, either one beside the LAN setup or on its own. Both reach only the login-only port, and every
+device still pairs with a code from this machine.
+
+| | `--tailscale` | `--cloudflare` |
+|---|---|---|
+| Suggested for | personal installs | work installs |
+| Cost | Tailscale's free plan is for **personal use only** | free for business use; needs a domain on Cloudflare |
+| Reachable from | your tailnet only, anywhere | the internet, behind a Cloudflare Access login |
+| On the phone | the Tailscale app, signed in to your tailnet | a browser: sign in with Access (your email, a one-time PIN), then pair |
+| Certificate | a real `*.ts.net` one, nothing to trust | a real one for your hostname |
+
+```bash
+./install.sh --tailscale        # prints a link once to add build to your tailnet; needs MagicDNS + HTTPS certificates on
+./install.sh --cloudflare --cloudflare-host build.example.com --cloudflare-team TEAM --cloudflare-aud TAG   # asks for the tunnel token
+```
+
+Cloudflare needs four things from its dashboard first (the installer prints the steps when one is missing): a tunnel and its token,
+a public hostname pointing at `http://build:3011`, an Access application for that hostname that allows only your email with a one-time
+PIN, and that application's audience tag plus your team name. build checks the Access login on every request through the tunnel and
+refuses anything without it. The token is kept in `tunnel.env`, which only the tunnel container reads; the installer also checks that the hostname asks for the Access login first. `--no-tailscale` /
+`--no-cloudflare` turn them off again.
 
 ## Configure
 

@@ -13,3 +13,4 @@ claude-home
 workspace
 .env
 app/test
+tunnel.env

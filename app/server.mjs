@@ -75,7 +75,7 @@ import { Board } from './lib/board.mjs';
 import { Search, tokens } from './lib/search.mjs';
 import { findConcierge, updateNote, finalAnswer, sendThought } from './lib/concierge.mjs'; import { makeFind } from './lib/find.mjs'; import { semanticFor, semRow } from './lib/semantic.mjs'; import { ConciergeNotes, followRow } from './lib/concierge-notes.mjs';
 import { appLinkInit, sawApp, chatLink, appInUse } from './lib/applink.mjs'; import { openDoor } from './lib/ctl-tokens.mjs';
-import { ctlTcp, MINUTES_MODELS, isLive, tunnelConfig, desktopConfig, remoteConfig, DIRECT_ALLOW as DIRECT, PUBLIC_ORIGIN, PUSH_SUBJECT, SHARE_ORIGIN, PROXY_GATE, REMOTE_PORT, REMOTE_PUBLISHED_PORT, REMOTE_URLS, REMOTE_ALLOW, REMOTE_TRUSTED_PROXY, REMOTE_BIND, LAN_HOST, LOCAL_CA_ORIGIN, ALLOWED_HOSTS, IN_DOCKER, directAllowWarning, VAULT_SUDO_POLL_MS, widgetConfig, unifiedpushConfig, THOUGHT_CONCIERGE, BUILD_VERSION, UPDATE_CHANNEL } from './lib/config.mjs';
+import { ctlTcp, MINUTES_MODELS, isLive, tunnelConfig, desktopConfig, remoteConfig, DIRECT_ALLOW as DIRECT, PUBLIC_ORIGIN, PUSH_SUBJECT, SHARE_ORIGIN, PROXY_GATE, REMOTE_PORT, REMOTE_PUBLISHED_PORT, REMOTE_URLS, REMOTE_ALLOW, REMOTE_TRUSTED_PROXY, REMOTE_BIND, LAN_HOST, LOCAL_CA_ORIGIN, COMPOSE_PROFILES, CLOUDFLARE_PROXY, CF_ACCESS, ALLOWED_HOSTS, IN_DOCKER, directAllowWarning, VAULT_SUDO_POLL_MS, widgetConfig, unifiedpushConfig, THOUGHT_CONCIERGE, BUILD_VERSION, UPDATE_CHANNEL } from './lib/config.mjs';
 import { hostStats } from './lib/hoststats.mjs'; import { startWallPower, powerRatePut } from './lib/wallpower.mjs'; // wall power from Home Assistant beside the meters (off unless WALL_POWER_* are set)
 import { vizSnapshot, NetLedger } from './lib/viz.mjs';
 import { History } from './lib/vizhist.mjs';
@@ -85,7 +85,7 @@ import { Follows } from './lib/follows.mjs';
 import { makeJobs, NAME_RE as JOB_NAME } from './lib/jobs-backend.mjs';
 import { Terminals, NAME_RE as TERM_NAME } from './lib/term.mjs';
 import { Desktops, ID_RE as DESK_ID } from './lib/desktop.mjs'; import { TunnelDesk } from './lib/tunnel-desk.mjs'; import { Remotes } from './lib/remoteconnect.mjs';
-import { bridge as wsBridge, refuse as wsRefuse } from './lib/wsbridge.mjs'; import { allowed as ipAllowed, isLoopback } from './lib/ipallow.mjs'; import { makeHostCheck, localOnlyRefused, hostGuard } from './lib/host-check.mjs'; import { Devices } from './lib/devices.mjs'; import { remoteAccess, listenRemote, pairUrls, pairReach, pairBlocker, trustedProxyWarnings } from './lib/remote-access.mjs'; import { localCa } from './lib/local-ca.mjs'; import { devicesRoutes } from './routes/devices.mjs'; // remote access (docs/features/remote-access.md)
+import { bridge as wsBridge, refuse as wsRefuse } from './lib/wsbridge.mjs'; import { allowed as ipAllowed, isLoopback } from './lib/ipallow.mjs'; import { makeHostCheck, localOnlyRefused, hostGuard } from './lib/host-check.mjs'; import { Devices } from './lib/devices.mjs'; import { remoteAccess, listenRemote, pairUrls, pairReach, pairBlocker, trustedProxyWarnings } from './lib/remote-access.mjs'; import { localCa } from './lib/local-ca.mjs'; import { cfGate } from './lib/cf-access.mjs'; import { devicesRoutes } from './routes/devices.mjs'; // remote access (docs/features/remote-access.md)
 import { Shares, Suggestions, shareHandler, shareFiles } from './lib/share.mjs'; import { ShareItems, Audit } from './lib/share-items.mjs'; import { shareItemRoutes } from './routes/share-items.mjs'; // links to one reply or one file (Ben, 2026-12-10)
 import { ShareDesks } from './lib/share-desk.mjs';
 import { Tools, makeProbe } from './lib/tools.mjs';
@@ -188,7 +188,7 @@ const VENDOR = { 'marked.js': 'marked/lib/marked.umd.js', 'purify.js': 'dompurif
 
 const auth = new Auth({ file: path.join(DATA, 'auth.json') });
 const devices = new Devices({ file: path.join(DATA, 'devices.json'), log: (m) => console.log(m) }); // paired devices for the remote listener (lib/devices.mjs)
-const RA = remoteAccess({ devices, trusted: REMOTE_TRUSTED_PROXY, allow: REMOTE_ALLOW }); // the remote listener's admission (lib/remote-access.mjs)
+const RA = remoteAccess({ devices, trusted: REMOTE_TRUSTED_PROXY, allow: REMOTE_ALLOW }), cfa = cfGate({ peer: CLOUDFLARE_PROXY, trusted: REMOTE_TRUSTED_PROXY, ...CF_ACCESS }); // the remote listener's admission (lib/remote-access.mjs); the Cloudflare Tunnel option: Access must have signed what comes from cloudflared (Ben, 2026-12-18; lib/cf-access.mjs)
 if (directAllowWarning()) console.warn(directAllowWarning()); trustedProxyWarnings({ trusted: REMOTE_TRUSTED_PROXY, direct: DIRECT, inDocker: IN_DOCKER }).then((ws) => ws.forEach((w) => console.warn(w)));
 // PUSH_STUB_FILE (tests only): write notifications to a file instead of calling Apple/Google.
 const pushStub = process.env.PUSH_STUB_FILE ? async (sub, payload) => fs.appendFile(process.env.PUSH_STUB_FILE, JSON.stringify({ endpoint: sub.endpoint, payload: JSON.parse(payload) }) + '\n') : undefined;
@@ -517,7 +517,7 @@ const ROUTES = new Routes([
 	...conciergeRoutes({ chat, store, board, ACCOUNTS, SCRATCH }),
 	...followsRoutes({ chat, store, follows, UUID, prefsLoad }),
 	...filesRoutes({ chat, DATA, HOME, PROJECTS, DEFAULT_ACCOUNT, UUID, REAL, FILE_ROOTS, FILE_RULES, HIDDEN }),
-	...appRoutes({ auth, self: (req, who) => RA.self(req, who), macDir: path.join(DATA, 'mac-app') }), ...devicesRoutes({ devices, remotePort: () => (remoteServer?.listening ? REMOTE_PORT : 0), urls: () => pairUrls({ urls: REMOTE_URLS, port: REMOTE_PORT, host: HOST, inDocker: IN_DOCKER }), reach: pairReach({ urls: REMOTE_URLS, port: REMOTE_PORT, inDocker: IN_DOCKER, publishedPort: REMOTE_PUBLISHED_PORT, tls: REMOTE_TRUSTED_PROXY.length > 0 }) , blocker: pairBlocker({ inDocker: IN_DOCKER, bind: REMOTE_BIND, host: HOST }), ca: localCa({ origin: LOCAL_CA_ORIGIN || (REMOTE_TRUSTED_PROXY[0] ? `https://${REMOTE_TRUSTED_PROXY[0]}` : ''), host: LAN_HOST }) }),
+	...appRoutes({ auth, self: (req, who) => RA.self(req, who), macDir: path.join(DATA, 'mac-app') }), ...devicesRoutes({ devices, remotePort: () => (remoteServer?.listening ? REMOTE_PORT : 0), urls: () => pairUrls({ urls: REMOTE_URLS, port: REMOTE_PORT, host: HOST, inDocker: IN_DOCKER }), reach: pairReach({ urls: REMOTE_URLS, port: REMOTE_PORT, inDocker: IN_DOCKER, publishedPort: REMOTE_PUBLISHED_PORT, tls: REMOTE_TRUSTED_PROXY.length > 0 }) , blocker: pairBlocker({ inDocker: IN_DOCKER, bind: REMOTE_BIND, host: HOST, profiles: COMPOSE_PROFILES }), ca: localCa({ origin: LOCAL_CA_ORIGIN || (REMOTE_TRUSTED_PROXY[0] ? `https://${REMOTE_TRUSTED_PROXY[0]}` : ''), host: LAN_HOST }) }),
 	...sessionsRoutes({ chat, store, sections, auth, wakes, watcher, records, bgReplies, UUID, defaults, moveRoots: { home: HOME, projects: PROJECTS, scratch: SCRATCH, refresh: () => (PROJ.flight ? refreshProjects().then(refreshProjects) : refreshProjects()) }, pageVersion, HISTORY_TAIL, historyCut, LOCK_LOCAL,
 		// defined further down the file (the table is built first): looked up when a request needs them
 		suggestions: { get: (...a) => suggestions.get(...a), pending: (...a) => suggestions.pending(...a), settle: (...a) => suggestions.settle(...a), claim: (...a) => suggestions.claim(...a), release: (...a) => suggestions.release(...a) },
@@ -626,7 +626,7 @@ const CTL_WHO = { ip: 'ctl-socket', ok: true, local: true, ctl: true }; const do
 // the two Shortcut paths: a valid bearer is mandatory for every caller that is not a process on this box (architecture review, 2026-11-25)
 const handle = (req, res) => {
 	const deny = (status, msg) => { res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', ...(req.socket.server === remoteServer ? { connection: 'close' } : {}) }); res.end(msg); }; // a refusal on the remote port ends its connection
-	try {
+	try { if (req.socket.server === remoteServer && cfa.http(req, deny, () => handle(req, res))) return; // through the Cloudflare Tunnel: Access must have signed it, before anything else
 	const dg = door.gate(req); if (dg?.status) return deny(dg.status, dg.msg); const who = dg ? door.who : req.socket.server === ctlServer ? CTL_WHO : req.socket.server === remoteServer ? RA.caller(req, res) : caller(req); // dg: the TCP door (Windows host mode): Host check + the chat's token, else null (lib/ctl-tokens.mjs)
 	// parsed once: `//` and the like make new URL throw, which used to escape the listener and exit the process
 	let url; try { url = new URL(req.url, 'http://x'); } catch { return deny(400, 'bad URL\n'); }
@@ -665,7 +665,7 @@ server.requestTimeout = 3 * 3600_000;
 const onUpgrade = async (req, socket, head) => {
 	socket.on('error', () => {});
 	let gone = false; socket.once('close', () => { gone = true; }); // it may leave while ensure() waits (an attach display's server starting)
-	try {
+	try { const cfNo = req.socket.server === remoteServer ? await cfa.ws(req) : null; if (cfNo) return wsRefuse(socket, cfNo.status, cfNo.why); // the Cloudflare Tunnel first, while X-Forwarded-For is still there (lib/cf-access.mjs)
 		const who = req.socket.server === remoteServer ? RA.caller(req) : caller(req), badHost = hostRefused(req, who);
 		let url; try { url = new URL(req.url, 'http://x'); } catch { return wsRefuse(socket, 400, 'bad URL'); }
 		if (badHost) { console.warn(`[denied host] ${String(req.headers.host).slice(0, 80)} WS ${url.pathname}`); return wsRefuse(socket, 403, badHost); }

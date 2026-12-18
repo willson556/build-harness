@@ -34,6 +34,18 @@
 #                         0.0.0.0 for every interface (the -Access lan default), so a phone can reach it. Port 3009 stays on
 #                         127.0.0.1 whatever this says. Without -Access lan the remote port is plain http: fine on a network you
 #                         trust, not on public Wi-Fi. Applies to a kept .env too. -Bind 127.0.0.1 turns remote access off again.
+#   -Tailscale            also reach build from anywhere on your tailnet: a Tailscale sidecar joins it (you approve it once in the
+#                         browser) and serves https://<name>.<tailnet>.ts.net with a real certificate. Free for PERSONAL use only.
+#                         Needs MagicDNS and HTTPS certificates on in the tailnet's admin console. Devices still pair. -NoTailscale removes it.
+#   -TailscaleName NAME   its machine name on the tailnet (default build-<this PC's name>)
+#   -Cloudflare           also reach build from the internet through a Cloudflare Tunnel behind a Cloudflare Access login (free for
+#                         business use). Needs -CloudflareHost, -CloudflareTeam, -CloudflareAud and the tunnel token (asked for, or
+#                         $env:TUNNEL_TOKEN; kept in tunnel.env, which only the tunnel container reads); the steps in the Cloudflare
+#                         dashboard are in docs\windows.md and printed when something is missing. build refuses anything through the tunnel that Access did not sign. Devices still pair.
+#                         -NoCloudflare removes it.
+#   -CloudflareHost NAME  the tunnel's public hostname (build.example.com)
+#   -CloudflareTeam TEAM  the Cloudflare Zero Trust team name (TEAM.cloudflareaccess.com)
+#   -CloudflareAud TAG    the Access application's Application Audience (AUD) tag
 #   -LanHost HOST         -Access lan: one more name for the certificate and the QR codes, listed first (a DNS name the office gives
 #                         this PC, say; kept for later runs, -LanHost none forgets it), or the address to use this time. With -Bind ADDR:
 #                         the one name or address the phone opens.
@@ -66,7 +78,9 @@ param(
   [string]$Domain = "", [string]$Allow = "", [switch]$Voice, [string]$Name = "",
   [int]$Port = 0, [string]$Owner = "", [string]$Tag = "", [switch]$Build, [switch]$LocalImages,
   [string]$ClaudeBin = "", [switch]$Force, [switch]$Now, [int]$Wait = 45, [switch]$DryRun, [switch]$Down,
-  [string]$Channel = "", [string]$Version = "", [string]$Dir = "", [switch]$InsecureNoVerify
+  [string]$Channel = "", [string]$Version = "", [string]$Dir = "", [switch]$InsecureNoVerify,
+  [switch]$Tailscale, [switch]$NoTailscale, [string]$TailscaleName = "",
+  [switch]$Cloudflare, [switch]$NoCloudflare, [string]$CloudflareHost = "", [string]$CloudflareTeam = "", [string]$CloudflareAud = ""
 )
 # ---------- one-line install: when this file is not inside a release bundle (irm | iex, or the file on its own) ----------
 # $PSScriptRoot is empty when the text comes from iex or a script block, and a bundle has compose.yaml next to install.ps1.
@@ -269,7 +283,7 @@ if (-not $PSScriptRoot -or -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot
   $global:LASTEXITCODE = @(Invoke-Bootstrap $PSBoundParameters)[-1]
   Remove-Item function:Invoke-Bootstrap -ErrorAction SilentlyContinue
   # under iex the param() variables are in the user's session: take them out again (some are typed)
-  foreach ($__n in @("HostMode", "Sandboxed", "History", "Access", "Bind", "LanHost", "Domain", "Allow", "Voice", "Name", "Port", "Owner", "Tag", "Build", "LocalImages", "ClaudeBin", "Force", "Now", "Wait", "DryRun", "Down", "Channel", "Version", "Dir")) { Remove-Variable -Name $__n -Scope 0 -ErrorAction SilentlyContinue }
+  foreach ($__n in @("HostMode", "Sandboxed", "History", "Access", "Bind", "LanHost", "Domain", "Allow", "Voice", "Name", "Port", "Owner", "Tag", "Build", "LocalImages", "ClaudeBin", "Force", "Now", "Wait", "DryRun", "Down", "Channel", "Version", "Dir", "Tailscale", "NoTailscale", "TailscaleName", "Cloudflare", "NoCloudflare", "CloudflareHost", "CloudflareTeam", "CloudflareAud")) { Remove-Variable -Name $__n -Scope 0 -ErrorAction SilentlyContinue }
   if ($PSScriptRoot) { exit $global:LASTEXITCODE }   # run as a file: the exit code says how it went; never exit under iex or a script block
   Remove-Variable -Name __n -ErrorAction SilentlyContinue
   return
@@ -358,7 +372,7 @@ function Set-Var($key, $value) {  # replace the first KEY= (or commented #KEY=) 
 function Save-Env {
   if ($DryRun) {
     Write-Host "--- .env would be:"
-    $script:EnvLines | Where-Object { $_ -notmatch '^\s*(#|$)' } | ForEach-Object { if ($_ -match '^BUILD_RUNNER_TOKEN=') { "BUILD_RUNNER_TOKEN=(hidden)" } else { $_ } }
+    $script:EnvLines | Where-Object { $_ -notmatch '^\s*(#|$)' } | ForEach-Object { if ($_ -match '^BUILD_RUNNER_TOKEN=') { "BUILD_RUNNER_TOKEN=(hidden)" } elseif ($_ -match '^TUNNEL_TOKEN=.') { "TUNNEL_TOKEN=(hidden)" } else { $_ } }
     return
   }
   # a backup only when .env really changes: .env.bak is the one before this change, .env.bak.1 the one before that (two at most:
@@ -474,6 +488,135 @@ function Note-PublicNetworks {   # a network Windows calls Public keeps phones o
   foreach ($n in $pub) { Warn "the network '$($n.Name)' ($($n.InterfaceAlias)) is marked Public, so phones on it cannot reach build (on purpose: Public networks stay closed). If it is your home or office network, make it Private: Settings -> Network & internet -> $($n.InterfaceAlias) -> Network profile type -> Private." }
 }
 
+# ---------- REMOTE_URLS and REMOTE_TRUSTED_PROXY shared by the LAN setup and the tunnels (2026-12-18) ----------
+# REMOTE_URLS: the LAN addresses first, then the tunnels' (a *.ts.net name, the Cloudflare hostname), so setting one never drops the other.
+function Test-TunnelUrl([string]$u) { $cf = Get-Var "CF_HOSTNAME"; return ($u -match '^https://[^/]+\.ts\.net(:\d+)?$' -or ($cf -and $u -eq "https://$cf")) }
+function Set-Urls($lan) {   # the LAN part of REMOTE_URLS; the tunnel URLs already there are kept after it
+  $keep = @((Get-Var "REMOTE_URLS") -split ',' | Where-Object { $_ -and (Test-TunnelUrl $_) })
+  Set-Var "REMOTE_URLS" ((@($lan) + $keep | Where-Object { $_ } | Select-Object -Unique) -join ',')
+}
+function Set-TunnelUrl([string]$old, [string]$new) {   # replace one tunnel URL (or add or drop it), the rest kept in order
+  $l = @((Get-Var "REMOTE_URLS") -split ',' | Where-Object { $_ -and $_ -ne $old -and $_ -ne $new })
+  if ($new) { $l += $new }
+  Set-Var "REMOTE_URLS" ($l -join ',')
+}
+function Add-Proxy([string]$ip, [bool]$first) {   # into REMOTE_TRUSTED_PROXY (the lan Caddy first: build reads its CA from the first entry)
+  $l = @((Get-Var "REMOTE_TRUSTED_PROXY") -split ',' | Where-Object { $_ -and $_ -ne $ip })
+  Set-Var "REMOTE_TRUSTED_PROXY" ((@($(if ($first) { @($ip) + $l } else { $l + @($ip) }))) -join ',')
+}
+function Remove-Proxy([string]$ip) { Set-Var "REMOTE_TRUSTED_PROXY" ((@((Get-Var "REMOTE_TRUSTED_PROXY") -split ',' | Where-Object { $_ -and $_ -ne $ip })) -join ',') }
+
+# ---------- Tailscale and Cloudflare Tunnel (Ben, 2026-12-18: "Both, as options"; neither on by default) ----------
+# Both carry phones to build's login-only remote port (3011) only; devices still pair (Ben's card, 2026-12-18). Tailscale: free for personal
+# use only; Cloudflare: free for business use, on the internet behind an Access login that build itself checks (lib/cf-access.mjs).
+$CfSteps = @"
+  Cloudflare Tunnel setup (Cloudflare dashboard, Zero Trust):
+    1. Networks -> Tunnels -> Create a tunnel -> Cloudflared, name it, pick Docker, and copy the token (the long text after --token).
+    2. In the tunnel: Public hostname -> your hostname (e.g. build.example.com) -> Service: HTTP, URL: build:3011 (build's login-only port).
+    3. Access -> Applications -> Add -> Self-hosted, for that hostname. Policy: Allow, Include: Emails, your email address; login
+       method: One-time PIN. Copy the application's "Application Audience (AUD) Tag".
+    4. Your team name is the TEAM in TEAM.cloudflareaccess.com (Settings -> Custom Pages, or the Access login page's address).
+  Then: .\install.ps1 -Cloudflare -CloudflareHost <hostname> -CloudflareTeam <team> -CloudflareAud <tag>   (it asks for the token)
+"@
+function Apply-Tunnels {
+  if ($Tailscale -and $NoTailscale) { Fail "-Tailscale and -NoTailscale together: pick one" }
+  if ($Cloudflare -and $NoCloudflare) { Fail "-Cloudflare and -NoCloudflare together: pick one" }
+  if ($Tailscale) {
+    $n = $TailscaleName; if (-not $n) { $n = Get-Var "TS_HOSTNAME" }
+    if (-not $n) { $pc = ""; try { $pc = [System.Net.Dns]::GetHostName() } catch { }; if (-not $pc) { $pc = $env:COMPUTERNAME }; $n = "build-" + (($pc.ToLower() -split '\.')[0]) }
+    $n = ($n.ToLower() -replace '[^a-z0-9-]', '-').Trim('-'); if ($n.Length -gt 63) { $n = $n.Substring(0, 63).Trim('-') }
+    if (-not $n) { Fail "-TailscaleName: give a machine name of letters, digits and dashes" }
+    Set-Var "TS_HOSTNAME" $n; Set-Profile "tailscale" $true; Add-Proxy "172.29.88.249" $false
+    Note "Tailscale: build joins your tailnet as '$n' after it starts (free for personal use only)."
+  } elseif ($NoTailscale) {
+    Set-Profile "tailscale" $false; Remove-Proxy "172.29.88.249"
+    foreach ($u in @((Get-Var "REMOTE_URLS") -split ',' | Where-Object { $_ -match '\.ts\.net(:\d+)?$' })) { Set-TunnelUrl $u "" }
+    Note "Tailscale: off (its login stays in the tailscale-state volume; remove the machine in the Tailscale admin console too)."
+  }
+  if ($Cloudflare) {
+    $oldHost = Get-Var "CF_HOSTNAME"
+    $h = $CloudflareHost; if (-not $h) { $h = $oldHost }; $h = ([string]$h).ToLower().Trim() -replace '^https?://', '' -replace '/.*$', ''
+    $t = $CloudflareTeam; if (-not $t) { $t = Get-Var "CF_ACCESS_TEAM" }; $t = ([string]$t).ToLower().Trim() -replace '^https?://', '' -replace '\.cloudflareaccess\.com.*$', ''
+    $a = $CloudflareAud; if (-not $a) { $a = Get-Var "CF_ACCESS_AUD" }; $a = ([string]$a).Trim()
+    $missing = @(); if (-not $h) { $missing += "-CloudflareHost" }; if (-not $t) { $missing += "-CloudflareTeam" }; if (-not $a) { $missing += "-CloudflareAud" }
+    if ($missing.Count) { Write-Host $CfSteps; Fail "-Cloudflare needs $($missing -join ', ') (steps above)" }
+    if (-not (Test-DnsName $h) -or $h -notmatch '\.') { Fail "-CloudflareHost takes the tunnel's public hostname (build.example.com), not '$h'" }
+    if ($t -notmatch '^[a-z0-9-]{1,63}$') { Fail "-CloudflareTeam takes the team name (the TEAM in TEAM.cloudflareaccess.com), not '$t'" }
+    if ($a -notmatch '^[A-Za-z0-9]{16,128}$') { Fail "-CloudflareAud takes the Access application's Application Audience (AUD) tag (letters and digits), not '$a'" }
+    # the token lives in tunnel.env, read by the cloudflared container only: never in .env, which build's own container gets (review, 2026-12-18)
+    $tf = Join-Path $Here "tunnel.env"; $tok = $env:TUNNEL_TOKEN
+    if (-not $tok -and (Test-Path $tf)) { foreach ($l in [System.IO.File]::ReadAllLines($tf)) { if ($l -match '^TUNNEL_TOKEN=(.+)$') { $tok = $Matches[1] } } }
+    if (-not $tok) { $tok = Get-Var "TUNNEL_TOKEN" }   # an earlier test build kept it in .env: moved out below
+    if (-not $tok -and -not $DryRun) {
+      $sec = Read-Host -AsSecureString "Cloudflare tunnel token (from step 1; it is not shown)"
+      $tok = (New-Object System.Net.NetworkCredential("", $sec)).Password
+    }
+    $tok = ([string]$tok).Trim()
+    if (-not $DryRun -and $tok -notmatch '^[A-Za-z0-9+/=_-]{40,}$') { Write-Host $CfSteps; Fail "that does not look like a tunnel token (the long text after --token in step 1)" }
+    Set-Var "CF_HOSTNAME" $h; Set-Var "CF_ACCESS_TEAM" $t; Set-Var "CF_ACCESS_AUD" $a; if (Get-Var "TUNNEL_TOKEN") { Set-Var "TUNNEL_TOKEN" "" }
+    if ($tok -and -not $DryRun) { [System.IO.File]::WriteAllText($tf, "TUNNEL_TOKEN=$tok`n", (New-Object System.Text.UTF8Encoding($false))) }
+    if ($DryRun) { Write-Host "+ write tunnel.env (TUNNEL_TOKEN, hidden; read only by the cloudflared container)" }
+    Set-Var "CLOUDFLARE_PROXY" "172.29.88.248"; Set-Profile "cloudflare" $true; Add-Proxy "172.29.88.248" $false
+    Set-TunnelUrl $(if ($oldHost) { "https://$oldHost" } else { "" }) "https://$h"
+    Note "Cloudflare Tunnel: https://$h, on the internet behind your Access login (build checks it on every request; devices still pair)."
+  } elseif ($NoCloudflare) {
+    $oldHost = Get-Var "CF_HOSTNAME"
+    if ($oldHost) { Set-TunnelUrl "https://$oldHost" "" }
+    Set-Profile "cloudflare" $false; Remove-Proxy "172.29.88.248"; Set-Var "CLOUDFLARE_PROXY" ""; Set-Var "CF_HOSTNAME" ""; if (Get-Var "TUNNEL_TOKEN") { Set-Var "TUNNEL_TOKEN" "" }
+    $tf = Join-Path $Here "tunnel.env"; if ((Test-Path $tf) -and -not $DryRun) { Remove-Item $tf -Force }
+    Note "Cloudflare Tunnel: off. Delete the tunnel in the Cloudflare dashboard too."
+  }
+}
+# after the start: join the tailnet (the login link once), turn on `tailscale serve` to build:3011, and add the *.ts.net name to REMOTE_URLS;
+# for Cloudflare, check the tunnel is connected and that Access answers before build (a request with no login must not reach build)
+function Start-Tunnels {
+  $pr = @((Get-Var "COMPOSE_PROFILES") -split ',')
+  if ($pr -contains "tailscale" -and ($Tailscale -or -not ((Get-Var "REMOTE_URLS") -match '\.ts\.net'))) {   # asked for now, or not joined yet
+    if ($DryRun) { Write-Host "+ docker compose exec tailscale tailscale status --json; tailscale serve --bg http://build:3011"; return }
+    $st = $null; $said = $false; $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalMinutes -lt 10) {
+      try { $st = ((docker compose exec -T tailscale tailscale status --json 2>$null) -join "`n") | ConvertFrom-Json } catch { $st = $null }
+      if ($st -and $st.BackendState -eq "Running") { break }
+      if ($st -and $st.AuthURL -and -not $said) { Write-Host ""; Write-Host "Tailscale: open this link once to add build to your tailnet (waiting up to 10 minutes):" -ForegroundColor White; Write-Host "    $($st.AuthURL)"; $said = $true }
+      Start-Sleep -Seconds 3
+    }
+    if (-not $st -or $st.BackendState -ne "Running") { Warn "Tailscale: build did not join the tailnet (state: $(if ($st) { $st.BackendState } else { 'no answer' })). Run .\install.ps1 -Tailscale again to get a new link."; return }
+    $out = (docker compose exec -T tailscale tailscale serve --bg http://build:3011 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+      Warn "Tailscale: could not turn on https for build. Turn on MagicDNS and HTTPS certificates for your tailnet (https://login.tailscale.com/admin/dns), then run .\install.ps1 -Tailscale again."
+      Write-Host ($out -split "`n" | Select-Object -First 6 | ForEach-Object { "    $_" } | Out-String); return
+    }
+    $name = ([string]$st.Self.DNSName).TrimEnd('.').ToLower()
+    if ($name -notmatch '^[a-z0-9.-]+\.ts\.net$') { Warn "Tailscale: build joined, but its tailnet name is '$name' (not a *.ts.net name): add it to REMOTE_URLS in .env by hand."; return }
+    $url = "https://$name"
+    if (@((Get-Var "REMOTE_URLS") -split ',') -notcontains $url) {
+      foreach ($u in @((Get-Var "REMOTE_URLS") -split ',' | Where-Object { $_ -match '\.ts\.net(:\d+)?$' })) { Set-TunnelUrl $u "" }
+      Set-TunnelUrl "" $url; Save-Env
+      docker compose up -d build *> $null   # build reads REMOTE_URLS at start (the QR codes and the Host check)
+    }
+    Note "Tailscale: $url serves build on your tailnet."
+  }
+  if ($pr -contains "cloudflare") {
+    $h = Get-Var "CF_HOSTNAME"
+    if ($DryRun) { Write-Host "+ check the tunnel is connected (docker compose logs cloudflared) and that https://$h asks for the Access login first"; return }
+    $ok = $false; for ($i = 0; $i -lt 20 -and -not $ok; $i++) { if ((docker compose logs cloudflared 2>&1 | Out-String) -match 'Registered tunnel connection') { $ok = $true } else { Start-Sleep -Seconds 3 } }
+    if (-not $ok) { Warn "Cloudflare Tunnel: not connected yet. Check the token: docker compose logs cloudflared"; return }
+    # HttpWebRequest, not Invoke-WebRequest: with redirects off it answers a 302 the same way in Windows PowerShell 5.1 and 7 (review, 2026-12-18)
+    $code = 0; $loc = ""
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+    try {
+      $rq = [System.Net.HttpWebRequest]::Create("https://$h/pair/"); $rq.AllowAutoRedirect = $false; $rq.Timeout = 15000
+      $rs = $rq.GetResponse(); $code = [int]$rs.StatusCode; $loc = [string]$rs.Headers["Location"]; $rs.Close()
+    } catch [System.Net.WebException] {
+      if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode; $loc = [string]$_.Exception.Response.Headers["Location"]; $_.Exception.Response.Close() }
+    } catch { }
+    if ($code -ge 300 -and $code -lt 400 -and $loc -match 'cloudflareaccess\.com') { Note "Cloudflare Tunnel: https://$h asks for the Access login first, as it should." }
+    elseif ($code -eq 403) { Warn "Cloudflare Tunnel: https://$h reached build WITHOUT an Access login (build refused it). Add the Access application for that hostname (step 3):"; Write-Host $CfSteps }
+    elseif ($code -eq 0) { Warn "Cloudflare Tunnel: this PC could not open https://$h (no answer, or its name does not resolve yet). Check the tunnel's public hostname (step 2), then run .\install.ps1 -Cloudflare again to re-check." }
+    else { Warn "Cloudflare Tunnel: https://$h answered $code$(if ($loc) { " -> $loc" }). Check the public hostname (step 2) and the Access application (step 3)." }
+  }
+}
+
 function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what was asked for, so a re-run with no flags keeps everything
   $rport = Get-Var "BUILD_REMOTE_PORT"; if (-not $rport) { $rport = "3011" }
   $bport = Get-Var "BUILD_PORT"; if (-not $bport) { $bport = "3009" }
@@ -506,21 +649,21 @@ function Apply-Remote {   # reads $Bind, $Access, $LanHost; changes only what wa
       $h = $(if ($ip) { $ip } else { $names[0] })
       $list = @(@($(if ($ip) { $ip })) + @($names) | Where-Object { $_ })   # the address first (it works now), then the names
       Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" (($list | Where-Object { $_ -ne $h }) -join ' ')
-      Set-Var "REMOTE_URLS" (($list | ForEach-Object { "https://${_}:$rport" }) -join ',')
+      Set-Urls @($list | ForEach-Object { "https://${_}:$rport" })
     } else {
       # one address (-Bind ADDR): the certificate and the QR code are for it (or -LanHost); a new -Bind moves them, unless LAN_HOST was set apart by hand
       $h = $(if ($LanHost -eq "none") { "" } else { $LanHost })
       if (-not $h -and $Bind -and (-not $oldHost -or $oldHost -eq $oldBind -or $oldBind -eq "0.0.0.0")) { $h = $Bind }
       if (-not $h) { $h = $oldHost }; if (-not $h) { $h = $bindNow }
-      Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" ""; Set-Var "REMOTE_URLS" "https://${h}:$rport"
+      Set-Var "LAN_HOST" $h; Set-Var "LAN_NAMES" ""; Set-Urls @("https://${h}:$rport")
     }
     Set-Profile "lan" $true
     if ($files -contains "compose.remote.yaml") { Set-Files @($files | Where-Object { $_ -ne "compose.remote.yaml" }) }
-    Set-Var "REMOTE_TRUSTED_PROXY" "172.29.88.250"
+    Add-Proxy "172.29.88.250" $true
   } elseif ($Bind) {
     if ($files -notcontains "compose.remote.yaml") { Set-Files ($files + @("compose.remote.yaml")) }
     if ($Bind -eq "0.0.0.0") { Note "-Bind 0.0.0.0 listens on every interface; REMOTE_URLS is left as it is. Type the phone's address in the pairing sheet, or set REMOTE_URLS in .env." }
-    else { Set-Var "REMOTE_URLS" "http://${Bind}:$rport" }
+    else { Set-Urls @("http://${Bind}:$rport") }
   }
   if ($Bind -or $lan) {
     if ($bindNow -notmatch '^127\.') { Note "the remote port is published on ${bindNow}:$rport. It serves only the pairing page to a device that has not paired; pair from Settings -> Phones and other devices on this PC." }
@@ -698,6 +841,7 @@ if ($hostOn) {
 }
 
 if ($Bind -or $Access -eq "lan") { Apply-Remote }   # after the mode and history blocks: they set COMPOSE_FILE, this adds to it
+if ($Tailscale -or $NoTailscale -or $Cloudflare -or $NoCloudflare) { Apply-Tunnels }
 Save-Env
 if (-not $DryRun -and $NewEnv) { Say "Wrote .env" }
 
@@ -869,6 +1013,7 @@ try {
   if ($pendingSet) { Pending-Clear }
 }
 
+Start-Tunnels
 $origin = Get-Var "PUBLIC_ORIGIN"; if (-not $origin) { $origin = "http://localhost:$Port" }
 Write-Host ""
 Write-Host "build is running: $origin" -ForegroundColor Green
@@ -879,10 +1024,11 @@ Write-Host "  2. Read SECURITY.md: whoever can open this page can run commands a
 $ru = Get-Var "REMOTE_URLS"; $rb = Get-Var "BUILD_BIND"; $isLan = (((Get-Var "COMPOSE_PROFILES") -split ',') -contains "lan")
 $rpo = Get-Var "BUILD_REMOTE_PORT"; if (-not $rpo) { $rpo = "3011" }
 $remoteOn = ($rb -and $rb -notmatch '^127\.' -and $rb -ne "::1")
-if (-not $remoteOn -and ($isLan -or $Bind)) { Write-Host ""; Write-Host "Phones: the remote port is published on this PC only ($(if ($rb) { $rb } else { '127.0.0.1' })), so no phone can reach build. .\install.ps1 -Access lan opens it to your network." }
-if ($remoteOn) {
+$tunnels = @(@((Get-Var "COMPOSE_PROFILES") -split ',') | Where-Object { $_ -eq "tailscale" -or $_ -eq "cloudflare" })
+if (-not $remoteOn -and -not $tunnels.Count -and ($isLan -or $Bind)) { Write-Host ""; Write-Host "Phones: the remote port is published on this PC only ($(if ($rb) { $rb } else { '127.0.0.1' })), so no phone can reach build. .\install.ps1 -Access lan opens it to your network." }
+if ($remoteOn -or $tunnels.Count) {
   Write-Host ""
-  Write-Host "Phone or other device on your network:"
+  Write-Host "Phone or other device$(if ($tunnels.Count) { '' } else { ' on your network' }):"
   if ($ru) { foreach ($u in ($ru -split ',')) { Write-Host "    $u/pair/" } } else { Write-Host "    (no address set: type this PC's address in the pairing sheet, or set REMOTE_URLS in .env)" }
   Write-Host "  Pair it from Settings -> Phones and other devices -> Pair a device (open build on THIS PC): scan a QR code there with the"
   Write-Host "  phone's camera (the first that opens), or open one of these addresses on the phone and type the code."
@@ -899,7 +1045,9 @@ if ($remoteOn) {
       Write-Host "  The address is the one on this PC's default route. If that is a VPN's, give the network's address once: .\install.ps1 -Access lan -LanHost <address>."
     }
     elseif ($rb) { Write-Host "  Listening on $rb only: if this PC's address changes, phones lose it. .\install.ps1 -Access lan -Bind 0.0.0.0 follows the PC on every address." }
-  } else { Write-Host "  This is plain http: anyone on the network can read it. -Access lan adds a certificate." }
+  } elseif ($remoteOn) { Write-Host "  This is plain http: anyone on the network can read it. -Access lan adds a certificate." }
+  if ($tunnels -contains "tailscale") { Write-Host "  Tailscale (the *.ts.net address): works from anywhere on a phone with the Tailscale app signed in to your tailnet. Free for personal use only." }
+  if ($tunnels -contains "cloudflare") { Write-Host "  Cloudflare (https://$(Get-Var 'CF_HOSTNAME')): on the internet; the phone signs in with Cloudflare Access (your email, a one-time PIN), then pairs." }
   Write-Host "  After this PC restarts, Docker Desktop and build start only once someone signs in to Windows: until then a phone says it cannot reach the PC."
 }
 if ($remoteOn) { Set-Firewall $rpo $true ([bool]($Bind -or $Access -eq "lan")); Note-PublicNetworks }

@@ -1,4 +1,5 @@
 .env
+tunnel.env
 node_modules
 scratch/
 app/restart-check.sh

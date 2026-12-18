@@ -11,6 +11,13 @@ like SSH access to the account it runs as.
 - **Origin check and CSP.** State-changing requests must come from `PUBLIC_ORIGIN` (or `ORIGINS`), so other web pages on
   an allowed device cannot drive it.
 - **Passkey lock (optional).** Settings → Face ID lock: each device needs a passkey, renewed weekly.
+- **Phones: a login-only port.** Phones and other devices never use port 3009. They use a second port (3011) that serves
+  nothing but a pairing page until a device has paired once with a code made on this machine (Settings -> Phones and other
+  devices); a paired device can be removed there at any time. This holds for every way of reaching it: the LAN setup
+  (`--access lan`), Tailscale and Cloudflare Tunnel. Neither Tailscale's nor Cloudflare's login replaces pairing.
+- **Cloudflare Tunnel is checked by build itself.** With `--cloudflare` / `-Cloudflare`, build refuses every request through
+  the tunnel that does not carry a valid Cloudflare Access login for your Access application (team and audience set by the
+  installer). A tunnel whose hostname has no Access application in front therefore gets nothing, not even the pairing page.
 - **Container (sandboxed mode).** Chats see only the mounted folders. Host mode deliberately gives them your whole account.
 
 ## What does not
@@ -23,7 +30,11 @@ like SSH access to the account it runs as.
 
 ## Recommendations
 
-- Never publish the port to the internet. Keep build on localhost, your LAN, or a VPN/tailnet.
+- Never publish port 3009 to the internet or the LAN (the installers refuse to). For phones use the login-only port: on your
+  LAN (`--access lan`), on your tailnet (`--tailscale`, Tailscale's free plan is for personal use only), or on the internet
+  only through `--cloudflare`: a Cloudflare Tunnel to the login-only port, behind a Cloudflare Access policy that lets in only
+  your email (one-time PIN), with build checking the Access login on every request. Point the tunnel at `build:3011`, never 3009
+  (3009 refuses the tunnel anyway).
 - Keep `ALLOW_IPS` as narrow as you can (your phone's and laptop's addresses or your tailnet's range).
 - Turn on the passkey lock if more than one person can reach the network.
 - Run it as a user that does not hold secrets you would not hand to Claude.

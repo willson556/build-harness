@@ -88,7 +88,8 @@ export function pairUrls({ urls = [], port = 0, host = '', inDocker = false, ifa
 // only when BUILD_BIND names a non-loopback address (compose.remote.yaml or the lan profile); natively it listens on HOST. -> null when a
 // phone may reach it, else { why, fix }. It never stops pairing (someone may forward the port by hand): the sheet offers the code anyway.
 const LOOPBACK = /^(?:127\.|::1$|localhost$|\[::1\]$)/i;
-export function pairBlocker({ inDocker = false, bind = '', host = '' } = {}) {
+export function pairBlocker({ inDocker = false, bind = '', host = '', profiles = [] } = {}) {
+	if (profiles.includes('tailscale') || profiles.includes('cloudflare')) return null; // a sidecar carries phones to the remote port (2026-12-18)
 	if (inDocker) {
 		if (bind && !LOOPBACK.test(bind)) return null;
 		return { why: bind ? `The remote port is published on ${bind} only, so no other device can reach it.` : 'The remote port is not published on this PC’s network, so no phone can reach build yet.',
