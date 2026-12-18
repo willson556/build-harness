@@ -1,0 +1,15 @@
+// Generic settings for the macOS app; an install's own values go in Local.xcconfig beside this file (not in the public export).
+// xcconfig treats // as a comment, so a URL is written https:/$()/host.
+
+// the app's bundle id. With Apple Push it must be the bundle id the server's APNS_TOPIC names (the same App ID as the iPhone app works:
+// register it as a Universal App ID)
+BUILD_BUNDLE_ID = org.example.build
+DEVELOPMENT_TEAM =
+// the server a new install opens; empty = the app asks on first launch (and offers http:/$()/localhost:3009 for a local install)
+BUILD_DEFAULT_SERVER =
+// Sparkle's EdDSA public key (generate_keys); empty = no automatic updates
+SPARKLE_PUBLIC_KEY =
+BUILD_VERSION = 0.1.0
+BUILD_NUMBER = 1
+
+#include? "Local.xcconfig"

@@ -30,7 +30,7 @@ export function shortcutGroups(MAC) {
 		{ name: 'Anywhere', rows: [
 			['?  ⌃/', 'These shortcuts (⌃/ works while typing too); Enter runs the highlighted one', 'keys'],
 			[MAC ? '⌘K' : '⌃K', 'Quick thought and search: find chats, projects, files and meetings (↓ Enter opens, Tab its actions, ⌘Enter does the chosen action and opens that chat in its own window)', 'quick'],
-			[`${C}⇧N  ${ALT}⇧N`, 'Quick thought (the same box)', 'quick'],
+			[`${C}⇧N  ${ALT}⇧N`, 'New window: build on its home screen in a tabless window of its own (start or pick a chat there)', 'newwin'],
 			[`${C}N  ${ALT}N`, 'New chat in a project', 'newchat'],
 			[`${C}G  ${C}⇧F`, 'Search everything: the sidebar search box (chats, files you opened, files Claude touched, meetings)', 'search'],
 			[`${C}R`, 'Search all, archived chats too (⌃R in the box toggles)', 'searchall'],

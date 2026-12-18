@@ -17,7 +17,7 @@ export function askDeclineText(id, reason) {
 // the `resolved` event of a card that was not answered: declined (Claude was told), withdrawn by Claude, dismissed
 export function askDoneEv(a) {
 	if (a?.state === 'declined') return { cancelled: true, declined: true, ...(a.note ? { note: a.note } : {}) };
-	if (a?.state === 'withdrawn') return { cancelled: true, withdrawn: true, ...(a.reason ? { reason: a.reason } : {}) };
+	if (a?.state === 'withdrawn') return { cancelled: true, withdrawn: true, ...(a.reason ? { reason: a.reason } : {}), ...(a.by ? { by: a.by } : {}) }; // by 'build': not Claude (lib/stale-cards.mjs)
 	return { cancelled: true };
 }
 export function askAnswerText(id, questions, answers, annotations, note) {
@@ -27,7 +27,7 @@ export function askAnswerText(id, questions, answers, annotations, note) {
 // a form with several fields (request_secret fields) carries `fields` instead of path/multiline/replace; a one-secret form is unchanged
 const fieldCard = (x) => ({ label: x.label, note: x.note || '', placeholder: x.placeholder || '', ...(x.vault ? { vault: x.vault } : { path: x.path }), multiline: Boolean(x.multiline), replace: Boolean(x.replace), ...(x.replaced ? { replaced: true } : {}) });
 export const secretCard = (id, f) => ({ t: 'secret', reqId: id, label: f.label, note: f.note || '', ...(Array.isArray(f.fields) ? { fields: f.fields.map(fieldCard) }
-	: { ...(f.vault ? { vault: f.vault } : { path: f.path }), multiline: Boolean(f.multiline), replace: Boolean(f.replace), ...(f.passwords ? { passwords: true, site: f.site || '' } : {}) }), state: f.state, ...(f.replaced ? { replaced: true } : {}), ...(f.reason ? { reason: f.reason } : {}) });
+	: { ...(f.vault ? { vault: f.vault } : { path: f.path }), multiline: Boolean(f.multiline), replace: Boolean(f.replace), ...(f.passwords ? { passwords: true, site: f.site || '' } : {}) }), state: f.state, ...(f.replaced ? { replaced: true } : {}), ...(f.reason ? { reason: f.reason } : {}), ...(f.by ? { by: f.by } : {}) });
 export const SECRETS_KEPT = 40; // saved and cancelled forms kept for the transcript rebuild; the oldest go
 // The answers laid out the way Claude Code writes them into an AskUserQuestion tool result (2.1.274):
 // `"Q"="A" notes: …` per question, joined with ", ". Used when the result is written here (an overall note).
@@ -179,13 +179,13 @@ export async function cancelSecret(mgr, v, id) {
 // Claude withdraws a form Ben has not filled in (cancel_secret; Ben, 2026-11-30: "build agent should be able to cancel waiting
 // for secret prompt"). Like cancelSecret, but Claude is not told (it asked); a tool call still waiting on the form (wait_s, a
 // subagent's call) gets {state: 'withdrawn'}. False when it is not open; refused while Ben's value is being written.
-export function withdrawSecret(mgr, v, id, reason = '') {
+export function withdrawSecret(mgr, v, id, reason = '', { by } = {}) { // by 'build': build withdrew it, not Claude (lib/stale-cards.mjs)
 	const f = mgr.secretsOf(v.id)[id];
 	if (!f || f.state !== 'open') return false;
 	if (mgr.secretBusy?.has(id)) throw Object.assign(new Error(`${cap(USER_NAME)} is saving that form right now.`), { status: 409 });
 	const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-	mgr.store.upsertSession(v.id, { secrets: { ...mgr.secretsOf(v.id), [id]: { ...f, state: 'withdrawn', ...(why ? { reason: why } : {}), doneAt: Date.now() } } });
-	v.emit({ t: 'resolved', reqId: id, secret: 'withdrawn', cancelled: true, withdrawn: true, ...(why ? { reason: why } : {}) });
+	mgr.store.upsertSession(v.id, { secrets: { ...mgr.secretsOf(v.id), [id]: { ...f, state: 'withdrawn', ...(why ? { reason: why } : {}), ...(by ? { by } : {}), doneAt: Date.now() } } });
+	v.emit({ t: 'resolved', reqId: id, secret: 'withdrawn', cancelled: true, withdrawn: true, ...(why ? { reason: why } : {}), ...(by ? { by } : {}) });
 	mgr.secretWaits?.get(id)?.({ state: 'withdrawn' });
 	v.pushStatus(); mgr.pingFeed();
 	return true;
@@ -274,11 +274,11 @@ export function waitAsk(mgr, v, id, { ms = 0, signal } = {}) {
 	});
 }
 // Claude withdraws a card he has not answered yet (cancel_question); false when it is not open
-export function withdrawAsk(mgr, v, id, reason = '') {
+export function withdrawAsk(mgr, v, id, reason = '', { by } = {}) { // by 'build': build withdrew it, not Claude (lib/stale-cards.mjs)
 	const a = mgr.asksOf(v.id)[id];
 	if (!a || a.state !== 'open') return false;
 	const why = String(reason || '').trim().slice(0, 500);
-	const done = { ...a, state: 'withdrawn', ...(why ? { reason: why } : {}), doneAt: Date.now() };
+	const done = { ...a, state: 'withdrawn', ...(why ? { reason: why } : {}), ...(by ? { by } : {}), doneAt: Date.now() };
 	mgr.store.upsertSession(v.id, { asks: { ...mgr.asksOf(v.id), [id]: done } });
 	v.emit({ t: 'resolved', reqId: id, ...askDoneEv(done) });
 	v.askWaits?.get(id)?.resolve({ state: 'withdrawn' });

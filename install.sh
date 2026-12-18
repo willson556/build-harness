@@ -89,15 +89,15 @@ PEM
 		return 1
 	}
 	if [[ -z $version ]]; then
-		local iurl=$raw/releases.json; [[ $channel == stable ]] && iurl=$base/latest/download/releases.json
-		fetch "$iurl" >"$t/releases.json" 2>/dev/null || {
-			if [[ $channel == stable ]]; then echo "install: no stable release yet at $base (try --channel edge)" >&2; else echo "install: could not read the release list at $iurl" >&2; fi; exit 1; }
+		# one signed index on main for both channels (stable = channels.stable; releases are immutable once published, 2026-12-18)
+		local iurl=$raw/releases.json
+		fetch "$iurl" >"$t/releases.json" 2>/dev/null || { echo "install: could not read the release list at $iurl" >&2; exit 1; }
 		# a missing signature file is as bad as a wrong one
 		fetch "$iurl.sig" >"$t/releases.json.sig" 2>/dev/null || : >"$t/releases.json.sig"
 		verify_sig "$t/releases.json" "$t/releases.json.sig" || { echo "install: the release list $iurl is not signed by a trusted release key: not installing from it" >&2; exit 1; }
 		# releases.json is written pretty-printed by release-lib.mjs (one "key": "value" per line), which this reads without jq
 		version=$(sed -n "s/^ *\"$channel\": *\"\([^\"]*\)\".*/\1/p" "$t/releases.json" | head -1)
-		[[ -n $version ]] || { echo "install: the $channel channel has no release yet" >&2; exit 1; }
+		[[ -n $version ]] || { if [[ $channel == stable ]]; then echo "install: the stable channel has no release yet (try --channel edge)" >&2; else echo "install: the $channel channel has no release yet" >&2; fi; exit 1; }
 	fi
 	[[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || { echo "install: odd version '$version'" >&2; exit 1; }
 	n=build-$version.tar.gz; url=$base/download/v$version

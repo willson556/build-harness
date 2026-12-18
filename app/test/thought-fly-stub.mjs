@@ -33,7 +33,7 @@ async function setup(kind, extra = {}) {
 	await page.goto(stub.url(kind === 'phone' ? `#/s/${CH.id}` : '#/')); await page.waitForSelector('#input'); await sleep(800);
 	return { page, stub, st, close: () => c.close() };
 }
-const openThought = async (page) => { await page.keyboard.press('Control+Shift+N'); await page.waitForSelector('#sheet:not([hidden]) textarea.thought', { timeout: 5000 }); await sleep(350); }; // ⌃⇧N: from anywhere, over a sheet too
+const openThought = async (page) => { await page.keyboard.press('Control+KeyK'); await page.waitForSelector('#sheet:not([hidden]) textarea.thought', { timeout: 5000 }); await sleep(350); }; // ⌃K: from anywhere, over a sheet too
 // what the layer is doing right now: the ghost's text, the ring's box, every animation's end, any transform keyframes
 const layer = (page) => page.evaluate(() => {
 	const L = document.querySelector('.tfly'); if (!L) return null;

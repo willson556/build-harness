@@ -74,7 +74,7 @@ try {
 		await sleep(3300);
 		const polls = calls(m, /\/subagent$/).length;
 		check(`${kind}: it polls again while open`, polls >= 2, String(polls));
-		await page.keyboard.press('Control+Shift+N'); await sleep(300);
+		await page.keyboard.press('Control+KeyK'); await sleep(300);
 		check(`${kind}: Quick thought replaces it`, (await page.locator('#sheet .thoughtsheet').count()) === 1);
 		const n1 = calls(m, /\/subagent$/).length; await sleep(3600);
 		check(`${kind}: the replaced subagent sheet stops polling (SH.gen)`, calls(m, /\/subagent$/).length === n1, `${n1} -> ${calls(m, /\/subagent$/).length}`);
@@ -149,7 +149,7 @@ try {
 		if (await isOpen()) { await key('Escape'); await closed(); }
 		// the board fallback of a thought: the exact toast and a board reload (thoughtSent: BD, loadBoard)
 		await home();
-		m = stub.calls.length; await page.keyboard.press('Control+Shift+N'); await opened(); await page.keyboard.type('to the board'); await key('Enter'); await sleep(400);
+		m = stub.calls.length; await page.keyboard.press('Control+KeyK'); await opened(); await page.keyboard.type('to the board'); await key('Enter'); await sleep(400);
 		const toast = await page.evaluate(() => document.getElementById('toast')?.textContent || '');
 		check(`${kind}: a thought sent to the board says so and reloads the board`, /could not take it, so it went on the board/.test(toast) && calls(m, /^GET \/api\/board/).length >= 1, `${toast} / ${calls(m, /^GET \/api\/board/).length}`);
 		// phone: a swipe-close followed at once by a new sheet: the delayed close must not close the new one (sheetGen)
@@ -159,7 +159,7 @@ try {
 			await settings(); await sleep(200);
 			const box = await page.locator('#sheet').boundingBox();
 			await touch('touchStart', 200, box.y + 60); for (let k = 1; k <= 25; k++) { await touch('touchMove', 200, box.y + 60 + k * 8); await sleep(16); } await sleep(60); await touch('touchEnd');
-			await page.keyboard.press('Control+Shift+N'); // within the 200 ms of the slide-out
+			await page.keyboard.press('Control+KeyK'); // within the 200 ms of the slide-out
 			await sleep(600);
 			check(`phone: a sheet opened during a swipe's slide-out stays open`, await isOpen() && (await page.locator('#sheet .thoughtsheet').count()) === 1);
 			if (await isOpen()) { await key('Escape'); await closed(); }

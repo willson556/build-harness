@@ -7,7 +7,9 @@
 // `platform=android` the cookie never travels in the clear: a confirmation page first, then the value encrypted to the app's ephemeral
 // key (lib/app-login.mjs, docs/features/network-and-signin.md). Without `platform` this is byte-for-byte what iOS always got.
 import { PUBLIC_ORIGIN, HOST_LABEL } from '../lib/site.mjs';
-import { json, HttpError } from '../lib/http.mjs';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { json, file, HttpError } from '../lib/http.mjs';
 import { LoginTokens, parseKey, encryptCookie, confirmPage, donePage, PAGE_HEADERS } from '../lib/app-login.mjs';
 import { DEVICE_COOKIE } from '../lib/devices.mjs';
 
@@ -33,8 +35,20 @@ export const appInfo = ({ locked }) => ({ app: 'build', api: APP_API, origin: PU
 export const remoteAppInfo = ({ origin, paired }) => ({ app: 'build', api: APP_API, origin, ...(paired ? { name: HOST_LABEL } : {}), locked: false, login: '/pair/',
 	callback: 'buildvoice', auth: 'pair', paired: Boolean(paired), pair: { page: '/pair/', api: '/api/devices/pair', cookie: DEVICE_COOKIE, codeLength: 8 } });
 
-export function appRoutes({ auth, tokens = new LoginTokens(), self = null } = {}) {
+// The Mac app's update feed (apps/macos, docs/features/macos-app.md; Ben, 2026-12-17: a notarised DMG + Sparkle): Sparkle asks
+// <server>/app/mac/appcast.xml and downloads the zip it names, both with the app's sign-in cookie. The files are whatever the release
+// step copied into `macDir` (DATA_DIR/mac-app); one flat folder, plain names only. Behind the same sign-in as every page.
+const MAC_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(xml|zip|dmg|json|md|txt|delta)$/;
+const MAC_TYPES = { xml: 'application/xml; charset=utf-8', zip: 'application/zip', dmg: 'application/x-apple-diskimage', json: 'application/json; charset=utf-8', md: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8', delta: 'application/octet-stream' };
+
+export function appRoutes({ auth, tokens = new LoginTokens(), self = null, macDir = null } = {}) {
 	return [
+		['GET', '/app/mac/:name', async ({ res, params }) => {
+			if (!macDir || !MAC_FILE.test(params.name) || params.name.includes('..')) throw new HttpError(404, 'not found');
+			const ext = params.name.split('.').pop(), abs = path.join(macDir, params.name);
+			if ((await fs.lstat(abs).catch(() => null))?.isFile() !== true) throw new HttpError(404, 'not found'); // a plain file only, never a symlink
+			return file(res, abs, { 'content-type': MAC_TYPES[ext], 'cache-control': 'no-cache', ...(ext === 'dmg' || ext === 'zip' ? { 'content-disposition': `attachment; filename="${params.name}"` } : {}) });
+		}],
 		[['GET', 'HEAD'], '/api/app/info', ({ req, res, who }) => json(res, 200, who?.remote && self ? remoteAppInfo({ origin: self(req, who), paired: who.device }) : appInfo({ locked: auth?.locked }))],
 		['GET', '/api/app/login', ({ req, res, url }) => {
 			const { hit, jar } = gateCookie(req);

@@ -36,7 +36,7 @@ import { Spares, spareName, isSpare, refusalOf, dropLimitWakes, retryAfterOf } f
 import { baseEnv } from './bootenv.mjs'; import { assertCwd } from './cwd-check.mjs';
 import { DirCache, onNas } from './nas.mjs';
 import { SessionIndex } from './session-index.mjs';
-import * as AK from './asks.mjs';
+import * as AK from './asks.mjs'; import { withdrawStale, checkOnStart, STALE_REASON } from './stale-cards.mjs'; // cards whose turn left the conversation
 import { vaultTools, vaultHook, VAULT_TOOLS } from './vaulttools.mjs';
 import { askDeclineText, askDoneEv, askAnswerText, answersText, secretCard } from './asks.mjs';
 import * as RH from './restart-hold.mjs';
@@ -1057,7 +1057,7 @@ export class ChatManager {
 
 	async loadHistory(v) {
 		try {
-			let msgs = await inAccount(v.account, () => getSessionMessages(v.id, { dir: v.cwd }));
+			const readAt = Date.now(); let msgs = await inAccount(v.account, () => getSessionMessages(v.id, { dir: v.cwd })); // readAt: cards opened during the read are not judged (lib/stale-cards.mjs)
 			// A rewind only reaches the transcript once the next message is sent. Until then the point lives
 			// in meta.json, so an evicted view or a restart shows (and resumes from) the rewound state.
 			const cutAt = this.store.session(v.id)?.resumeAt;
@@ -1069,7 +1069,7 @@ export class ChatManager {
 			}
 			// a card whose answer never made it to disk (the process died while it was up) cannot be answered now
 			for (const reqId of v.replayCards.keys()) v.emit({ t: 'resolved', reqId, cancelled: true });
-			v.replayCards.clear();
+			v.replayCards.clear(); if (this.openAsks(v.id)) withdrawStale(this, v, msgs, { before: readAt }); // an open card whose posted result is not in this chain (a rewound turn, a process that died first): withdrawn (lib/stale-cards.mjs)
 			// updates on followed work that Claude has not been told yet (they ride with the next message): not in the transcript yet
 			for (const n of this.store.session(v.id)?.followNotes || []) if (n.items) v.emit({ t: 'follow', items: n.items });
 		} catch (err) { if (!/not found|ENOENT/i.test(String(err?.message))) console.error('history', v.id, err?.message); }
@@ -1147,7 +1147,7 @@ export class ChatManager {
 		resumeAt ??= this.store.session(v.id)?.resumeAt || undefined; // a rewind that has not been written yet
 		this.choosePayer(v);
 		const onDisk = await hostStart(v, this.store.session(v.id), found, { fresh, env: accountEnv(v.account), configDir: acctDir(v.account) || path.join(HOME, '.claude'), find: () => this.hostHistory.transcript(v.id, v.cwd), upsert: (p) => this.store.upsertSession(v.id, p) }); // host mode, per chat (lib/host-chat.mjs)
-		v.live = new Live(v, { resume: onDisk, resumeAt });
+		v.live = new Live(v, { resume: onDisk, resumeAt }); if (onDisk && found && !v.hostCwd) checkOnStart(this, v, { resumeAt, read: () => inAccount(v.account, () => getSessionMessages(v.id, { dir: v.cwd })) }); // open cards it will not have (lib/stale-cards.mjs); not a Windows host's chat, whose transcript lives there
 		this.store.upsertSession(v.id, { cwd: v.cwd, account: v.account, origin: this.store.session(v.id)?.origin || 'adopted' });
 		v.pushStatus();
 		return v.live;
@@ -1533,7 +1533,7 @@ export class ChatManager {
 		const msgs = await inAccount(v.account, () => getSessionMessages(v.id, { dir: v.cwd }));
 		const i = msgs.findIndex((m) => m.uuid === userUuid);
 		if (i < 0 || ownText(msgs[i]) === null) throw Object.assign(new Error('That message cannot be gone back to: it is from before the conversation was compacted, or it was a command.'), { status: 409 });
-		return { userUuid, keepUuid: i > 0 ? msgs[i - 1].uuid : null, text: qtBody(ownText(msgs[i]) || '') }; // rewind puts his words back in the box, not a Quick thought's wrapper
+		return { userUuid, keepUuid: i > 0 ? msgs[i - 1].uuid : null, text: qtBody(ownText(msgs[i]) || ''), kept: msgs.slice(0, i), at: Date.parse(msgs[i].timestamp) }; // rewind puts his words back in the box, not a Quick thought's wrapper
 	}
 
 	/* Move a conversation to another folder and/or account (Ben, 2026-11-16). A conversation is one transcript,
@@ -1713,7 +1713,7 @@ export class ChatManager {
 		if (fresh) await this.shelveTranscript(v);
 		const cut = v.events.findIndex((e) => e.t === 'user' && e.uuid === userUuid);
 		if (cut >= 0) v.events = v.events.slice(0, cut);
-		if (fresh) { v.events = []; v.sdkTitle = null; v.replayCards.clear(); }
+		if (fresh) { v.events = []; v.sdkTitle = null; v.replayCards.clear(); } withdrawStale(this, v, at.kept, { reason: STALE_REASON, ...(fresh || !at.kept.length ? { since: Number.isFinite(at.at) ? at.at : 0 } : {}) }); // cards the dropped turns posted (lib/stale-cards.mjs)
 		v.epoch = randomUUID().slice(0, 8); v.floor = 0; // clients see a new epoch and redraw from scratch
 		const meta = this.store.session(v.id) || {};
 		// durable: survives eviction and restarts. A fresh start also forgets what the old conversation left in the list row.

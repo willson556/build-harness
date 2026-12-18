@@ -131,7 +131,7 @@ try {
 
 		// ---- the session sheet: context breakdown and the running-in-the-background list
 		await page.locator('#titlebox').click(); await sleep(400);
-		check(`${kind}: the context bar and its summary`, (await n('#sheet .ctxbar i')) === 2 && /42% used \(84k of 200k tokens\)/.test(await text('#sheet')), await text('#sheet'));
+		check(`${kind}: the context bar and its summary`, (await n('#sheet .ctxbar i')) === 2 && /84k of 200k context \(42%\)/.test(await text('#sheet')), await text('#sheet'));
 		await page.locator('#sheet .ctxd summary').click(); await sleep(100);
 		const ctxt = await text('#sheet .ctxd');
 		check(`${kind}: its details list categories, memory files, MCP tools`, /System prompt\s+3\.0k\s+1\.5%/.test(ctxt) && /Deferred\s+900\s+on use/.test(ctxt) && /~\/CLAUDE\.md/.test(ctxt) && /srv · tool/.test(ctxt), ctxt);

@@ -110,7 +110,7 @@ try {
 		await sleep(900);
 		check('desktop: Enter right after typing opens the new query\'s best row', await page.evaluate(() => !document.getElementById('viewer').hidden || /^#\/s\//.test(location.hash)), await page.evaluate(() => location.hash));
 		// another sheet keeps its keys: ⌃G does not steal focus from it
-		await page.keyboard.press('Escape'); await page.keyboard.press('Control+Shift+n'); await sleep(400);
+		await page.keyboard.press('Escape'); await page.keyboard.press('Control+KeyK'); await sleep(400);
 		const other = await page.evaluate(() => !document.getElementById('sheet').hidden);
 		await page.keyboard.press('Control+g'); await sleep(300);
 		check('desktop: ⌃G over another sheet leaves it alone', other && await page.evaluate(() => !document.getElementById('sheet').hidden && document.activeElement?.id !== 'sq'));

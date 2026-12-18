@@ -21,11 +21,12 @@ export function cmpVersion(a, b) {
 
 /* ---------- where things are (the same addresses install.sh uses; BUILD_RELEASE_BASE / BUILD_RELEASE_RAW override them) ---------- */
 const trim = (s) => String(s || '').replace(/\/+$/, '');
-// stable = the latest GitHub Release's copy of releases.json; edge = the one on main (newest release including pre-releases)
-export function indexUrl(channel, { base, raw }) {
+// Both channels read the ONE signed releases.json on main: edge = channels.edge, stable = channels.stable. (Until 2026-12-18 stable read the
+// latest GitHub Release's own copy; releases are immutable once published now, so promote can no longer re-upload it there.)
+export function indexUrl(channel, { raw }) {
 	if (!CHANNELS.includes(channel)) throw new Error(`unknown channel ${channel}`);
-	if (!trim(channel === 'stable' ? base : raw)) throw new Error('no release address configured');
-	return channel === 'stable' ? `${trim(base)}/latest/download/releases.json` : `${trim(raw)}/releases.json`;
+	if (!trim(raw)) throw new Error('no release address configured');
+	return `${trim(raw)}/releases.json`;
 }
 export function bundleUrl(version, { base }) {
 	if (!validVersion(version)) throw new Error(`odd version ${version}`);

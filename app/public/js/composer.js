@@ -3,7 +3,7 @@
 // message's action list. Moved verbatim out of app.js (roadmap stage 5, 2026-11-27) like settings.js: pure helpers come from core.js,
 // the app-level pieces are handed in by app.js (ctx). `R`, `stuck` and `ACCENT` are `let`s that app.js reassigns, so they are read and
 // written through `app` (accessors defined in app.js), never copied. The keyboard map stays in app.js and calls in through what this returns.
-import { h, $, api, trunc, toast, fail, lsGet, lsSet, smooth } from '/js/core.js'; import { kl, composing } from '/js/keys.js';
+import { h, $, api, trunc, toast, fail, lsGet, lsSet, smooth, fitHeight } from '/js/core.js'; import { kl, composing } from '/js/keys.js';
 import { Trail } from '/js/gesture.js';
 import { initStash } from '/js/stash.js';
 import { icon, setIcon } from '/js/icons.js';
@@ -79,7 +79,7 @@ function messageActions(userUuid, text, { first, command } = {}) {
 	].filter(Boolean);
 }
 /* ---------- composer ---------- */
-function grow() { $input.style.height = 'auto'; $input.style.height = Math.min($input.scrollHeight, innerHeight * 0.38) + 'px'; $input.style.overflowY = $input.scrollHeight > $input.clientHeight + 2 ? 'auto' : ''; $input.parentElement.classList.toggle('multi', $input.scrollHeight > 52); } // scrolls only past the cap (JS 38% or CSS 38vh, whichever is lower; the 2 px slack absorbs a rounded scrollHeight: Safari drew both scrollbars on an empty box, 2026-12-07). .multi: more than one line, so the buttons sit at the bottom; one line, they are centred on it
+function grow() { fitHeight($input, $('composer'), innerHeight * 0.38); $input.style.overflowY = $input.scrollHeight > $input.clientHeight + 2 ? 'auto' : ''; $input.parentElement.classList.toggle('multi', $input.scrollHeight > 52); } // fitHeight holds #composer's height while it measures, so typing never moves the transcript (core.js, 2026-12-17). Scrolls only past the cap (JS 38% or CSS 38vh, whichever is lower; the 2 px slack absorbs a rounded scrollHeight: Safari drew both scrollbars on an empty box, 2026-12-07). .multi: more than one line, so the buttons sit at the bottom; one line, they are centred on it
 const hasContent = () => Boolean($input.value.trim() || S.files.length);
 function paintComposer() {
 	const busy = S.status && (S.status.state === 'running' || S.status.state === 'requires_action');

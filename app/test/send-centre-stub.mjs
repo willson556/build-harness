@@ -57,9 +57,9 @@ try {
 			if (kind === 'phone' && theme === 'obsidian') await page.locator('#composer').screenshot({ path: '/tmp/send-centre-composer.png' });
 
 			await page.evaluate(() => document.activeElement?.blur());
-			await page.keyboard.press('Control+Shift+N');
+			await page.keyboard.press('Control+KeyK');
 			const open = await waitFor(() => page.locator('.thoughtsheet .tbox').isVisible(), { timeout: 3000 });
-			check(`${tag}: ⌃⇧N opens the Quick thought sheet`, open);
+			check(`${tag}: ⌃K opens the Quick thought sheet`, open);
 			if (open) {
 				let last = null; await waitFor(async () => { const y = await page.evaluate(() => document.querySelector('.thoughtsheet .send').getBoundingClientRect().top); const still = y === last; last = y; return still; }, { every: 80, timeout: 3000 }); // the sheet's slide-in has ended
 				m = await measure(page, '.thoughtsheet .tbox', '.thoughtsheet .send');

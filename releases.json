@@ -1,9 +1,51 @@
 {
   "channels": {
-    "edge": "2026.12.17-1",
+    "edge": "2026.12.18-1",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-1",
+      "date": "2026-12-18",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:87b1aeb2f21ad8b1261494a695c529bea70bbe299c026fa83bb6952346bdb0cc",
+          "sizeBytes": 4038544437
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-1",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:419b4027045898a0df7db79c248dbc0e083b47ea85956def9add3e0a3b73e510",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Install: Stable updates now come from the same signed release list as edge, so promotions keep reaching stable installs now that releases are locked once published.",
+        "Chats: Claude Code updated to 2.1.351 (forked chats keep earlier messages after a very long message).",
+        "Phone app: Build now recognises its new Mac app (notifications, opening chats, a Dock badge count) and serves the Mac app's update feed.",
+        "Fixed: Chats: Typing a long message no longer makes the chat above the box jump up and down in Firefox.",
+        "A question card or secret form from a turn you rewind or edit away is now withdrawn, so the chat no longer says it is waiting for an answer Claude cannot see.",
+        "Chats: The Pinned chats in the sidebar fold away like a section: tap the Pinned header (or ← on a pinned chat), and while shut it shows how many are pinned and how many are unread or waiting.",
+        "Fixed: Esc in a CSV table's filter or Columns list no longer closes the viewer, reply buttons no longer cover a preview's Fold button, gesture hints no longer show over the file viewer, and the CPU/RAM bar has no empty column without a GPU meter.",
+        "Chats: Ctrl+Shift+N (Alt+Shift+N in Chrome on Windows/Linux) opens a new build window on the home screen; Quick thought is now ⌘K / Ctrl+K."
+      ]
+    },
     {
       "version": "2026.12.17-1",
       "date": "2026-12-17",

@@ -217,7 +217,7 @@ armSource(list, (t) => { const hd = t.closest?.('.projhead, .secthead'); if (!hd
 // the chosen chip (or any chip while searching) only has its menu; "All" is no .pchip, so it has neither
 
 // ---- chats: wrap the pinned-row drag (row-drag.js) and add the groups as targets
-const pinZone = () => { const l = list.firstElementChild; return l?.classList.contains('slabel') && l.textContent === 'Pinned' && !list.querySelector('.srow-wrap.pin') ? l : null; }; // groups only: the Pinned label alone
+const pinZone = () => { const l = list.firstElementChild; return ((l?.classList.contains('slabel') && l.textContent === 'Pinned') || l?.classList.contains('pinhead-wrap')) && !list.querySelector('.srow-wrap.pin') ? l : null; }; // groups only: the Pinned label alone; or the Pinned fold shut (js/sections.js pinHead)
 const groupBelow = (wrap) => [...list.querySelectorAll('.projhead-wrap, .secthead-wrap')].some((hd) => wrap.compareDocumentPosition(hd) & Node.DOCUMENT_POSITION_FOLLOWING);
 // a chat row that may be dragged: not archived, not while searching, not an unpinned job run, and there is something to drop on
 function rowDraggable(wrap, s) {

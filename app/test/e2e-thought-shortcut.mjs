@@ -1,4 +1,5 @@
-// node test/e2e-thought-shortcut.mjs [base]: ⌃⇧N (and ⌥⇧N) opens the quick-thought sheet from anywhere, over another sheet too;
+// node test/e2e-thought-shortcut.mjs [base]: ⌃K (⌘K on a Mac) opens the quick-thought sheet from anywhere, over another sheet too;
+// ⌃⇧N and ⌥⇧N open a new window on the home screen instead (Ben, 2026-12-17; they were Quick thought before);
 // the sheet is minimal (title + one box with the send arrow inside it); the board's capture box has its arrow inside too.
 // base: a THROWAWAY instance. POST /api/board and /api/concierge/thought are intercepted.
 import { chromium } from 'playwright';
@@ -17,34 +18,41 @@ const state = () => page.evaluate(() => {
 	return { open: !sh.hidden && !!ts, focus: document.activeElement?.getAttribute('aria-label'), btnIn: !!(box && btn && box.contains(btn)), disabled: btn?.disabled,
 		text: ts?.innerText.trim(), paras: ts ? ts.querySelectorAll('p, .sub, .khint').length : -1 };
 });
-await page.keyboard.press('Control+Shift+N'); await sleep(300);
+await page.keyboard.press('Control+KeyK'); await sleep(300);
 let s = await state();
-check('⌃⇧N opens the quick thought sheet with focus in the box', s.open && s.focus === 'Quick thought', JSON.stringify(s));
+check('⌃K opens the quick thought sheet with focus in the box', s.open && s.focus === 'Quick thought', JSON.stringify(s));
 check('the send arrow is inside the box, disabled while empty', s.btnIn && s.disabled === true, JSON.stringify(s));
 check('no explanation or hint text', s.paras === 0 && s.text.length < 30, JSON.stringify(s.text));
 const shot = await page.locator('#sheet').screenshot({ path: '/tmp/thought-sheet.png' });
-await page.keyboard.type('half'); await page.keyboard.press('Control+Shift+N'); await sleep(200);
-check('⌃⇧N again keeps what was typed', await page.evaluate(() => document.querySelector('.thoughtsheet textarea')?.value === 'half'));
+await page.keyboard.type('half'); await page.keyboard.press('Control+KeyK'); await sleep(200);
+check('⌃K again keeps what was typed', await page.evaluate(() => document.querySelector('.thoughtsheet textarea')?.value === 'half'));
 await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace');
 await page.keyboard.type('remember the milk'); s = await state();
 check('typing enables the arrow', s.disabled === false);
 await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await sleep(400);
 check('Enter posts it (once, even pressed twice)', posts.length === 1 && posts[0].text === 'remember the milk', JSON.stringify(posts));
 check('sheet closes after adding', !(await state()).open);
-await page.keyboard.press('Alt+Shift+N'); await sleep(300);
-check('⌥⇧N opens it too', (await state()).open);
-await page.keyboard.press('Escape'); await sleep(200);
+// ⌃⇧N and ⌥⇧N: a new tabless window on the home screen, a fresh one each press; no Quick thought
+for (const k of ['Control+Shift+N', 'Alt+Shift+N']) {
+	const n0 = ctx.pages().length, pending = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+	await page.keyboard.press(k); const w = await pending; await w?.waitForURL(/pop=1/, { timeout: 5000 }).catch(() => {});
+	const ws = w && await w.waitForSelector('.welcome', { timeout: 8000 }).then(() => w.evaluate(() => ({ popout: document.documentElement.classList.contains('popout'), drawer: getComputedStyle(document.getElementById('drawer')).display, hash: location.hash, text: document.querySelector('.welcome')?.innerText || '', name: window.name }))).catch((e) => ({ err: e.message }));
+	check(`${k}: a new window opens at /?pop=1#/ (home screen, no sidebar)`, !!w && ctx.pages().length === n0 + 1 && /\?pop=1#\/$/.test(w.url()) && ws?.popout && ws.drawer === 'none' && /Build/.test(ws.text), JSON.stringify({ url: w?.url(), ws }));
+	check(`${k}: named build-new-…, and no Quick thought in the main window`, /^build-new-/.test(ws?.name || '') && !(await state()).open, ws?.name);
+	if (k === 'Alt+Shift+N') { const n1 = ctx.pages().length, p2 = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null); await page.keyboard.press(k); const w2 = await p2; check('a second press opens another window, not the same one', !!w2 && w2 !== w && ctx.pages().length === n1 + 1); await w2?.close(); }
+	await w?.close();
+}
 await page.keyboard.press('Control+n'); await sleep(400);
 check('⌃N opens New', await page.evaluate(() => !document.querySelector('#sheet').hidden && !document.querySelector('.thoughtsheet')));
-await page.keyboard.press('Control+Shift+N'); await sleep(300);
-s = await state(); check('⌃⇧N over the New sheet switches to the thought box', s.open && s.focus === 'Quick thought', JSON.stringify(s));
+await page.keyboard.press('Control+KeyK'); await sleep(300);
+s = await state(); check('⌃K over the New sheet switches to the thought box', s.open && s.focus === 'Quick thought', JSON.stringify(s));
 await page.locator('.thoughtsheet textarea').fill('second one'); await page.locator('.thoughtsheet .send').click(); await sleep(400);
 check('clicking the arrow posts it', posts.length === 2 && posts[1].text === 'second one');
 check('the sheet sends to the concierge, not the board', posts.every((x) => x._to === '/api/concierge/thought'), JSON.stringify(posts.map((x) => x._to)));
 await page.keyboard.press('Control+n'); await sleep(200); await page.keyboard.press('Escape'); await sleep(200);
-// typing in the message box: ⌃⇧N still works
-await page.evaluate(() => document.querySelector('#input')?.focus()); await page.keyboard.press('Control+Shift+N'); await sleep(300);
-check('⌃⇧N from a text box', (await state()).open);
+// typing in the message box: ⌃K still works
+await page.evaluate(() => document.querySelector('#input')?.focus()); await page.keyboard.press('Control+KeyK'); await sleep(300);
+check('⌃K from a text box', (await state()).open);
 await page.keyboard.press('Escape'); await sleep(200);
 // board capture box
 await page.goto(BASE + '/#/board'); await sleep(900);

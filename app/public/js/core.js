@@ -138,3 +138,17 @@ export const tileSrc = (src, px) => (/^\/(uploads|cache)\/[\w.-]+(\/[\w.-]+)?\.(
    history entry for as long as the tab lives, ~20-40 MB each; a tab open for days reached 5.66 GB). Like app.js go(), but through
    hashchange, so the code paths that used `location.hash =` behave as before. */
 export function goHash(hash) { if (location.hash === hash) return; history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); }
+/* A text box sized to its text: fitHeight(ta, hold, cap) measures `ta` at its content height and returns that height, capped. The usual
+   trick collapses it (height auto, one row) to read scrollHeight, and for that forced layout everything around it shrank too: the message
+   box got shorter, so the transcript above got taller, and Firefox clamped the transcript's scroll position when it sat at the end; with the
+   box back at its height it was left 78 px short of the end on every keystroke, and in a busy chat the follow glided it back at the clock's
+   next tick: the transcript jumped up and down while typing (David, 2026-12-17, Firefox on Windows; Chromium keeps the position).
+   `hold` (the message box's footer) keeps its height as a min-height while `ta` is measured, so nothing outside it changes size. Hold a
+   block, never a flex or grid container that would stretch `ta` (it would measure as tall as what holds it), and none under a CSS zoom or
+   scale (the held height is read from the drawn box, in zoomed pixels). */
+export function fitHeight(ta, hold, cap = Infinity) {
+	if (hold) hold.style.minHeight = `${hold.getBoundingClientRect().height}px`; // the exact height: offsetHeight rounds, and a rounded-up hold made the transcript 1 px shorter on a phone
+	ta.style.height = 'auto'; const px = Math.min(ta.scrollHeight, cap); ta.style.height = `${px}px`;
+	if (hold) hold.style.minHeight = '';
+	return px;
+}

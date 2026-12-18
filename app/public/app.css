@@ -1406,18 +1406,18 @@ html[data-theme="obsidian"] .srow .l3 .bit.attn { color: var(--attn); }
    are labels in the "Pinned"/"Recent" type (small muted caps), not boxes: a short bar (the project's colour; muted for the hidden folds),
    the name, the counts and time, the chevron last. 28 px with a mouse, 34 px for a finger (were 44 px plus margins). Motion: js/fold-motion.js. */
 .jobmore { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.jobfold, .archfold, .jobhead, .projhead, .secthead { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; box-sizing: border-box; margin: 0; padding: 5px 10px 3px; border: 0; border-radius: var(--r-8); background: none; text-align: left; font: inherit; font-size: var(--fs-11); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
-@media (pointer: coarse) { .jobfold, .archfold, .jobhead, .projhead, .secthead { min-height: 34px; } }
-html[data-theme="obsidian"] :is(.jobfold, .archfold, .jobhead, .projhead, .secthead) { color: var(--muted-2); font-weight: 600; border-radius: 6px; }
+.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; box-sizing: border-box; margin: 0; padding: 5px 10px 3px; border: 0; border-radius: var(--r-8); background: none; text-align: left; font: inherit; font-size: var(--fs-11); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; transition: background .12s, color .12s; }
+@media (pointer: coarse) { .jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead { min-height: 34px; } }
+html[data-theme="obsidian"] :is(.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead) { color: var(--muted-2); font-weight: 600; border-radius: 6px; }
 :is(.jobfold, .archfold, .jobhead) .l1 { display: contents; }
 :is(.jobfold, .archfold, .jobhead) .l2, :is(.jobfold, .archfold, .jobhead) .dot { display: none; }
-:is(.jobfold, .archfold, .jobhead, .projhead, .secthead) .name { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:is(.jobfold, .archfold, .jobhead, .projhead, .secthead) .when { flex: none; margin-left: auto; font-size: var(--fs-11); font-weight: 500; letter-spacing: 0; text-transform: none; color: inherit; }
+:is(.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead) .name { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead) .when { flex: none; margin-left: auto; font-size: var(--fs-11); font-weight: 500; letter-spacing: 0; text-transform: none; color: inherit; }
 .pg-bar { flex: none; width: 3px; height: 12px; border-radius: 2px; background: var(--fc, currentColor); }
 :is(.jobfold, .archfold) .pg-bar { background: currentColor; opacity: .55; }
 .jobhead { padding-left: 24px; text-transform: none; letter-spacing: .02em; font-size: var(--fs-12); }
-.jobhead:hover, .jobfold:hover, .archfold:hover, .projhead:hover, .secthead:hover, .jobmore:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-:is(.jobfold, .archfold, .jobhead, .projhead, .secthead):hover, html[data-theme="obsidian"] :is(.jobfold, .archfold, .jobhead, .projhead, .secthead):hover { color: var(--fg); }
+.jobhead:hover, .jobfold:hover, .archfold:hover, .projhead:hover, .secthead:hover, .pinhead:hover, .jobmore:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+:is(.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead):hover, html[data-theme="obsidian"] :is(.jobfold, .archfold, .jobhead, .projhead, .secthead, .pinhead):hover { color: var(--fg); }
 /* the chevron (foldChev() in js/fold-motion.js): .open turns it; a header kept in place turns by this transition, a rebuilt one by fold-motion.js */
 .fchev { flex: none; display: inline-grid; place-items: center; width: 10px; height: 10px; opacity: .85; transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
 .fchev svg { display: block; width: 10px; height: 10px; }
@@ -1430,25 +1430,25 @@ html[data-theme="obsidian"] :is(.jobfold, .archfold, .jobhead, .projhead, .secth
 .tag.jobtag { opacity: .85; }
 .srow-wrap.jobrun .l3 { display: none; } /* the job, account and folder are the section's own heads */
 /* pinned projects (2026-12-02): a header per group, its chats indented like the Archived fold's */
-.projhead-wrap, .secthead-wrap { position: relative; margin: 0; }
-.projhead.current, html[data-theme="obsidian"] .projhead.current, .secthead.current, html[data-theme="obsidian"] .secthead.current { color: var(--fg); } /* it holds the open chat */
-html[data-theme="obsidian"] :is(.projhead, .secthead).current::before { content: ''; position: absolute; left: -5px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--accent); }
-.projhead, .secthead, .chip-f.pchip { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.projhead-wrap, .secthead-wrap, .pinhead-wrap { position: relative; margin: 0; }
+.projhead.current, html[data-theme="obsidian"] .projhead.current, .secthead.current, html[data-theme="obsidian"] .secthead.current, .pinhead.current, html[data-theme="obsidian"] .pinhead.current { color: var(--fg); } /* it holds the open chat */
+html[data-theme="obsidian"] :is(.projhead, .secthead, .pinhead).current::before { content: ''; position: absolute; left: -5px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--accent); }
+.projhead, .secthead, .pinhead, .chip-f.pchip { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .pg-st { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .pg-st .stn { display: inline-flex; align-items: center; gap: 4px; } .pg-st .stn[hidden] { display: none; }
 .pg-st .stn i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .pg-st .attn i { background: var(--accent); }
 .pg-st .active i { --wk: var(--working); border: 2px solid color-mix(in srgb, var(--wk) 30%, transparent); border-top-color: var(--wk); border-right-color: var(--wk); }
 html[data-theme="obsidian"] .pg-st .active i { --wk: var(--working); }
-:is(.projhead, .secthead) .pg-st { margin-left: auto; gap: 7px; font-size: var(--fs-11); letter-spacing: 0; } :is(.projhead, .secthead) .pg-st ~ .when { margin-left: 0; } :is(.projhead, .secthead) .pg-st .stn i { width: 6px; height: 6px; } :is(.projhead, .secthead) .pg-st .active i { border-width: 1.5px; }
+:is(.projhead, .secthead, .pinhead) .pg-st { margin-left: auto; gap: 7px; font-size: var(--fs-11); letter-spacing: 0; } :is(.projhead, .secthead, .pinhead) .pg-st ~ .when { margin-left: 0; } :is(.projhead, .secthead, .pinhead) .pg-st .stn i { width: 6px; height: 6px; } :is(.projhead, .secthead, .pinhead) .pg-st .active i { border-width: 1.5px; }
 .pg-acts { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; gap: 2px; }
 .pg-act { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; font: inherit; font-size: 15px; line-height: 1; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
 .pg-act:hover { background: var(--line); color: var(--fg); }
 @media (hover: hover) { .projhead-wrap:hover .pg-acts, .projhead-wrap:focus-within .pg-acts, .secthead-wrap:hover .pg-acts, .secthead-wrap:focus-within .pg-acts { display: flex; } .projhead-wrap:hover .projhead, .projhead-wrap:focus-within .projhead { padding-right: 62px; } .secthead-wrap:hover .secthead, .secthead-wrap:focus-within .secthead { padding-right: 36px; } :is(.projhead-wrap, .secthead-wrap):hover :is(.projhead, .secthead) .when, :is(.projhead-wrap, .secthead-wrap):focus-within :is(.projhead, .secthead) .when { display: none; } }
 /* custom sections (js/sections.js; Ben, 2026-12-10): header A "Bar" like the pinned projects' groups, in the section's own colour */
 .secthead .sc-ico { flex: none; display: inline-flex; color: var(--fc, currentColor); margin-left: -2px; }
-.secthead .sc-n { flex: none; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--muted-2); } .secthead .sc-n[hidden] { display: none; }
-.secthead .sc-n + .pg-st { margin-left: auto; }
+:is(.secthead, .pinhead) .sc-n { flex: none; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--muted-2); } :is(.secthead, .pinhead) .sc-n[hidden] { display: none; }
+:is(.secthead, .pinhead) .sc-n + .pg-st { margin-left: auto; }
 .sect-empty { padding: 4px 10px 8px 22px; font-size: var(--fs-12); color: var(--muted-2); }
 .srow-wrap.unsecting { opacity: .75; } .srow-wrap.unsecting .srow { box-shadow: 0 0 0 1px var(--line-strong); }
 .sectsheet .sc-sws, .sectsheet .sc-ibs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
@@ -1740,6 +1740,10 @@ html[data-theme="obsidian"] .user.fromchat .bubble::before { content: none; }
 
 /* read-aloud button on each finished reply (Ben, 2026-11-16): bottom-right of the reply, on hover on desktop, always on touch */
 .prose.hasspeak { position: relative; } /* the reply's buttons overlay its bottom-right corner: no padding reserved, the text keeps its full width (Ben, 2026-12-15) */
+/* a reply that ends with an inline preview: the buttons get a row of their own under it, else they cover the preview's Fold, a video's
+   controls or a file row's chevron (and, invisible until hover, still take its clicks: 2026-12-17) */
+.prose.hasspeak:has(> .inl:nth-last-child(1 of :not(button)), > :is(ul, ol):nth-last-child(1 of :not(button)) > li:last-child > .inl:last-child) { padding-bottom: 28px; } /* top level, or in the last list item */
+.prose.hasspeak > .inl:nth-last-child(1 of :not(button)) { margin-bottom: 0; }
 .prose .speak { position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-8); background: transparent; color: var(--muted); cursor: pointer; opacity: .55; }
 .prose:hover .speak, .prose:hover .mpin { background: var(--surface); } .prose .speak:hover, .prose .speak:focus-visible, .prose .speak.on { opacity: 1; background: var(--surface); color: var(--accent, currentColor); }
 .prose .speak.on { animation: speakpulse 1.4s ease-in-out infinite; }
@@ -2203,7 +2207,8 @@ html[data-theme="obsidian"] .drag-slot { border-radius: 6px; }
 .secthead-wrap.dropon .secthead::after { content: 'Put here'; flex: none; margin-left: auto; font-size: 12px; font-weight: 700; color: var(--fc, var(--accent)); }
 .projhead-wrap.dropon .projhead::after { content: 'Move here'; flex: none; font-size: 12px; font-weight: 700; color: var(--fc, var(--accent)); }
 .srow-wrap.dropin { outline: 2px solid color-mix(in srgb, var(--fc, var(--accent)) 60%, transparent); outline-offset: -2px; }
-.slabel.dropzone { color: var(--accent); }
+.slabel.dropzone, .pinhead-wrap.dropzone .pinhead { color: var(--accent); }
+.pinhead-wrap.dropzone .pinhead .name::after { content: ' · drop to pin'; text-transform: none; letter-spacing: 0; }
 .slabel.dropzone::after { content: ' · drop to pin'; text-transform: none; letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) { .drag-slot, .chip-f.pchip.held, .projhead-wrap.held .projhead, .secthead-wrap.held .secthead { transition: none; } }
 .srow-wrap.sw .srow { will-change: transform; }

@@ -89,10 +89,10 @@ export function initWallPower({ box, openSettings }) {
 			return el;
 		},
 		seen: () => SEEN,
-		// after the cells are drawn: one column per cell while there is a power cell (three or four: the GPU meter needs hostmon),
-		// the stylesheet's three otherwise; the panel kept as the bar's last child
+		// after the cells are drawn: one column per cell, two to four (the GPU meter needs hostmon; without it the stylesheet's three left an
+		// empty third column, 2026-12-17); the panel kept as the bar's last child
 		after() {
-			box.style.gridTemplateColumns = last ? `repeat(${box.querySelectorAll(':scope > .hm').length}, 1fr)` : '';
+			box.style.gridTemplateColumns = `repeat(${box.querySelectorAll(':scope > .hm').length || 3}, 1fr)`;
 			if (last) { if (detail.parentNode !== box) box.append(detail); if (open) paintDetail(); }
 			else detail.remove();
 		},

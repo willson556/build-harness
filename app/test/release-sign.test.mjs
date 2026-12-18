@@ -110,7 +110,7 @@ test('install.ps1 has the functions the logic above mirrors, stays ASCII with CR
 	const raw = readFileSync(path.join(ROOT, 'install.ps1'), 'utf8'), ps = raw.replace(/\r\n/g, '\n');
 	assert.ok(!/[^\x00-\x7f]/.test(raw)); assert.ok(!/(^|[^\r])\n/.test(raw));
 	for (const f of ['Convert-DerSignature', 'Import-P256Key', 'Test-ReleaseSignature', 'Get-Signed']) assert.match(ps, new RegExp(`function ${f}\\b`));
-	for (const w of ['EccPublicBlob', 'ECDsaCng', '0x45,0x43,0x53,0x31,0x20,0x00,0x00,0x00', 'InsecureNoVerify', 'BUILD_RELEASE_PUBKEY', '"$url/$n.sha256"', '"$base/latest/download/releases.json"', '"$raw/releases.json"']) assert.ok(ps.includes(w), w);
+	for (const w of ['EccPublicBlob', 'ECDsaCng', '0x45,0x43,0x53,0x31,0x20,0x00,0x00,0x00', 'InsecureNoVerify', 'BUILD_RELEASE_PUBKEY', '"$url/$n.sha256"', '"$raw/releases.json"', '"$raw/releases.json"']) assert.ok(ps.includes(w), w);
 	assert.match(ps, /\$trustedKeys = @\(\s*"MFkw/); assert.match(ps, /\$env:BUILD_RELEASE_PUBKEY -and \(\$env:BUILD_RELEASE_BASE -or \$env:BUILD_RELEASE_RAW\)/);
 	// the index and the checksum are read only through Get-Signed (no unsigned DownloadString left in the bootstrap)
 	assert.doesNotMatch(ps, /DownloadString\("\$(base|raw|url)/);

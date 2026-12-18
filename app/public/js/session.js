@@ -1,7 +1,7 @@
 // The open chat's session: the stream (connect), older stretches (loadOlder, loadAllOlder), status frames (setStatus and the header),
 // the jump anchor, suggestions, openSession, branches, seen and stop. Moved verbatim out of app.js (wave 3): `R` and `stuck` are reached
 // as `app.R` and `app.stuck`; what a later init returns comes in as a wrapper (so do checkVersion and lockedOut, from js/shell.js).
-import { $, h, api, ago, toast, fail, userRe } from '/js/core.js';
+import { $, h, api, ago, toast, fail, userRe, fitHeight } from '/js/core.js';
 import { headPill, onApi, usd } from '/js/apicost.js';
 import { noteMark, headIdent, headFolder, folderColor } from '/js/marks.js';
 import { tagPair } from '/js/row-parts.js'; import { ctxGauge, ctxTok, ctxFor } from '/js/activity.js';
@@ -312,7 +312,7 @@ function paintSuggests(items) {
 		// exp = the whole text has been shown (kept per suggestion id across repaints); an open editor counts only because its textarea is grown to show everything
 		const text = h('div', { class: 'stext' }), card = h('div', { class: 'sugg' + (open.has(x.id) ? ' editing' : ''), 'data-id': x.id });
 		const showAll = h('button', { class: 'btn sm', type: 'button', onclick: () => { SUGG_EXP.add(x.id); sync(); } }, `… ${more}: show all`);
-		const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+		const grow = () => fitHeight(ta, $('composer')); // the suggestions sit in the message box's footer: hold it while measuring (core.js)
 		const sync = () => {
 			const ed = card.classList.contains('editing'), exp = !long || SUGG_EXP.has(x.id);
 			text.textContent = exp ? x.text : head; text.hidden = ed; ta.hidden = !ed; showAll.hidden = exp || ed; send.disabled = !(exp || ed); send.title = send.disabled ? 'Show all of it first' : '';

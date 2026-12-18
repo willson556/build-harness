@@ -18,7 +18,10 @@ const HOMESCREEN = matchMedia('(display-mode: standalone)').matches || navigator
 const NATIVE = Boolean(window.webkit?.messageHandlers?.build); // the native iPhone app (a WKWebView): no Web Push; its own APNs push (below)
 // the Android app's shim (workspace/android-build) defines window.webkit.messageHandlers.build too and sets buildNative.platform; read when used, not at load
 export const isAndroid = () => window.buildNative?.platform === 'android';
-const appName = () => (isAndroid() ? 'Android app' : 'iPhone app');
+// the Mac app (apps/macos, 2026-12-17) has the iPhone bridge and APNs too, and sets buildNative.platform 'mac' before the page loads
+export const isMacApp = () => window.buildNative?.platform === 'mac';
+const appName = () => (isAndroid() ? 'Android app' : isMacApp() ? 'Mac app' : 'iPhone app');
+const appleOs = () => (isMacApp() ? 'macOS' : 'iOS'), appleDevice = () => (isMacApp() ? 'Mac' : 'iPhone'), osSettings = () => (isMacApp() ? 'System Settings' : 'iOS Settings');
 let swReg = null;
 export const swReady = () => (swReg ||= canPush() ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 1500))]) : Promise.resolve(null));
 export async function pushSub() { const reg = await swReady(); return reg ? reg.pushManager.getSubscription().catch(() => null) : null; }
@@ -55,7 +58,7 @@ const IOS_SAID = { nodistributor: 'no UnifiedPush distributor installed (install
 export function nativePushDiag() {
 	if (!NP.replies) return 'The app has not answered the page about notifications (an app build without push support?).';
 	if (isAndroid()) return `Android: ${IOS_SAID[NP.status] || NP.status || 'unknown'} · UnifiedPush endpoint: ${NP.token ? 'yes' : 'no'}${NP.token ? ` · build: ${NP.posted === NP.token ? 'registered' : `not registered${NP.postError ? ` (${NP.postError})` : ''}`}` : ''}${NP.error ? ` · error: ${NP.error}` : ''}`;
-	return `iOS: ${IOS_SAID[NP.status] || NP.status || 'unknown'} · Apple token: ${NP.token ? 'yes' : 'no'}${NP.env ? ` (${NP.env})` : ''}${NP.token ? ` · build: ${NP.posted === NP.token ? 'registered' : `not registered${NP.postError ? ` (${NP.postError})` : ''}`}` : ''}${NP.error ? ` · error: ${NP.error}` : ''}${NP.tries != null ? ` · taps reached the app: ${NP.tries}` : ''}`;
+	return `${appleOs()}: ${IOS_SAID[NP.status] || NP.status || 'unknown'} · Apple token: ${NP.token ? 'yes' : 'no'}${NP.env ? ` (${NP.env})` : ''}${NP.token ? ` · build: ${NP.posted === NP.token ? 'registered' : `not registered${NP.postError ? ` (${NP.postError})` : ''}`}` : ''}${NP.error ? ` · error: ${NP.error}` : ''}${NP.tries != null ? ` · taps reached the app: ${NP.tries}` : ''}`;
 }
 // the line for Settings and the bell sheet in the app: on / turned off in iOS / a button
 /* ----- Settings: test every device, and what build decided lately (2026-12-14: a test push that "never came" had no way to say why) ----- */
@@ -99,14 +102,14 @@ function nativePushBoxMain(again) {
 			again?.();
 		} }, 'Turn on for this Android phone'));
 	}
-	if (APP_SEND === false) return h('div', { class: 'sub mt-3' }, 'This server has no Apple push key, so notifications cannot reach the iPhone app (the Web Push copy on a Home Screen install still works).');
-	if (NP.status === 'denied') return h('div', { class: 'sub mt-3' }, 'Turned off for Build in iOS: Settings, Notifications, Build, Allow Notifications.');
-	if (NP.token && NP.posted === NP.token) return h('div', { class: 'sub mt-3' }, 'On for this iPhone app.');
+	if (APP_SEND === false) return h('div', { class: 'sub mt-3' }, `This server has no Apple push key, so notifications cannot reach the ${appName()} (the Web Push copy on a Home Screen install still works).`);
+	if (NP.status === 'denied') return h('div', { class: 'sub mt-3' }, `Turned off for Build in ${isMacApp() ? 'macOS: System Settings' : 'iOS: Settings'}, Notifications, Build, Allow Notifications.`);
+	if (NP.token && NP.posted === NP.token) return h('div', { class: 'sub mt-3' }, `On for this ${appName()}.`);
 	return h('div', { class: 'row mt-3' }, h('button', { class: 'btn go', type: 'button', onclick: async (e) => {
 		e.target.disabled = true; const r = await enableNativePush();
-		if (r.status === 'denied') toast('Notifications are off for Build in iOS Settings.'); else if (r.token && r.posted === r.token) toast('Notifications are on for the iPhone app.'); else toast(`Not on yet. ${nativePushDiag()}`, { label: 'OK', ms: 15000, run: () => {} });
+		if (r.status === 'denied') toast(`Notifications are off for Build in ${osSettings()}.`); else if (r.token && r.posted === r.token) toast(`Notifications are on for the ${appName()}.`); else toast(`Not on yet. ${nativePushDiag()}`, { label: 'OK', ms: 15000, run: () => {} });
 		again?.();
-	} }, 'Turn on for this iPhone'));
+	} }, `Turn on for this ${appleDevice()}`));
 }
 
 export function initNotices(ctx) {
@@ -203,7 +206,7 @@ async function offerApp() {
 	const el = h('div', { class: 'notice k-offer' }, h('div', { class: 'nmain' }, h('b', null, 'Get a notification when a chat needs you?'),
 		h('span', { class: 'nbody' }, 'Only questions, approvals and errors by default. You can change it per chat with the bell.'),
 		h('span', { class: 'nacts' },
-			h('button', { class: 'pill-btn go', type: 'button', onclick: async () => { const r = await enableNativePush(); toast(isAndroid() ? (r.status === 'denied' ? 'Notifications are off for Build in Android Settings.' : r.status === 'nodistributor' ? 'No UnifiedPush distributor installed: install the ntfy app.' : 'Notifications are on for the Android app.') : r.status === 'denied' ? 'Notifications are off for Build in iOS Settings.' : 'Notifications are on for the iPhone app.'); done(r.status === 'denied' || r.status === 'nodistributor' ? 'no' : 'on'); } }, 'Turn on'),
+			h('button', { class: 'pill-btn go', type: 'button', onclick: async () => { const r = await enableNativePush(); toast(isAndroid() ? (r.status === 'denied' ? 'Notifications are off for Build in Android Settings.' : r.status === 'nodistributor' ? 'No UnifiedPush distributor installed: install the ntfy app.' : 'Notifications are on for the Android app.') : r.status === 'denied' ? `Notifications are off for Build in ${osSettings()}.` : `Notifications are on for the ${appName()}.`); done(r.status === 'denied' || r.status === 'nodistributor' ? 'no' : 'on'); } }, 'Turn on'),
 			h('button', { class: 'pill-btn', type: 'button', onclick: () => done('no') }, 'Not now'))));
 	swipeAway(el, () => el.remove()); // swiped away: gone for this page load, not remembered as Not now (a swipe is less deliberate than a tap)
 	stack.prepend(el);

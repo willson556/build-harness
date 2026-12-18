@@ -3,8 +3,8 @@
   "kids": [
    {
     "k": "other",
-    "cls": "slabel",
-    "text": "Pinned"
+    "cls": "pinhead-wrap",
+    "text": "Pinned00"
    },
    {
     "k": "row",
@@ -528,7 +528,7 @@
   "s7"
  ],
  "scratchShown": [
-  "Pinned",
+  "Pinned00",
   "s1",
   "s2",
   "s3",
@@ -653,7 +653,7 @@
    "All"
   ]
  },
- "chipDown": "s7",
+ "chipDown": "s3",
  "searchFocus": {
   "active": "sq",
   "drawer": "sqfocus"

@@ -82,7 +82,7 @@ try {
 
 			// Quick thought box: same rule
 			await page.evaluate(() => document.activeElement?.blur());
-			await page.keyboard.press('Control+Shift+N');
+			await page.keyboard.press('Control+KeyK');
 			if (await waitFor(() => page.locator('.thoughtsheet .tbox').isVisible(), { timeout: 3000 })) {
 				const T = '.thoughtsheet textarea';
 				m = await state(page, T); check(`${tag}: Quick thought empty: no scrollbar`, still(m), JSON.stringify(m));
@@ -97,7 +97,7 @@ try {
 					await page.setViewportSize({ width: 1280, height: 860 }); await sleep(300); m = await state(page, T);
 					check(`${tag}: Quick thought, window tall again: no scrollbar`, still(m), JSON.stringify(m));
 				}
-			} else check(`${tag}: ⌃⇧N opens the Quick thought sheet`, false);
+			} else check(`${tag}: ⌃K opens the Quick thought sheet`, false);
 			if (kind === 'phone' && theme === 'obsidian') await page.locator('#composer').screenshot({ path: '/tmp/composer-scroll.png' }).catch(() => {});
 			check(`${tag}: no page errors`, stub.errors.length === 0, stub.errors.join(' | '));
 			await page.context().close();

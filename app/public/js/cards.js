@@ -350,7 +350,7 @@ function forgetTyped(key) { for (const d of typedIn.get(key) || []) for (const f
 function secretCard(ev) {
 	closeLive(); closeGroup();
 	const record = (st, res = {}) => h('div', { class: 'done' }, st === 'saved' && (res.vault || ev.vault) ? ['Saved to the vault as ', h('code', null, res.vault || ev.vault), `${res.replaced || ev.replaced ? ' (replaced the old one)' : ''}. Claude was told it is there, not what it is.`] : st === 'saved' ? ['Saved to ', h('code', null, res.path || ev.path), ` (mode 600${res.replaced || ev.replaced ? ', replaced the old file' : ''}). Claude was told it is there, not what it is.`]
-		: st === 'withdrawn' ? (/^RAM-only form expired/.test(res.reason || ev.reason || '') ? `Expired: ${(res.reason || ev.reason).replace(/^RAM-only form expired \(([^)]*)\);?.*$/, '$1')}. It was RAM-only, so nothing was kept. Ask Claude for a new form.` : `Withdrawn by Claude${res.reason || ev.reason ? `: ${res.reason || ev.reason}` : ''}. Nothing was saved.`) : 'Cancelled. Nothing was saved.'); // withdrawn: cancel_secret (lib/asktools.mjs); expired: a RAM-only form's folder went (lib/asks.mjs expireRamForms)
+		: st === 'withdrawn' ? (/^RAM-only form expired/.test(res.reason || ev.reason || '') ? `Expired: ${(res.reason || ev.reason).replace(/^RAM-only form expired \(([^)]*)\);?.*$/, '$1')}. It was RAM-only, so nothing was kept. Ask Claude for a new form.` : `Withdrawn${(res.by || ev.by) === 'build' ? '' : ' by Claude'}${res.reason || ev.reason ? `: ${res.reason || ev.reason}` : ''}. Nothing was saved.`) : 'Cancelled. Nothing was saved.'); // withdrawn: cancel_secret (lib/asktools.mjs); expired: a RAM-only form's folder went (lib/asks.mjs expireRamForms)
 	// Passwords mode (request_secret passwords: true; Ben, 2026-11-27): a login-shaped form, the only shape iPhone Safari fills
 	// from Apple Passwords via Other Passwords (spike on a pages site: a <form> with an EMPTY
 	// username field and a current-password field filled; a password field alone, a pre-filled username and the masked text
@@ -575,7 +575,7 @@ function paintQBar() {
 // asked, with what was picked marked (Sean, 2026-10-23: the card used to keep only the answers, a dismissed one nothing at all).
 function answeredQuestion(questions, res) {
 	const n = questions.length, ans = res.answers || {}, q0 = questions[0]?.question || '';
-	const how = res.withdrawn ? 'withdrawn by Claude' : res.declined ? 'declined' : res.stale ? 'no longer waiting' : 'dismissed';
+	const how = res.withdrawn ? (res.by === 'build' ? 'withdrawn' : 'withdrawn by Claude') : res.declined ? 'declined' : res.stale ? 'no longer waiting' : 'dismissed';
 	const sum = res.cancelled ? (n > 1 ? `${n} questions, ${how}` : `${how[0].toUpperCase() + how.slice(1)}: ${q0}`)
 		: n > 1 ? `Answered ${n} questions` : `${q0} → ${ans[q0] || 'no option picked'}`;
 	const body = h('div', { class: 'steps qrecord' + (n > 1 ? ' multi' : ''), hidden: true }, questions.map((q) => {
@@ -589,7 +589,7 @@ function answeredQuestion(questions, res) {
 			res.notes?.[q.question] ? h('div', { class: 'qanote' }, `Note: ${res.notes[q.question]}`) : null,
 			!res.cancelled && !a && !res.notes?.[q.question] ? h('div', { class: 'qanote' }, 'No option picked') : null);
 	}), res.note ? h('div', { class: 'qr' }, h('div', { class: 'lbl' }, res.declined ? 'Why you declined' : 'Your note'), h('div', { class: 'qanote c-inherit' }, res.note)) : null,
-	res.withdrawn ? h('div', { class: 'qr' }, h('div', { class: 'lbl' }, 'Withdrawn by Claude'), res.reason ? h('div', { class: 'qanote c-inherit' }, res.reason) : null) : null);
+	res.withdrawn ? h('div', { class: 'qr' }, h('div', { class: 'lbl' }, res.by === 'build' ? 'Withdrawn' : 'Withdrawn by Claude'), res.reason ? h('div', { class: 'qanote c-inherit' }, res.reason) : null) : null);
 	const el = h('div', { class: 'group qdone' + (res.cancelled ? ' dismissed' : ' done') + (res.declined ? ' declined' : '') + (res.withdrawn ? ' withdrawn' : '') });
 	const chip = h('button', { class: 'gchip', type: 'button', 'aria-expanded': 'false', onclick: () => { const open = body.hidden; body.hidden = !open; el.classList.toggle('open', open); chip.setAttribute('aria-expanded', String(open)); } }, h('span', { class: 'gi' }), h('span', { class: 'gsum' }, sum), h('span', { class: 'chev' }, '›'));
 	el.append(chip, body);

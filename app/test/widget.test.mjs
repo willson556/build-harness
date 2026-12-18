@@ -34,6 +34,12 @@ test('widgetSnapshot: pinned (in order) then recent, up to n of each; unpinned j
 	assert.deepEqual(widgetSnapshot(rows, { n: 2 }).rows.map((r) => r.id), ['p1', 'p2', 'r1', 'r2'], 'many pinned chats never crowd out Recent');
 	assert.deepEqual(s.pinned, { need: 1, run: 1, unread: 1 }, 'the pinned job run is idle: counted nowhere');
 	assert.deepEqual(widgetSnapshot([], {}).rows, []);
+	// `all` (the Mac app's Dock badge): every chat of his, past `n`; unpinned job runs left out like the rows
+	assert.deepEqual(widgetSnapshot(rows, { n: 1 }).all, { need: 1, run: 1, unread: 2 });
+	assert.deepEqual(widgetSnapshot([...rows, row('j2', { job: 'y', unread: true })], { n: 1 }).all, { need: 1, run: 1, unread: 2 }, 'an unpinned job run is not counted');
+	assert.deepEqual(widgetSnapshot([], {}).all, { need: 0, run: 0, unread: 0 });
+	const far = [...Array.from({ length: 3 }, (_, i) => row(`x${i}`)), row('old')], far2 = [...far.slice(0, 3), row('old', { asks: 1 })];
+	assert.notEqual(widgetSig(widgetSnapshot(far, { n: 1 })), widgetSig(widgetSnapshot(far2, { n: 1 })), 'a chat past the listed rows needing him changes the signature (the Mac badge)');
 });
 
 test('widgetSig: changes with state, title, order or pin, not with the age or the streaming preview', () => {

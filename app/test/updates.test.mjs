@@ -21,7 +21,7 @@ test('versions compare by date then counter, numerically', () => {
 });
 test('channel addresses: stable = latest release, edge = raw main; bundle under download/v<version>', () => {
 	const o = { base: 'https://h/o/r/releases/', raw: 'https://raw/o/r/main' };
-	assert.equal(indexUrl('stable', o), 'https://h/o/r/releases/latest/download/releases.json');
+	assert.equal(indexUrl('stable', o), indexUrl('edge', o), 'both channels read the one signed index on main (releases are immutable, 2026-12-18)');
 	assert.equal(indexUrl('edge', o), 'https://raw/o/r/main/releases.json');
 	assert.throws(() => indexUrl('beta', o)); assert.throws(() => indexUrl('edge', { base: 'x' }));
 	assert.deepEqual(bundleUrl('2026.12.15-3', o), { name: 'build-2026.12.15-3.tar.gz', tar: 'https://h/o/r/releases/download/v2026.12.15-3/build-2026.12.15-3.tar.gz', sha: 'https://h/o/r/releases/download/v2026.12.15-3/build-2026.12.15-3.tar.gz.sha256' });

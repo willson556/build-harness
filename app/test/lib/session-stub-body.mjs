@@ -143,9 +143,9 @@ try {
 		await outline('older: the transcript'); await head('older: the header');
 
 		// ---- status frames: the header chips, the model, the mode, busy, the tab title, the queue and the asks
-		await push(A, { t: 'status', status: status(A, { state: 'running', since: Date.now(), model: 'claude-opus-4-5-20251101', chosen: 'opus', effort: 'high', mode: 'plan', context: { percent: 80 }, payer: 'spare1', payerKind: 'spare' }) }); await settle(300);
+		await push(A, { t: 'status', status: status(A, { state: 'running', since: Date.now(), model: 'claude-opus-4-5-20251101', chosen: 'opus', effort: 'high', mode: 'plan', context: { used: 160000, max: 200000, percent: 80 }, payer: 'spare1', payerKind: 'spare' }) }); await settle(300);
 		await head('status: running on opus in plan mode');
-		await push(A, { t: 'status', status: status(A, { state: 'running', since: Date.now(), mode: 'acceptEdits', context: { percent: 95 }, ultracode: true, model: 'claude-sonnet-4-5-20250929', queued: [{ id: 'q1', text: 'next one', reason: 'after' }, { id: 'q2', text: 'a held one', reason: 'held' }, { id: 'q3', text: '', reason: 'slot', images: 1 }], asks: 2, secrets: 1, title: 'A renamed' }) }); await settle(300);
+		await push(A, { t: 'status', status: status(A, { state: 'running', since: Date.now(), mode: 'acceptEdits', context: { used: 190000, max: 200000, percent: 95 }, ultracode: true, model: 'claude-sonnet-4-5-20250929', queued: [{ id: 'q1', text: 'next one', reason: 'after' }, { id: 'q2', text: 'a held one', reason: 'held' }, { id: 'q3', text: '', reason: 'slot', images: 1 }], asks: 2, secrets: 1, title: 'A renamed' }) }); await settle(300);
 		await head('status: queue, asks and a secret');
 		m = mark(); await page.locator('#queue .qitem:not(.qasks)').first().locator('button').last().click(); await settle(250);
 		same('status: removing a queued message', sent(m));

@@ -2,7 +2,7 @@
 // sidecar (updater/updater.mjs, the only holder of the Docker socket) does the privileged HOW. Only in the Docker install: UPDATER_TOKEN
 // (written to .env by the installers) says a sidecar exists. Without one (Ben's native service, a test instance) this does nothing at all.
 //
-//   every UPDATE_CHECK_MS   read releases.json for the channel (stable: latest GitHub Release; edge: raw main); a newer version that is not one
+//   every UPDATE_CHECK_MS   read releases.json for the channel (both channels: the signed copy on main); a newer version that is not one
 //                           this install rolled back from becomes `available`, with its notes
 //   when due                UPDATE_MODE auto: inside the update window (default 01:00-06:00 local), or nothing busy for UPDATE_IDLE_MIN (30);
 //                           "Update now" skips the window. Then: updater /prepare (download, checksum, unpack, pull), the HOLD

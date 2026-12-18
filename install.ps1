@@ -222,13 +222,9 @@ function Invoke-Bootstrap($bound) {
     $ver = $Version
     if (-not $ver) {
       $idx = $null
-      if ($ch -eq "stable") {
-        try { $idx = [System.Text.Encoding]::UTF8.GetString((Get-Signed "$base/latest/download/releases.json")) }
-        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no stable release yet at $base (try -Channel edge)" } elseif ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } else { throw "network error reading $base/latest/download/releases.json: $($_.Exception.Message)" } }
-      } else {
-        try { $idx = [System.Text.Encoding]::UTF8.GetString((Get-Signed "$raw/releases.json")) }
-        catch { if ((Http-Status $_.Exception) -eq 404) { throw "no release list at $raw/releases.json" } elseif ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } else { throw "network error reading $raw/releases.json: $($_.Exception.Message)" } }
-      }
+      # one signed index on main for both channels (stable = channels.stable; releases are immutable once published, 2026-12-18)
+      try { $idx = [System.Text.Encoding]::UTF8.GetString((Get-Signed "$raw/releases.json")) }
+      catch { if ((Http-Status $_.Exception) -eq 404) { throw "no release list at $raw/releases.json" } elseif ($_.Exception.Message -like "*trusted release key*") { throw $_.Exception.Message } else { throw "network error reading $raw/releases.json: $($_.Exception.Message)" } }
       try { $j = ($idx.TrimStart([char]0xFEFF) | ConvertFrom-Json) } catch { throw "the release list is not readable: $($_.Exception.Message)" }
       if ($j -and $j.channels) { $ver = [string]$j.channels.$ch }
       if (-not $ver) {

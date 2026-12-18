@@ -254,7 +254,40 @@ function headKey(el, e) { if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== '
 // ← on a chat drawn in a section shuts that section and puts the focus on its header (Ben, 2026-12-14: "a sidebar section should collapse when
 // the left arrow is pressed while focused on an item in that section"); the open chat goes too (the header carries its mark)
 function rowKey(el, e) { const id = el.closest('.sectrun')?.dataset.section; if (!id || e.key !== 'ArrowLeft' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false; e.preventDefault(); e.stopPropagation(); if (isOpen(id)) setFold(id, false); const b = HEL.get(id)?._sx.btn; if (b?.isConnected) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } return true; }
+/* The Pinned chats fold (Ben, 2026-12-17, task board: "make pinned section collapsible"): the "Pinned" label over the pinned chats is a
+   fold header like a section's (name, counts, chevron, the Cascade), kept per device (localStorage pinFold, as sectFold). Shut, it shows
+   how many chats are pinned and their ● unread or waiting and ○ working counts, and none of them, the open one included (the header carries
+   .current). Tap or click it; on a focused header → toggles and ← shuts; ← on a pinned chat shuts it and focuses the header. It folds the
+   pinned CHATS only: the pinned projects' groups and the sections under it keep their own folds. No pinned chats: the plain label as before. */
+try { S.pinOpen = localStorage.getItem('pinFold') !== 'shut'; } catch { S.pinOpen = true; }
+let PIN = null;
+function setPinFold(open) { S.pinOpen = open; try { localStorage.setItem('pinFold', open ? 'open' : 'shut'); } catch {} armFold?.(); paintSessions(); }
+function pinHead(list) {
+	if (!PIN) {
+		const a = h('span', { class: 'stn attn' }, h('i'), h('b')), w = h('span', { class: 'stn active' }, h('i'), h('b')), wk = wakeStn(), n = h('span', { class: 'sc-n' });
+		const btn = h('button', { class: 'pinhead', type: 'button', 'data-fold': 'pinned', onclick: () => setPinFold(!S.pinOpen) }, h('span', { class: 'name' }, 'Pinned'), n, h('span', { class: 'pg-st' }, a, w, wk), foldChev());
+		PIN = { el: h('div', { class: 'pinhead-wrap' }, btn), btn, a, w, wk, n, last: {} };
+	}
+	const g = PIN, L = g.last, open = S.pinOpen, cnt = list.length, sel = list.some((s) => s.id === S.current);
+	let attn = 0, active = 0; for (const s of list) { if (isAttn(s)) attn++; else if (isActive(s)) active++; }
+	if (L.open !== open) { L.open = open; g.btn.setAttribute('aria-expanded', String(open)); g.btn.classList.toggle('open', open); }
+	if (L.sel !== sel) { L.sel = sel; g.btn.classList.toggle('current', sel); }
+	if (L.attn !== attn) { L.attn = attn; g.a.hidden = !attn; g.a.lastChild.textContent = String(attn); }
+	if (L.active !== active) { L.active = active; g.w.hidden = !active; g.w.lastChild.textContent = String(active); }
+	const nt = open ? '' : String(cnt); if (L.nt !== nt) { L.nt = nt; g.n.textContent = nt; g.n.hidden = !nt; }
+	const agg = open ? null : wakeAgg(list); paintStn(g.wk, agg);
+	const lab = `Pinned, ${cnt} chat${cnt === 1 ? '' : 's'}${attn ? `, ${attn} unread or waiting` : ''}${active ? `, ${active} working` : ''}${wakeWords(agg)}`;
+	if (L.lab !== lab) { L.lab = lab; g.btn.setAttribute('aria-label', lab); }
+	return g.el;
+}
+// the list's keys for it: → on the header toggles, ← shuts; ← on a pinned chat shuts it and puts the focus on the header
+function pinKey(el, e) {
+	if (e.altKey || e.ctrlKey || e.metaKey || !PIN?.btn.isConnected) return false;
+	if (el.classList.contains('pinhead')) { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return false; e.preventDefault(); e.stopPropagation(); setPinFold(e.key === 'ArrowRight' && !S.pinOpen); return true; }
+	if (e.key !== 'ArrowLeft' || e.shiftKey || !el.parentElement?.classList.contains('pin') || el.closest('.sectrun')) return false;
+	e.preventDefault(); e.stopPropagation(); setPinFold(false); PIN.btn.focus(); PIN.btn.scrollIntoView({ block: 'nearest' }); return true;
+}
 // ⌃↓ / ⌃↑ from an open chat that a shut section hides (it is not in S.visible): the drawn chat just after (or before) that section's header
 function near(d) { const sid = secOf(S.sessions.find((x) => x.id === S.current))?.id, wrap = sid && HEL.get(sid); if (!wrap?.isConnected || isOpen(sid)) return null; const rows = [...wrap.parentNode.querySelectorAll('.srow:not(.fold-leaving *)')]; const r = d > 0 ? rows.find((x) => wrap.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) : rows.findLast((x) => wrap.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING); return r?.closest('[data-id]')?.dataset.id || null; }
-return { near, members, groups, interleave, layout, moveGroup, groupMoves, orderChats, assign, create, moveSection, remove, setFold, sectMenu, moveSheet, editSheet, manageSheet, rowItems, headKey, rowKey, secOf, HEL };
+return { pinHead, pinKey, setPinFold, near, members, groups, interleave, layout, moveGroup, groupMoves, orderChats, assign, create, moveSection, remove, setFold, sectMenu, moveSheet, editSheet, manageSheet, rowItems, headKey, rowKey, secOf, HEL };
 }

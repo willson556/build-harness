@@ -257,9 +257,9 @@ try {
 		check(`${kind}: Backspace in the emptied box goes back to the folder list`, /New chat in/.test(await sheetText()));
 		await closeIt();
 
-		// ---- Quick thought from the keyboard anywhere (Ctrl+Shift+N): the key reopens the box; Enter on empty only refocuses
-		await page.keyboard.press('Control+Shift+N'); await sleep(150);
-		check(`${kind}: Ctrl+Shift+N opens Quick thought`, Boolean(await opened()) && (await page.locator('#sheet .thoughtsheet').count()) === 1 && await focusIs('#sheet textarea.thought'));
+		// ---- Quick thought from the keyboard anywhere (Ctrl+K; ⌃⇧N is a new window since 2026-12-17): the key reopens the box; Enter on empty only refocuses
+		await page.keyboard.press('Control+KeyK'); await sleep(150);
+		check(`${kind}: Ctrl+K opens Quick thought`, Boolean(await opened()) && (await page.locator('#sheet .thoughtsheet').count()) === 1 && await focusIs('#sheet textarea.thought'));
 		check(`${kind}: its send arrow is disabled while empty`, await page.locator('#sheet .tbox .send').isDisabled());
 		m = mark(); await key('Enter'); await same('Enter on an empty box', m, []);
 		await type('note to self'); check(`${kind}: typing enables the arrow`, await page.locator('#sheet .tbox .send').isEnabled());
@@ -267,7 +267,7 @@ try {
 		await same('the send arrow', m, [`POST /api/concierge/thought {"text":"note to self","images":[],"files":[]}`]);
 		await closed();
 		await page.route('**/api/concierge/thought', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ to: 'board' }) }));
-		m = mark(); await page.keyboard.press('Control+Shift+N'); await sleep(120); await type('to the board'); await key('Enter'); await sleep(300);
+		m = mark(); await page.keyboard.press('Control+KeyK'); await sleep(120); await type('to the board'); await key('Enter'); await sleep(300);
 		const toast = await page.evaluate(() => document.getElementById('toast')?.textContent || '');
 		check(`${kind}: a thought the concierge could not take goes to the board, says so and reloads it`, Boolean(await closed()) && /The concierge could not take it, so it went on the board\./.test(toast) && stub.calls.slice(m).some((c) => c.method === 'GET' && c.path === '/api/board'), toast);
 		await page.unroute('**/api/concierge/thought');
@@ -314,7 +314,7 @@ try {
 			await stroke(200, box.y + 60, box.y + 90); check(`phone: a short pull snaps the sheet back`, await isOpen() && (await page.evaluate(() => document.getElementById('sheet').style.transform)) === '');
 			await stroke(200, box.y + 60, box.y + 260); check(`phone: a long pull down closes the sheet`, !(await isOpen()));
 			await page.keyboard.press('Control+m'); await opened(); await sleep(200);
-			await stroke(200, box.y + 60, box.y + 260, true); await page.keyboard.press('Control+Shift+N'); await sleep(600);
+			await stroke(200, box.y + 60, box.y + 260, true); await page.keyboard.press('Control+KeyK'); await sleep(600);
 			check(`phone: a sheet opened right after a swipe-close stays open`, await isOpen() && (await page.locator('#sheet .thoughtsheet').count()) === 1);
 			await closeIt();
 		}

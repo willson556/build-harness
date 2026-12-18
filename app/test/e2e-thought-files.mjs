@@ -10,7 +10,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('pageerror', (e) => errors.push(e.message));
 await page.route(/\/api\/concierge\/thought$/, (route) => { posts.push(route.request().postDataJSON()); return route.fulfill({ status: 201, json: { to: 'concierge', session: 'x' } }); });
 await page.goto(BASE + '/#/'); await sleep(1200);
-const open = async () => { await page.keyboard.press('Control+Shift+N'); await page.waitForSelector('.thoughtsheet textarea'); };
+const open = async () => { await page.keyboard.press('Control+KeyK'); await page.waitForSelector('.thoughtsheet textarea'); };
 const ev = (kind) => page.evaluate((kind) => {
 	const ta = document.querySelector('.thoughtsheet textarea'), dt = new DataTransfer();
 	dt.items.add(new File(['hello'], 'note.txt', { type: 'text/plain' }));

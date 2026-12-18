@@ -16,20 +16,6 @@
  "desktop.find.typed": {
   "hidden": false,
   "q": "needle",
-  "fn": "2 / 5",
-  "none": false,
-  "prev": false,
-  "next": false,
-  "hits": 4,
-  "cur": 1,
-  "active": "fq",
-  "openDetails": []
- },
- "desktop.find.enter1": "3 / 5",
- "desktop.find.enter2": "4 / 5",
- "desktop.find.enterToFourth": {
-  "hidden": false,
-  "q": "needle",
   "fn": "1 / 5",
   "none": false,
   "prev": false,
@@ -39,15 +25,29 @@
   "active": "fq",
   "openDetails": []
  },
- "desktop.find.wrapForward": "2 / 5",
- "desktop.find.wrapBack": "1 / 5",
- "desktop.find.arrowDown": "2 / 5",
- "desktop.find.arrowUp": "1 / 5",
+ "desktop.find.enter1": "2 / 5",
+ "desktop.find.enter2": "3 / 5",
+ "desktop.find.enterToFourth": {
+  "hidden": false,
+  "q": "needle",
+  "fn": "5 / 5",
+  "none": false,
+  "prev": false,
+  "next": false,
+  "hits": 4,
+  "cur": 1,
+  "active": "fq",
+  "openDetails": []
+ },
+ "desktop.find.wrapForward": "1 / 5",
+ "desktop.find.wrapBack": "5 / 5",
+ "desktop.find.arrowDown": "1 / 5",
+ "desktop.find.arrowUp": "5 / 5",
  "desktop.find.nextButton": {
-  "fn": "2 / 5",
+  "fn": "1 / 5",
   "active": "fq"
  },
- "desktop.find.prevButton": "1 / 5",
+ "desktop.find.prevButton": "5 / 5",
  "desktop.find.foldedStep": {
   "hidden": false,
   "q": "folded-needle",

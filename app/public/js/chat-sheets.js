@@ -112,7 +112,7 @@ async function projectSheet(o) {
 	return askAccount ? pickAccount() : pickProject();
 }
 
-/* A quick thought (Ben, 2026-11-17): the board's capture box in a sheet, from New's lists or ⌃⇧N anywhere. Enter adds it
+/* A quick thought (Ben, 2026-11-17): the board's capture box in a sheet, from New's lists or ⌘K / Ctrl+K anywhere (⌃⇧N until 2026-12-17). Enter adds it
    (Shift+Enter a new line), Esc closes. With an account chosen (account chip, or picked in New's first list) it goes with that
    account. `text` is what was already typed in New's folder list (typing carries on here); `back` reopens that list on ⌫ in the
    emptied box. Ben, same day: "minimal and low text, the add to board button is a bit awkwardly placed": a title, the box,

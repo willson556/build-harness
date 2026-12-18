@@ -53,6 +53,19 @@ function popOut(id) {
 		POPS.set(id, win); try { win.focus(); } catch {}
 	});
 }
+/* a new window on the home screen (Ben, 2026-12-17: "control-shift-n should pop out a new build chat window showing empty default pane"):
+   the tabless popup popOut uses (?pop=1, no sidebar), at #/: "Build", what needs you, the New chat button. A new window each time
+   (its own name); a chat started or picked there opens in it. ⌃⇧N / ⌥⇧N (app.js) and the shortcut sheet's "New window". */
+let newN = 0;
+function popNew() {
+	const w = Math.min(980, Math.max(480, (screen.availWidth || 1200) - 80)), hh = Math.min(1100, Math.max(400, (screen.availHeight || 900) - 80));
+	const k = ++newN % 6, left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || w) - w) / 2 + 40 + k * 24)), top = Math.max(0, Math.round((window.screenY || 0) + 40 + k * 24)); // cascade, so a second one is not hidden under the first
+	outOfEvent(() => {
+		const win = window.open('/?pop=1#/', `build-new-${Date.now().toString(36)}`, `popup=yes,width=${w},height=${hh},left=${left},top=${top}`);
+		if (!win) { toast('The browser blocked the window: allow pop-ups for this site'); return; }
+		try { win.focus(); } catch {}
+	});
+}
 // window.open just after the click or key, not inside it: Chrome and Firefox read a ⌘/⌃ still held in the current event as "open a
 // tab", whatever the features ask (seen in Firefox 2026-12-03: ⌃Enter popped a chat out into a tab); the user activation covers the timer
 function outOfEvent(fn) { setTimeout(fn, 0); }
@@ -190,7 +203,7 @@ async function unlock() {
 // EventSource hides HTTP status codes, so when a stream dies ask whether the lock is why.
 async function lockedOut() { try { const st = await api('GET', '/api/auth/state'); S.hasPasskeys = st.hasPasskeys; if (st.hasPasskeys && !st.unlocked) { showLock(); return true; } } catch {} return false; }
 const deviceName = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows PC' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'A device');
-return { POPOUT, APPWIN, popWindow, popOut, popTarget, checkVersion, reloadApp, WA, showLock, unlock, lockedOut, deviceName, routeWn, wnBack, wnSettings };
+return { POPOUT, APPWIN, popWindow, popOut, popNew, popTarget, checkVersion, reloadApp, WA, showLock, unlock, lockedOut, deviceName, routeWn, wnBack, wnSettings };
 }
 
 export function initRestart(ctx) {

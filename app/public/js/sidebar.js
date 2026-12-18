@@ -100,9 +100,9 @@ function paintSessions(force = false) {
 	const rest0 = gr.taken?.size ? rows.slice(nPinned).filter((s) => !gr.taken.has(s)) : rows.slice(nPinned), rest = words.length ? rest0 : CO.calmSort(rest0); // a search keeps its best-first order
 	const sx = sectOn ? SX.groups(inAcct.filter((s) => inSect.has(s.id)), used, force) : { kids: [], rows: [] }, jobs = !words.length && !liveOnly && S.showJobs && jobRuns.length ? jobSection(jobRuns, used, force) : { kids: [], rows: [] };
 	const moreSec = words.length || liveOnly ? { kids: [], rows: [] } : moreSection(hidRuns, used, force); // closed it draws nothing; the link is in the Recent header
-	const gx = SX.interleave(gr, sx); S.visible = pinned.concat(gx.rows, jobs.rows, moreSec.rows, rest); pfTop(); // the order drawn: pinned chats, pinned projects' rows, Scheduled and Archived, Recent
+	const gx = SX.interleave(gr, sx); S.visible = (S.pinOpen ? pinned : []).concat(gx.rows, jobs.rows, moreSec.rows, rest); pfTop(); // the order drawn: pinned chats, pinned projects' rows, Scheduled and Archived, Recent
 	S.qsel = Math.min(S.qsel || 0, Math.max(0, S.visible.length + QB() + (words.length && XT ? XT.rows.length : 0) - 1)); // the order keyboard navigation follows (the rows as drawn; its top rows are fetched ahead); a selection past the chats is a file or meeting row (js/search-all.js)
-	if (nPinned || gr.kids.length) kids.push(sect('Pinned'), ...pinned.map((s) => rowFor(s, used, force))); kids.push(...gx.kids); // the pinned projects' groups and his sections in one order (js/sections.js layout) // the groups carry no label of their own
+	if (nPinned || gr.kids.length) kids.push(nPinned ? SX.pinHead(pinned) : sect('Pinned'), ...(S.pinOpen ? pinned : []).map((s) => rowFor(s, used, force))); kids.push(...gx.kids); // the Pinned fold: js/sections.js pinHead; // the pinned projects' groups and his sections in one order (js/sections.js layout) // the groups carry no label of their own
 	kids.push(...jobs.kids, ...moreSec.kids); // the opened Hidden · Archived folds sit above the Recent header that holds their link
 	if ((nPinned || gr.kids.length || sx.kids.length || total || jobs.kids.length) && (rest.length || total)) kids.push(recent());
 	kids.push(...rest.map((s) => rowFor(s, used, force)));
@@ -222,7 +222,7 @@ $('projbtn').addEventListener('click', (e) => {
 // ↓ from the folder button: onto the open folder row, else the list (as from a chip row); ↑ back to the search box
 $('projbtn').addEventListener('keydown', (e) => {
 	if (e.altKey || e.ctrlKey || e.metaKey) return;
-	if (e.key === 'ArrowDown') { e.preventDefault(); if (!focusChips(1)) { const row = $('sessions').querySelector('.srow, .projhead, .secthead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); } }
+	if (e.key === 'ArrowDown') { e.preventDefault(); if (!focusChips(1)) { const row = $('sessions').querySelector('.srow, .projhead, .secthead, .pinhead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); } }
 	else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (e.key === 'ArrowLeft' && $('chips-acct').lastElementChild || $('sq')).focus(); } // ← back along its row (the account row's end), ↑ the search box
 });
 const keepJob = (s) => s.id === S.current || s.state === 'requires_action' || s.asks || s.unread;
@@ -849,7 +849,7 @@ async function archiveCurrent() {
 function stepSession(d) {
 	if (POPOUT) return; // a popped-out window holds its one chat
 	const ids = (S.visible || []).map((s) => s.id); if (!ids.length) return;
-	const i = ids.indexOf(S.current), nb = i < 0 && SX.near(d); if (nb) return openById(nb); if (d < 0 && i === 0) { if (document.activeElement !== $('sq')) focusSearch(Boolean(S.qAll)); return; } // ⌃/⌥↑ from the top conversation: the search box, like ↑ past the first row (Ben, 2026-11-30)
+	const i = ids.indexOf(S.current), hid = i < 0 && !S.pinOpen && S.sessions.find((x) => x.id === S.current)?.pinned, nb = i < 0 && (SX.near(d) || (hid && d > 0 && ids[0])); if (hid && d < 0) { focusSearch(Boolean(S.qAll)); return; } if (nb) return openById(nb); if (d < 0 && i === 0) { if (document.activeElement !== $('sq')) focusSearch(Boolean(S.qAll)); return; } // ⌃/⌥↑ from the top conversation: the search box, like ↑ past the first row (Ben, 2026-11-30) // hid: a pinned chat the shut Pinned fold hides: ⌃↓ the first chat drawn, ⌃↑ the search box (as from the top chat)
 	openById(ids[i < 0 ? (d > 0 ? 0 : ids.length - 1) : Math.min(ids.length - 1, Math.max(0, i + d))]);
 }
 /* the conversation list by keyboard: entered with ← from the start of the message box */
@@ -857,13 +857,13 @@ function focusList() {
 	if (POPOUT) return;
 	if (wide.matches) { if ($app.classList.contains('side-hidden')) toggleSidebar(false); }
 	else { $app.classList.add('drawer-open'); syncDrawer(); }
-	requestAnimationFrame(() => { const row = $('sessions').querySelector('.srow.current') || $('sessions').querySelector('.secthead.current') || $('sessions').querySelector('.srow, .projhead, .secthead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); });
+	requestAnimationFrame(() => { const row = $('sessions').querySelector('.srow.current') || $('sessions').querySelector('.secthead.current, .pinhead.current') || $('sessions').querySelector('.srow, .projhead, .secthead, .pinhead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); });
 }
 $('sessions').addEventListener('keydown', (e) => {
-	const row = e.target.closest?.('.srow, .projhead, .secthead'); if (!row) return; if ((row.classList.contains('secthead') ? SX.headKey : SX.rowKey)(row, e)) return;
+	const row = e.target.closest?.('.srow, .projhead, .secthead, .pinhead'); if (!row) return; if (SX.pinKey(row, e) || (row.classList.contains('secthead') ? SX.headKey : SX.rowKey)(row, e)) return;
 	if (row.classList.contains('projhead') && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); e.stopPropagation(); setProjFold(row.dataset.project, e.key === 'ArrowRight' && row.getAttribute('aria-expanded') !== 'true'); return; } // a group header: → toggles (Ben, 2026-12-11, as the sections' headers), ← shuts (Enter and Space click it)
 	if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && row.dataset.id && !S.visible?.find((x) => x.id === row.dataset.id)?.archivedRow) { e.preventDefault(); e.stopPropagation(); popOut(row.dataset.id); return; } // ⌃/⌘Enter: pop it out
-	if (e.altKey || e.ctrlKey || e.metaKey) { if (e.key === 'ArrowUp' && (e.ctrlKey !== e.altKey) && !e.metaKey && !e.shiftKey && row === $('sessions').querySelector('.srow, .projhead, .secthead')) { e.preventDefault(); e.stopPropagation(); $('sq').focus(); } return; } // ⌃/⌥↑ on the first row: the search box, like ↑ (Ben, 2026-11-30); elsewhere they step the open chat
+	if (e.altKey || e.ctrlKey || e.metaKey) { if (e.key === 'ArrowUp' && (e.ctrlKey !== e.altKey) && !e.metaKey && !e.shiftKey && row === $('sessions').querySelector('.srow, .projhead, .secthead, .pinhead')) { e.preventDefault(); e.stopPropagation(); $('sq').focus(); } return; } // ⌃/⌥↑ on the first row: the search box, like ↑ (Ben, 2026-11-30); elsewhere they step the open chat
 	// typing on the list searches it (Ben, 2026-11-17): the letter goes into the search box, which takes focus (? stays the shortcuts sheet)
 	if (!e.isComposing && ((e.key.length === 1 && e.key !== '?' && e.key !== ' ') || e.key === 'Backspace')) {
 		e.preventDefault(); e.stopPropagation();
@@ -871,7 +871,7 @@ $('sessions').addEventListener('keydown', (e) => {
 		q.value = e.key === 'Backspace' ? q.value.slice(0, -1) : q.value + e.key; q.setSelectionRange(q.value.length, q.value.length);
 		q.dispatchEvent(new Event('input')); return;
 	}
-	const rows = [...$('sessions').querySelectorAll('.srow:not(.fold-leaving *), .projhead:not(.fold-leaving *), .secthead:not(.fold-leaving *)')], i = rows.indexOf(row); // the group headers are stops on the way; a fold's ghost is not (js/fold-motion.js)
+	const rows = [...$('sessions').querySelectorAll('.srow:not(.fold-leaving *), .projhead:not(.fold-leaving *), .secthead:not(.fold-leaving *), .pinhead:not(.fold-leaving *)')], i = rows.indexOf(row); // the group headers are stops on the way; a fold's ghost is not (js/fold-motion.js)
 	const to = e.key === 'ArrowDown' ? rows[i + 1] : e.key === 'ArrowUp' ? rows[i - 1] : e.key === 'Home' ? rows[0] : e.key === 'End' ? rows.at(-1) : null;
 	if (to) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: 'nearest' }); }
 	else if (e.key === 'ArrowUp' && i === 0) { e.preventDefault(); focusChips(-1) || $('sq').focus(); } // the filter chips (Ben, 2026-11-30: "up from chats should still focus the filter buttons"); ⌃/⌥↑ go straight to search
@@ -988,7 +988,7 @@ function chipKeys(e) {
 	if (e.key === 'ArrowRight') to = all[i + 1] || (top && !$('projbtn').hidden ? $('projbtn') : null); else if (e.key === 'ArrowLeft') to = all[i - 1]; // → past the account row's last chip: the folder button
 	else if (e.key === 'Home') to = all[0]; else if (e.key === 'End') to = all.at(-1);
 	else if (e.key === 'ArrowUp') { if (top || !focusChips(0)) $('sq').focus(); }
-	else if (e.key === 'ArrowDown') { if (!top || !focusChips(1)) { const row = $('sessions').querySelector('.srow, .projhead, .secthead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); } }
+	else if (e.key === 'ArrowDown') { if (!top || !focusChips(1)) { const row = $('sessions').querySelector('.srow, .projhead, .secthead, .pinhead'); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); } }
 	else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) c.click(); } // paintSessions puts the focus back on the rebuilt chip
 	else if (e.key === 'Escape' && !top) { setProjOpen(false); paintSessions(); $('projbtn').focus(); } // the folder drop-down shuts
 	else done = false;

@@ -28,12 +28,16 @@ export function widgetSnapshot(rows, { n = 8, now = Date.now() } = {}) {
 	const counts = (sel) => Object.fromEntries(STATES.slice(0, 3).map((s) => [s, list.filter((r) => sel(r) && r.state === s).length]));
 	// the lock-screen widget counts every pinned chat, not just the ones that fit in `n`
 	const pinned = (rows || []).filter((r) => r.pinned).map(widgetRow);
-	return { v: 1, at: now, rows: list, pinned: Object.fromEntries(STATES.slice(0, 3).map((s) => [s, pinned.filter((r) => r.state === s).length])), shown: counts(() => true) };
+	// the Mac app's Dock badge and menu-bar icon (2026-12-17): every row given, not limited to `n` (WidgetFeed and GET /api/widget give the
+	// newest max(60, 3n) chats: a chat that needs him moves up when its card is posted)
+	const all = Object.fromEntries(STATES.slice(0, 3).map((s) => [s, 0]));
+	for (const r of mine) { const st = widgetRow(r).state; if (st in all) all[st]++; }
+	return { v: 1, at: now, rows: list, pinned: Object.fromEntries(STATES.slice(0, 3).map((s) => [s, pinned.filter((r) => r.state === s).length])), shown: counts(() => true), all };
 }
 
 // what decides whether a push is worth sending: which chats, in what order, their state and title, and the lock screen's pinned counts
 // (not the age or the streaming preview: a new reply passes through "run" first, so the preview it leaves goes out with that change)
-export const widgetSig = (snap) => JSON.stringify([snap.rows.map((r) => [r.id, r.state, r.title, r.pinned]), snap.pinned]);
+export const widgetSig = (snap) => JSON.stringify([snap.rows.map((r) => [r.id, r.state, r.title, r.pinned]), snap.pinned, snap.all]); // `all`: the Mac app's badge follows chats past the listed rows too
 
 // an APNs payload must stay under 4 KB. In steps, so rows go last: fields the app does without (account, a false concierge) left out and
 // previews cut to 60 characters; previews dropped from the bottom up; titles cut to 40 and projects to 20 (about what a widget line shows); only then rows popped (recent

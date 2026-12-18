@@ -21,7 +21,7 @@ export function initHints({ S, $app, wide, POPOUT, chatShown, hasFiles }) {
 	const sends = () => Number(lsGet(COUNT)) || 0;
 	const root = document.documentElement;
 	// is this hint's moment now? (the quiet checks apply to all of them; chat hints also want an idle chat)
-	const quiet = () => document.visibilityState === 'visible' && $('sheet').hidden && $('toast').hidden && !root.classList.contains('kb') && !(window.visualViewport?.scale > 1.02); // not pinch-zoomed (a fixed pill could be off screen)
+	const quiet = () => document.visibilityState === 'visible' && $('sheet').hidden && $('toast').hidden && !$app.classList.contains('viewing') && !root.classList.contains('kb') && !(window.visualViewport?.scale > 1.02); // not pinch-zoomed (a fixed pill could be off screen); never over the file viewer or a media overlay (the sidebar's pill sat on a CSV table's headers and took their taps, 2026-12-17)
 	const idle = () => chatShown() && !!S.current && S.status && S.status.state !== 'running' && S.status.state !== 'requires_action' && !S.sending;
 	const ready = {
 		brody: () => $app.classList.contains('drawer-open') && !$('sesswrap').classList.contains('brody-open') && $('sessions').children.length > 0,

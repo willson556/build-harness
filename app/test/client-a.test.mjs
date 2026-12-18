@@ -29,7 +29,10 @@ test('the update reload waits for a send, a typed box, a live conversation', () 
 });
 test('viewer Esc leaves modified keys and the Files filter alone', () => {
 	assert.match(viewerSrc, /e\.key !== 'Escape' \|\| composing\(e\) \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey \|\| e\.shiftKey \|\| !V\.el/);
-	assert.match(viewerSrc, /classList\?\.contains\('ffilter'\) && e\.target\.value\) return/);
+	assert.match(viewerSrc, /\(e\.target\?\.classList\?\.contains\('ffilter'\) && e\.target\.value\) \|\|/);
+	// the CSV filter / Columns list and the CAN database checks are code, not inside the line's trailing comment (they were, 12-11 to 12-17)
+	const line = viewerSrc.split('\n').find((l) => l.includes("contains('ffilter')"));
+	for (const k of ["closest?.('.csvcolmenu')) return", "closest?.('.dbcwrap')?._esc?.()"]) assert.ok(line.indexOf(k) >= 0 && line.indexOf(k) < line.indexOf('//'), k);
 });
 test('search hit scrolls only when asked; hidden tabs skip the list reload', () => {
 	assert.match(sidebarSrc, /function markHit\(on = true, scroll = false\)/);

@@ -88,9 +88,9 @@ export const EVENT_TYPES = {
 	permission: { meaning: 'a tool needs approval', fields: 'reqId tool input toolUseId danger canAlways analysis', stored: true, via: 'log' },
 	permission_analysis: { meaning: 'the safety check of a permission card finished', fields: 'reqId analysis error', stored: true, via: 'log' },
 	question: { meaning: 'a question card (AskUserQuestion)', fields: 'reqId questions async', stored: true, via: 'log' },
-	secret: { meaning: 'a secret form (request_secret); never carries the value', fields: 'reqId label note path multiline replace passwords site fields state replaced reason', stored: true, via: 'log' },
+	secret: { meaning: 'a secret form (request_secret); never carries the value', fields: 'reqId label note path multiline replace passwords site fields state replaced reason by', stored: true, via: 'log' },
 	plan: { meaning: 'a plan awaiting approval (ExitPlanMode)', fields: 'reqId plan keys', stored: true, via: 'log' },
-	resolved: { meaning: 'a card was answered, decided, cancelled or went stale', fields: 'reqId answers notes note decision cancelled declined withdrawn reason secret path replaced fields', stored: true, via: 'log' },
+	resolved: { meaning: 'a card was answered, decided, cancelled or went stale', fields: 'reqId answers notes note decision cancelled declined withdrawn reason by secret path replaced fields', stored: true, via: 'log' },
 	// other news in the log
 	task: { meaning: 'a background task or subagent started, changed or ended (task_progress is live only)', fields: 'kind taskId toolUseId description taskType status summary background lastTool', stored: 'mixed', via: 'log' },
 	taskdone: { meaning: 'a background task reported back (its task-notification)', fields: 'from the notification', stored: true, via: 'log' },
