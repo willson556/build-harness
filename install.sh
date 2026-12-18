@@ -269,6 +269,20 @@ prof_set() { # prof_set NAME on|off: COMPOSE_PROFILES keeps its other entries
 	[[ $2 == on ]] && new+=${new:+,}$1
 	setvar COMPOSE_PROFILES "$new"
 }
+# the tunnels' own compose files follow their profiles (2026-12-18): compose.tailscale.yaml / compose.cloudflare.yaml are in COMPOSE_FILE exactly
+# when the tailscale / cloudflare profile is on. They are kept out of compose.yaml because the updaters up to 2026.12.17-x refuse every image
+# but ours and caddy in the files of COMPOSE_FILE (and read no other file), so an install that never turned a tunnel on keeps updating.
+# Also brings an install from 2026.12.18-2/-3 (sidecars in compose.yaml, profile only) to the new layout. Prints "changed" when it changed .env.new.
+tunnel_files() {
+	local pr x f out=""; pr=,$(envval .env.new COMPOSE_PROFILES),
+	for x in tailscale cloudflare; do
+		f=compose.$x.yaml
+		if [[ $pr == *,$x,* ]]; then
+			if [[ :$(cf_list): != *:$f:* ]]; then cf_add "$f"; out=changed; fi
+		elif [[ :$(cf_list): == *:$f:* ]]; then cf_del "$f"; out=changed; fi
+	done
+	echo "$out"
+}
 # this machine's address and names for --access lan on every interface (phone pairing plan, 2026-12-16). ONE address, the default route's,
 # comes first: it works now (a name may also resolve to an unreachable address, e.g. a VM or container bridge), and only LAN_HOST's address
 # can get a matching certificate (a browser that opens an address sends no name; in Docker Caddy cannot tell which was dialled). Then the
@@ -355,6 +369,7 @@ apply_tunnels() { # reads TS, TSNAME, CF, CFHOST, CFTEAM, CFAUD; works on .env.n
 		((DRY)) || rm -f tunnel.env
 		echo "  note: Cloudflare Tunnel: off. Delete the tunnel in the Cloudflare dashboard too." >&2
 	fi
+	tunnel_files >/dev/null
 	return 0
 }
 # after the start: join the tailnet (the login link once), turn on `tailscale serve` to build:3011, add the *.ts.net name to REMOTE_URLS;
@@ -564,6 +579,8 @@ if ((DRY == 0)) && [[ -e .env ]]; then
 		have BUILD_HOME || put BUILD_HOME "$HOME"
 		[[ -n ${XDG_RUNTIME_DIR:-} ]] && { have BUILD_RUNTIME_DIR || put BUILD_RUNTIME_DIR "$XDG_RUNTIME_DIR"; }
 	fi
+	# an install from 2026.12.18-2/-3 with a tunnel on: its sidecar moved out of compose.yaml into its own file (2026-12-18)
+	[[ -n $(tunnel_files) ]] && chg=1
 	if ((chg)); then cp -p .env ".env.bak.upd.$(date +%Y%m%d-%H%M%S)"; mv .env.new .env; chmod 600 .env; else rm -f .env.new; fi
 fi
 

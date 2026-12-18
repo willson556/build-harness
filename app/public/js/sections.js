@@ -19,15 +19,16 @@ import { IDENT_HUES, identHash, hslHex } from '/js/marks.js';
 import { foldChev } from '/js/fold-motion.js';
 import { iconSvg, icon } from '/js/icons.js';
 import { wakeStn, paintStn, wakeAgg, wakeWords } from '/js/wake-marks.js';
+import { initGroupMore } from '/js/group-more.js';
 export const SECTION_ICONS = ['pin', 'clock', 'code', 'chart', 'bubble', 'globe', 'file', 'files', 'desktop', 'terminal', 'meeting', 'bell', 'link', 'edit']; // lib/sections.mjs SECTION_ICONS
 // a section's colour: its chosen hue of the project palette, else one picked from its name (as a folder's is)
 export const hueOf = (sec) => (Number.isInteger(sec?.hue) ? sec.hue : identHash('section:' + (sec?.name || '')) % IDENT_HUES.length);
 export const sectColor = (sec) => hslHex(IDENT_HUES[hueOf(sec)], .7, .6);
 export function initSections({ S, $, fine, keyList, openSheet, closeSheet, paintSessions, loadSessions, rowFor, cachedEl, isAttn, isActive, calmSort, armFold, moveProject }) {
-const SEC_MAX = 8, SEC_STEP = 25;
+const GM = () => initGroupMore({ S, cachedEl, armFold, paintSessions }); // Show more / Show less, one per page (S.GM), shared with the pinned projects and the Pinned chats
 const HEL = new Map(); // section id -> its header element (kept: counts and time are patched in place, so focus and FLIP survive)
 try { S.sectFold = JSON.parse(localStorage.getItem('sectFold') || '{}') || {}; } catch { S.sectFold = {}; }
-S.sectShow = {}; S.sections ||= []; S.sectLayout ||= [];
+S.sections ||= []; S.sectLayout ||= [];
 const isOpen = (id) => S.sectFold[id] !== false;
 const PEND = new Map(); // chat id -> the section a filing still on its way to the server puts it in (null = out): a feed reload in between must not draw it back
 const eff = (s) => (PEND.has(s.id) ? PEND.get(s.id) : s.section);
@@ -77,9 +78,7 @@ function groups(pool, used, force) {
 		kids.push(head(sec, list, open, attn, active, list.some((s) => s.id === S.current)));
 		const row = (s) => { rows.push(s); const el = rowFor({ ...s, inSect: sec.id }, used, force, 'sectrun'); el.classList.remove('pin'); el.dataset.section = sec.id; return el; }; // inSect is in the row's signature: a row drawn in a section is never reused outside it
 		if (open) {
-			const show = list.slice(0, Math.max(SEC_MAX, S.sectShow[sec.id] || 0));
-			for (const s of show) kids.push(row(s));
-			if (show.length < list.length) kids.push(cachedEl('scmore:' + sec.id, String(list.length - show.length), () => h('button', { class: 'jobmore projmore sectmore', type: 'button', 'data-section': sec.id, onclick: () => { S.sectShow[sec.id] = Math.max(SEC_MAX, S.sectShow[sec.id] || 0) + SEC_STEP; armFold?.(); paintSessions(); } }, `Show ${Math.min(SEC_STEP, list.length - show.length)} more of ${list.length - show.length}`)));
+			GM().draw('s:' + sec.id, list, row, kids, null, { class: 'projmore sectmore', 'data-section': sec.id }); // the first GROUP_MAX, Show more / Show less (js/group-more.js); row() pushes to rows itself
 			if (!list.length) kids.push(cachedEl('scempty:' + sec.id, String(fine), () => h('div', { class: 'sect-empty', 'data-section': sec.id }, fine ? 'Empty. Drag a chat here, or right-click a chat: Move to section.' : 'Empty. Hold a chat, then Move to section.')));
 		} // shut: none of its chats, the open one included (Ben, 2026-12-14: ← on a child must collapse the section; the header's .current mark says the open chat is in it)
 	}
@@ -150,7 +149,7 @@ async function remove(id) {
 	let r; try { r = await api('DELETE', `/api/sections/${id}`); } catch (e) { return fail(e); }
 	for (const s of S.sessions) if (s.section === id) s.section = null;
 	for (const [k, v] of PEND) if (v === id) PEND.delete(k);
-	sync(r); delete S.sectFold[id]; saveFold();
+	sync(r); delete S.sectFold[id]; GM().forget('s:' + id); saveFold();
 	const n = r.removed.chats.length;
 	toast(`Deleted section ${trunc(sec.name, 24)}${n ? `; ${n} chat${n === 1 ? '' : 's'} back under ${n === 1 ? 'its project' : 'their projects'}` : ''}`, { label: 'Undo', run: async () => { try { sync(await api('POST', '/api/sections', { restore: r.removed })); loadSessions(); } catch (e) { fail(e); } } });
 }
@@ -289,5 +288,7 @@ function pinKey(el, e) {
 }
 // ⌃↓ / ⌃↑ from an open chat that a shut section hides (it is not in S.visible): the drawn chat just after (or before) that section's header
 function near(d) { const sid = secOf(S.sessions.find((x) => x.id === S.current))?.id, wrap = sid && HEL.get(sid); if (!wrap?.isConnected || isOpen(sid)) return null; const rows = [...wrap.parentNode.querySelectorAll('.srow:not(.fold-leaving *)')]; const r = d > 0 ? rows.find((x) => wrap.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) : rows.findLast((x) => wrap.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING); return r?.closest('[data-id]')?.dataset.id || null; }
-return { pinHead, pinKey, setPinFold, near, members, groups, interleave, layout, moveGroup, groupMoves, orderChats, assign, create, moveSection, remove, setFold, sectMenu, moveSheet, editSheet, manageSheet, rowItems, headKey, rowKey, secOf, HEL };
+// the Pinned chats' Show more / Show less (js/group-more.js, key 'pin'): pinCut(list) = the ones to draw, pinFoot(list, shown) = [footer] or []
+const pinCut = (list) => GM().cut('pin', list), pinFoot = (list, shown) => { const f = GM().foot('pin', list, shown.length, { class: 'pinmore' }); return f ? [f] : []; };
+return { pinCut, pinFoot, pinHead, pinKey, setPinFold, near, members, groups, interleave, layout, moveGroup, groupMoves, orderChats, assign, create, moveSection, remove, setFold, sectMenu, moveSheet, editSheet, manageSheet, rowItems, headKey, rowKey, secOf, HEL };
 }

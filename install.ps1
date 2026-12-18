@@ -404,6 +404,16 @@ function Set-Profile([string]$name, [bool]$on) {   # COMPOSE_PROFILES keeps its 
   if ($on) { $pr += $name }
   Set-Var "COMPOSE_PROFILES" ($pr -join ',')
 }
+# the tunnels' own compose files follow their profiles (2026-12-18): compose.tailscale.yaml / compose.cloudflare.yaml are in COMPOSE_FILE exactly
+# when the tailscale / cloudflare profile is on. They are kept out of compose.yaml because the updaters up to 2026.12.17-x refuse every image
+# but ours and caddy in the files of COMPOSE_FILE (and read no other file). Also moves an install from 2026.12.18-2/-3 (profile only) over.
+function Sync-TunnelFiles {
+  $pr = @((Get-Var "COMPOSE_PROFILES") -split ',' | Where-Object { $_ })
+  $files = @(Get-Files); if (-not $files.Count) { $files = @("compose.yaml") }
+  $want = @($files | Where-Object { $_ -ne "compose.tailscale.yaml" -and $_ -ne "compose.cloudflare.yaml" })
+  foreach ($x in @("tailscale", "cloudflare")) { if ($pr -contains $x) { $want += "compose.$x.yaml" } }
+  if (($want -join ';') -ne ($files -join ';')) { Set-Files $want; Note "COMPOSE_FILE: the tunnel compose files follow COMPOSE_PROFILES ($($want -join ';'))" }
+}
 # ---------- this PC's names and address, for -Access lan on every interface (phone pairing plan, 2026-12-16) ----------
 # ONE address, the one on the default route, comes first: it works now (2026-12-16: a name may resolve to an unreachable address too, e.g.
 # the WSL or Hyper-V vEthernet adapters that a PC registers in DNS beside its Wi-Fi). Only that address can get a matching certificate: a
@@ -842,6 +852,7 @@ if ($hostOn) {
 
 if ($Bind -or $Access -eq "lan") { Apply-Remote }   # after the mode and history blocks: they set COMPOSE_FILE, this adds to it
 if ($Tailscale -or $NoTailscale -or $Cloudflare -or $NoCloudflare) { Apply-Tunnels }
+Sync-TunnelFiles   # every run: after the mode, history and remote blocks (they set COMPOSE_FILE)
 Save-Env
 if (-not $DryRun -and $NewEnv) { Say "Wrote .env" }
 

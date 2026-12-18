@@ -93,16 +93,16 @@ function paintSessions(force = false) {
 	const sect = (t) => SECT[t] ||= h('div', { class: 'slabel' }, t), recent = () => (!total ? sect('Recent') : recentLabel(total));
 	// rows are kept between paints (every /api/feed "changed" repainted all ~330 rows, mid-swipe too): a row whose data is unchanged keeps
 	// its element, and the list is reconciled in place, because detaching and re-attaching a subtree throws away its style and layout
-	const used = new Map(), kids = [], pinned = rows.slice(0, nPinned);
+	const used = new Map(), kids = [], pinned = rows.slice(0, nPinned), pinShown = S.pinOpen && nPinned ? SX.pinCut(pinned) : []; // the Pinned chats drawn: the first GROUP_MAX, Show more / Show less (js/group-more.js)
 	// pinned projects: the group rows come out of Recent (a chat is in one place); the pool is every chat of the account that is not pinned itself or a hidden job run
 	if (PGEL.size > S.pinnedProjects.length) for (const n of PGEL.keys()) if (!S.pinnedProjects.includes(n)) PGEL.delete(n); // an unpinned project's header goes, even while no groups are drawn
 	const gr = grouping ? groupSection(inAcct.filter((s) => !s.pinned && !(isJob(s) && !keepJob(s)) && !inSect?.has(s.id)), used, force) : { kids: [], rows: [], taken: null };
 	const rest0 = gr.taken?.size ? rows.slice(nPinned).filter((s) => !gr.taken.has(s)) : rows.slice(nPinned), rest = words.length ? rest0 : CO.calmSort(rest0); // a search keeps its best-first order
 	const sx = sectOn ? SX.groups(inAcct.filter((s) => inSect.has(s.id)), used, force) : { kids: [], rows: [] }, jobs = !words.length && !liveOnly && S.showJobs && jobRuns.length ? jobSection(jobRuns, used, force) : { kids: [], rows: [] };
 	const moreSec = words.length || liveOnly ? { kids: [], rows: [] } : moreSection(hidRuns, used, force); // closed it draws nothing; the link is in the Recent header
-	const gx = SX.interleave(gr, sx); S.visible = (S.pinOpen ? pinned : []).concat(gx.rows, jobs.rows, moreSec.rows, rest); pfTop(); // the order drawn: pinned chats, pinned projects' rows, Scheduled and Archived, Recent
+	const gx = SX.interleave(gr, sx); S.visible = pinShown.concat(gx.rows, jobs.rows, moreSec.rows, rest); pfTop(); // the order drawn: pinned chats, pinned projects' rows, Scheduled and Archived, Recent
 	S.qsel = Math.min(S.qsel || 0, Math.max(0, S.visible.length + QB() + (words.length && XT ? XT.rows.length : 0) - 1)); // the order keyboard navigation follows (the rows as drawn; its top rows are fetched ahead); a selection past the chats is a file or meeting row (js/search-all.js)
-	if (nPinned || gr.kids.length) kids.push(nPinned ? SX.pinHead(pinned) : sect('Pinned'), ...(S.pinOpen ? pinned : []).map((s) => rowFor(s, used, force))); kids.push(...gx.kids); // the Pinned fold: js/sections.js pinHead; // the pinned projects' groups and his sections in one order (js/sections.js layout) // the groups carry no label of their own
+	if (nPinned || gr.kids.length) kids.push(nPinned ? SX.pinHead(pinned) : sect('Pinned'), ...pinShown.map((s) => rowFor(s, used, force)), ...(pinShown.length ? SX.pinFoot(pinned, pinShown) : [])); kids.push(...gx.kids); // the Pinned fold: js/sections.js pinHead; // the pinned projects' groups and his sections in one order (js/sections.js layout) // the groups carry no label of their own
 	kids.push(...jobs.kids, ...moreSec.kids); // the opened Hidden · Archived folds sit above the Recent header that holds their link
 	if ((nPinned || gr.kids.length || sx.kids.length || total || jobs.kids.length) && (rest.length || total)) kids.push(recent());
 	kids.push(...rest.map((s) => rowFor(s, used, force)));
@@ -157,7 +157,7 @@ function reconcile(box, kids) {
 let FLIP_IDS = [], FLIP_KEY = '';
 function flipStart(box, rows, oldRows) {
 	const ids = rows.map((r) => r.id), prev = FLIP_IDS; FLIP_IDS = ids;
-	const key = [S.q || '', S.qAll, S.account, S.project, S.showScratch, S.hideScratch, S.showJobs, S.live, S.jobsOpen, S.moreOpen, S.archivedN, [...S.jobOpen].join(','), [...(S.jobAll || [])].join(','), S.archOpen, S.archShow, JSON.stringify(S.projFold), JSON.stringify(S.projShow), JSON.stringify(S.sectFold), JSON.stringify(S.sectShow)].join('\x1f'), was = FLIP_KEY; FLIP_KEY = key;
+	const key = [S.q || '', S.qAll, S.account, S.project, S.showScratch, S.hideScratch, S.showJobs, S.live, S.jobsOpen, S.moreOpen, S.archivedN, [...S.jobOpen].join(','), [...(S.jobAll || [])].join(','), S.archOpen, S.archShow, JSON.stringify(S.projFold), JSON.stringify(S.sectFold), JSON.stringify(S.groupShow)].join('\x1f'), was = FLIP_KEY; FLIP_KEY = key;
 	if (key !== was) return null; // a chip, the search box or the scratch toggle changed WHICH chats are listed: that is not chats moving
 	if (S.q || !prev.length || ids.length === prev.length && ids.every((id, i) => id === prev[i])) return null;
 	if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.visibilityState !== 'visible') return null;
@@ -581,7 +581,7 @@ async function togglePin(s) {
 	if (!s || s.archivedRow) return;
 	const on = !s.pinned;
 	try { await api('PATCH', `/api/sessions/${s.id}`, { pinned: on }); } catch (e) { paintSessions(true); return fail(e); }
-	await loadSessions();
+	await loadSessions(); if (on && S.GM) { const i = S.sessions.filter((x) => x.pinned).findIndex((x) => x.id === s.id); if (i >= 0) { S.GM.showAtLeast('pin', i + 1); paintSessions(); } } // a new pin goes last: past the Pinned limit it still shows (js/group-more.js)
 	toast(on ? `Pinned "${trunc(s.title, 28)}"` : `Unpinned "${trunc(s.title, 28)}"`);
 }
 // which chat is open and whether a row is unread are set on the live element (rowMarks), not by rebuilding it: a rebuilt row

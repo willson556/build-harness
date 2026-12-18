@@ -163,7 +163,10 @@ test('compose refusal: privileged, cap_add, host namespaces, devices, unconfined
 	assert.match(mut((s) => { delete s.voice.image; })[0], /no image/);
 	assert.match(mut((s) => { s.extra = { image: 'alpine' }; })[0], /not one of ours/);
 	assert.deepEqual(mut((s) => { s.caddy.image = 'docker.io/library/caddy:2'; }), [], 'caddy by any spelling');
-	for (const img of ['tailscale/tailscale:v1.106.6', 'docker.io/tailscale/tailscale:v1.106.6@sha256:' + 'd'.repeat(64), 'index.docker.io/tailscale/tailscale:stable', 'cloudflare/cloudflared:2026.12.2', 'docker.io/cloudflare/cloudflared:2026.12.2@sha256:' + 'e'.repeat(64)]) assert.deepEqual(mut((s) => { s.caddy.image = img; }), [], `the remote-access sidecar ${img}`);
+	// the remote-access sidecars (2026-12-18): every spelling, but only pinned by digest as the signed bundle has them
+	const pin = '@sha256:' + 'd'.repeat(64);
+	for (const img of ['tailscale/tailscale:v1.106.6' + pin, 'docker.io/tailscale/tailscale:v1.106.6' + pin, 'index.docker.io/tailscale/tailscale:stable' + pin, 'cloudflare/cloudflared:2026.12.2' + pin, 'docker.io/cloudflare/cloudflared:2026.12.2' + pin]) assert.deepEqual(mut((s) => { s.caddy.image = img; }), [], `the remote-access sidecar ${img}`);
+	for (const img of ['tailscale/tailscale:v1.106.6', 'cloudflare/cloudflared:latest', 'docker.io/tailscale/tailscale', 'tailscale/tailscale:v1@sha256:abc']) assert.match(mut((s) => { s.caddy.image = img; }).join(' '), /only pinned by digest/, `a sidecar on a tag is refused: ${img}`);
 	assert.match(mut((s) => { s.caddy.image = 'tailscale/other:1'; }).join(' '), /not one of ours, caddy, tailscale\/tailscale or cloudflare\/cloudflared/, 'a lookalike is refused and the message names the allowed sidecars');
 	assert.match(chk({ services: {}, volumes: {} })[0], /no services/);
 	// a named volume bound to a folder, a secret read from outside
@@ -186,10 +189,13 @@ test('compose refusal: the compose files shipped in this repo pass (checked thro
 	const has = spawnSync('docker', ['compose', 'version'], { encoding: 'utf8' }).status === 0; if (!has) return;
 	const env = { PATH: process.env.PATH, HOME: '/home/u', XDG_RUNTIME_DIR: '/run/user/1000', BUILD_UID: '1000', BUILD_GID: '1000', BUILD_DATA_DIR: '/home/u/.local/state/build', BUILD_PROJECTS_DIR: '/home/u/projects', HOST_CLAUDE_PROJECTS: '/home/u/.claude/projects', BUILD_WIN_PROJECTS_DIR: 'C:/Users/u/code', BUILD_RUNNER_TOKEN: 'x', DOCKER_HOST: process.env.DOCKER_HOST || '' };
 	const envText = ['BUILD_DATA_DIR', 'BUILD_PROJECTS_DIR', 'HOST_CLAUDE_PROJECTS', 'BUILD_WIN_PROJECTS_DIR'].map((k) => `${k}=${env[k]}`).join('\n');
-	for (const files of [['compose.yaml'], ['compose.yaml', 'compose.host.yaml'], ['compose.yaml', 'compose.history.yaml'], ['compose.yaml', 'compose.windows.yaml'], ['compose.yaml', 'compose.windows.yaml', 'compose.history-windows.yaml'], ['compose.yaml', 'compose.windows.yaml', 'compose.host-windows.yaml'], ['compose.yaml', 'compose.remote.yaml']]) {
+	for (const files of [['compose.yaml'], ['compose.yaml', 'compose.host.yaml'], ['compose.yaml', 'compose.history.yaml'], ['compose.yaml', 'compose.windows.yaml'], ['compose.yaml', 'compose.windows.yaml', 'compose.history-windows.yaml'], ['compose.yaml', 'compose.windows.yaml', 'compose.host-windows.yaml'], ['compose.yaml', 'compose.remote.yaml'], ['compose.yaml', 'compose.tailscale.yaml', 'compose.cloudflare.yaml']]) {
 		const r = spawnSync('docker', ['compose', '--project-directory', ROOT, '--profile', '*', ...files.flatMap((f) => ['-f', path.join(ROOT, f)]), 'config', '--format', 'json'], { encoding: 'utf8', env, maxBuffer: 1 << 26 });
 		assert.equal(r.status, 0, `${files.join('+')}: ${r.stderr}`);
-		assert.deepEqual(checkCompose(JSON.parse(r.stdout), { installDir: ROOT, envText, ownImage: 'ghcr.io/owner/build-app:latest' }), [], files.join('+'));
+		const cfg = JSON.parse(r.stdout);
+		// the repo's sidecar files name a tag; a release bundle pins them by digest (release.sh pin_sidecars), which is what an updater sees
+		for (const sv of Object.values(cfg.services)) if (/^(tailscale|cloudflare)\//.test(sv.image)) { assert.match(checkCompose(cfg, { installDir: ROOT, envText, ownImage: 'ghcr.io/owner/build-app:latest' }).join(' '), /only pinned by digest/); sv.image += '@sha256:' + 'f'.repeat(64); }
+		assert.deepEqual(checkCompose(cfg, { installDir: ROOT, envText, ownImage: 'ghcr.io/owner/build-app:latest' }), [], files.join('+'));
 	}
 });
 test('host mode: the updater\'s clean environment (HOME=/tmp, no XDG_RUNTIME_DIR) resolves the right folders from .env, and refuses without them', () => {

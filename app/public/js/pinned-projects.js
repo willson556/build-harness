@@ -4,6 +4,7 @@ import { h, api, ago, trunc, toast, fail } from '/js/core.js';
 import { folderColor } from '/js/marks.js';
 import { foldChev } from '/js/fold-motion.js';
 import { wakeStn, paintStn, wakeAgg, wakeWords } from '/js/wake-marks.js';
+import { initGroupMore } from '/js/group-more.js';
 export function initPinnedProjects({ app, S, fine, $, $app, $input, PIN_SVG, HOLD_MS, keyList, closeSheet, go, loadSessions, syncDrawer, setPinnedProjects, paintSessions, rowFor, cachedEl, isAttn, isActive, pickProject, calmSort, armFold, groupMoves = null }) { // groupMoves(key): the Move up / Move down items in the one order of groups and sections (js/sections.js)
 /* Pinned projects (Ben, 2026-12-02, task board: "pin projects as collapsible groups"; his choices: a pinned chat stays in Pinned only,
    the groups sit under the pinned chats with no label of their own, open or shut is per device, a shut group shows its header with
@@ -11,10 +12,10 @@ export function initPinnedProjects({ app, S, fine, $, $app, $input, PIN_SVG, HOL
    are groups; `S.projFold` ({name: open}, localStorage projFold) says which are open (a project not in it is open).
    A group is a header (div.projhead-wrap[data-project] holding button.projhead[data-project]: the folder colour as a short bar (header A "Bar", 2026-12-08), the name in small caps,
    the name, the status chip's counts, the newest activity) and, open, that project's chats (div.srow-wrap.projrun[data-project]) newest
-   first, PG_MAX of them and "Show more" by PG_STEP. Shut, only the open chat of that project shows, under the header. Chats of a pinned
+   first, the first GROUP_MAX of them with Show more / Show less (js/group-more.js, shared with the Pinned chats and his sections). Shut, only the open chat of that project shows, under the header. Chats of a pinned
    project are not in Recent. None of it while searching, with the status chip on or with one folder chosen (the flat list as before).
    The order is set by index: pinProject(name, { at }), moveProject(name, index), unpinProject(name) (part C's drags call these). */
-const PG_MAX = 8, PG_STEP = 25, PG_LIMIT = 50;
+const PG_LIMIT = 50;
 const PGEL = new Map(); // project name -> its header element (kept: counts and time are patched in place, so focus and FLIP are not lost)
 const projOf = (s) => s.project || 'Home';
 const projIsOpen = (n) => S.projFold[n] !== false;
@@ -60,9 +61,7 @@ function groupSection(pool, used, force) {
 		const open = projIsOpen(name), blk = { kids: [], rows: [] }; blocks.set(name, blk); kids = blk.kids; rows = blk.rows;
 		kids.push(groupHead(name, list, open, attn, active, S.project === name || list.some((s) => s.id === S.current)));
 		if (open) {
-			const show = list.slice(0, Math.max(PG_MAX, S.projShow[name] || 0));
-			for (const s of show) { rows.push(s); kids.push(rowFor(s, used, force, 'projrun')); }
-			if (show.length < list.length) kids.push(cachedEl('pgmore:' + name, String(list.length - show.length), () => h('button', { class: 'jobmore projmore', type: 'button', 'data-project': name, onclick: () => { S.projShow[name] = Math.max(PG_MAX, S.projShow[name] || 0) + PG_STEP; armFold?.(); paintSessions(); } }, `Show ${Math.min(PG_STEP, list.length - show.length)} more of ${list.length - show.length}`)));
+			GM().draw('p:' + name, list, (s) => rowFor(s, used, force, 'projrun'), kids, rows, { class: 'projmore', 'data-project': name }); // the first GROUP_MAX, Show more / Show less (js/group-more.js)
 		} else { const cur = list.find((s) => s.id === S.current); if (cur) { rows.push(cur); kids.push(rowFor(cur, used, force, 'projrun')); } } // shut: the open chat stays visible
 	}
 	for (const b of blocks.values()) { kids0.push(...b.kids); rows0.push(...b.rows); }
@@ -85,7 +84,7 @@ function pinProject(name, { at = null, quiet = false } = {}) {
 }
 function unpinProject(name, { quiet = false } = {}) {
 	const i = S.pinnedProjects.indexOf(name); if (i < 0) return;
-	savePinned(S.pinnedProjects.filter((x) => x !== name)); delete S.projFold[name]; delete S.projShow[name]; saveFold();
+	savePinned(S.pinnedProjects.filter((x) => x !== name)); delete S.projFold[name]; GM().forget('p:' + name); saveFold();
 	if (!quiet) toast(`Unpinned project ${trunc(name, 28)}`, { label: 'Undo', run: () => pinProject(name, { at: i, quiet: true }) });
 }
 // the order: move a pinned project to `index` (0 = first group)
@@ -134,7 +133,7 @@ function holdMenu(box, resolve, { touch = true } = {}) { // touch: false = the t
 	box.addEventListener('contextmenu', (e) => { const open = resolve(e.target); if (!open) return; e.preventDefault(); if (Date.now() - touchAt < 1500) return; open(); });
 }
 try { S.projFold = JSON.parse(localStorage.getItem('projFold') || '{}') || {}; } catch { S.projFold = {}; }
-S.projShow = {};
+const GM = () => initGroupMore({ S, cachedEl, armFold, paintSessions }); // one per page (S.GM)
 holdMenu($('sessions'), (t) => { const hd = t.closest?.('.projhead'); return hd ? () => projMenu(hd.dataset.project) : null; }, { touch: false });
 holdMenu($('chips'), (t) => { const c = t.closest?.('.pchip'); return c ? () => chipMenu(c.textContent) : null; }, { touch: false });
 return { groupSection, moveProject, pinProject, projOf, togglePinProject, unpinProject, setProjFold, projMenu, chipMenu, PGEL };

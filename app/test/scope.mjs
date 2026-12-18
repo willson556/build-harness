@@ -27,14 +27,15 @@ const LAYOUT = ['sidebar-stub', 'sidebar-fit-stub', 'header-fit-stub', 'tap-targ
 const HOT = [/^app\/server\.mjs$/, /^app\/lib\/(chat|feed[\w-]*|session-index|transcripts|page-html|http|auth|gate)\.mjs$/, /^app\/routes\/(sessions|feed)\.mjs$/, /^app\/public\/(app\.js|index\.html|sw\.js|js\/core\.js)$/];
 // page files -> the checks that cover them (beyond CORE)
 const SMOKE_MAP = [
-	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-pin-fold', 'e2e-row-menu-key']],
+	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-pin-fold', 'e2e-group-more', 'e2e-row-menu-key']],
 	[/^app\/(public\/js\/whats-new\.js|test\/e2e-whats-new\.mjs|lib\/release-notes(-core)?\.mjs|routes\/release-notes\.mjs)$/, ['e2e-whats-new', 'shell-*', 'sheets-more-stub']], // What's new: the page, the toast, the Settings rows (the check starts its own instance)
 	[/^app\/public\/js\/updates\.js$/, ['updates-voice-stub']], // Settings → Updates (opened from Address and version)
 	[/^app\/public\/js\/keys\.js$/, ['e2e-keys-platform', 'shell-*', 'stash-stub', 'sheets-stub']], // keys on every platform, layout and IME
 	[/^app\/public\/js\/row-menu-key\.js$/, ['e2e-row-menu-key', 'e2e-shortcuts', 'sidebar-stub']], // a sidebar row's menu from the keyboard
 	[/^app\/public\/js\/(shortcuts|chat-sheets|tabkeys)\.js$/, ['e2e-shortcuts', 'e2e-link-rclick', 'sheets-stub']], // the shortcut list and the keys it adds (docs/features/keyboard-shortcuts.md)
+	[/^app\/(public\/js\/group-more\.js|test\/e2e-group-more\.mjs)$/, ['e2e-group-more', 'e2e-sections', 'e2e-pin-fold', 'sidebar-stub']], // one Show more / Show less for Pinned, pinned projects and sections (the check starts its own instance)
 	[/^app\/(public\/js\/sidebar-jump\.js|test\/e2e-sidebar-jump\.mjs)$/, ['e2e-sidebar-jump']], // the sidebar's jump buttons (the check starts its own instance)
-	[/^app\/(public\/js\/(sections|sidebar-drag)\.js|lib\/sections\.mjs|routes\/sections\.mjs)$/, ['e2e-sections', 'e2e-pin-fold', 'sidebar-stub', 'status-chip-stub']], // custom sidebar sections (the check starts its own instance)
+	[/^app\/(public\/js\/(sections|sidebar-drag)\.js|lib\/sections\.mjs|routes\/sections\.mjs)$/, ['e2e-sections', 'e2e-pin-fold', 'e2e-group-more', 'sidebar-stub', 'status-chip-stub']], // custom sidebar sections (the check starts its own instance)
 	[/^app\/public\/js\/composer\.js$/, ['composer-stub', 'swipe-send-stub', 'swipe-down-stub', 'send-centre-stub', 'composer-scroll-stub', 'thought-swipe-stub', 'stash-stub', 'e2e-card-drafts', 'typing-jitter-stub']],
 	[/^app\/public\/js\/stash\.js$/, ['stash-stub', 'composer-stub', 'composer-scroll-stub']],
 	[/^app\/public\/js\/btw\.js$/, ['composer-stub']], // /btw side question card (no stub of its own: e2e-btw.mjs covers the server, a real check in Firefox the card)

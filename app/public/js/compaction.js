@@ -6,12 +6,16 @@
 import { h, api, fail, toast } from '/js/core.js';
 import { discloseRow } from '/js/sheets.js';
 import { icon } from '/js/icons.js';
+import { ctxFor } from '/js/activity.js';
 
 export const PRESETS = ['off', 100_000, 200_000, 400_000, 600_000, 800_000];
 export const FLOOR = 70_000, MAX_AT = 967_000; // lib/compaction.mjs FLOOR / MAX_AT (the server checks again)
 export const DEFAULT = 400_000; // lib/compaction.mjs DEFAULT (test/compaction.test.mjs keeps them equal)
 const kt = (n) => `${Math.round(n / 1000)}k`;
-export const name = (v) => (v === 'off' ? 'Off' : v === 'auto' ? 'Auto (~967k)' : typeof v === 'number' ? kt(v) : 'Default');
+export const RESERVE = 33_000; // lib/compaction.mjs RESERVE: Claude Code compacts this far below the model's window
+/* Where Auto fires: 33k below the window the chat last measured (a 400k window → 367k), else the 1M window's 967k (nothing measured yet). */
+export const autoAt = (win) => (win > RESERVE ? Math.min(MAX_AT, win - RESERVE) : MAX_AT);
+export const name = (v, win) => (v === 'off' ? 'Off' : v === 'auto' ? `Auto (~${kt(autoAt(win))})` : typeof v === 'number' ? kt(v) : 'Default');
 const LOSS = 'Compacting loses detail: Claude keeps a summary of the conversation instead of the conversation, and messages from before it cannot be gone back to.';
 // "250k", "0.3M", "250000", "250" (read as thousands) -> tokens, or null
 export function parseSize(s) {
@@ -22,13 +26,13 @@ export function parseSize(s) {
 
 /* The chips plus a custom size: cur is the value picked (null = Default), dflt what Default means here (shown on its chip, or null for
    none), onPick(v) saves (v: a value or 'default'). Arrow keys move along the chips (one tab stop), Enter in the box sets a custom size. */
-export function picker({ cur, dflt, onPick, withDefault = true, label = 'Auto-compact at' }) {
+export function picker({ cur, dflt, onPick, withDefault = true, label = 'Auto-compact at', win = 0 }) {
 	const opts = [...PRESETS, 'auto', ...(withDefault ? ['default'] : [])];
 	const isOn = (o) => (o === 'default' ? cur == null : o === cur);
 	const custom = typeof cur === 'number' && !PRESETS.includes(cur);
 	const chips = opts.map((o) => h('button', { type: 'button', class: 'btn-chip' + (isOn(o) ? ' on' : ''), role: 'radio', 'aria-checked': String(isOn(o)), tabindex: isOn(o) ? '0' : '-1', 'data-v': String(o),
-		title: o === 'off' ? 'Never compact on its own (Compact now still works); it can run out of room at the model\'s limit' : o === 'auto' ? "Claude Code's own point: about 967k on a 1M model" : o === 'default' ? 'Follow the default (App Settings)' : null,
-		onclick: () => onPick(o) }, o === 'default' ? (dflt != null ? `Default · ${name(dflt)}` : 'Default') : name(o)));
+		title: o === 'off' ? 'Never compact on its own (Compact now still works); it can run out of room at the model\'s limit' : o === 'auto' ? `Claude Code's own point: ${kt(autoAt(win))}${win ? ` (this chat's ${kt(win)} window less ${kt(RESERVE)})` : ' on a 1M model'}` : o === 'default' ? 'Follow the default (App Settings)' : null,
+		onclick: () => onPick(o) }, o === 'default' ? (dflt != null ? `Default · ${name(dflt, win)}` : 'Default') : name(o, win)));
 	if (!chips.some((c) => c.tabIndex === 0)) chips[0].tabIndex = 0;
 	const row = h('div', { class: 'cpick-chips', role: 'radiogroup', 'aria-label': label }, chips);
 	row.addEventListener('keydown', (e) => {
@@ -48,19 +52,19 @@ export function picker({ cur, dflt, onPick, withDefault = true, label = 'Auto-co
 
 /* The chat sheet's rows: "Auto-compact at" (opens to the picker) and the two Compact now actions. st: the chat's status. */
 export function compactRows(st, { closeSheet }) {
-	const c = st.compact || {};
-	const stateOf = (cc) => [cc.at == null ? `${name(cc.value)} · default` : name(cc.value), cc.pending ? 'from the next turn' : null].filter(Boolean).join(' · ');
+	const c = st.compact || {}, win = (st.context && ctxFor(st.context, { value: 'auto' })?.max) || 0; // the window Auto has for this chat, as the ring derives it (0: nothing measured yet)
+	const stateOf = (cc) => [cc.at == null ? `${name(cc.value, win)} · default` : name(cc.value, win), cc.pending ? 'from the next turn' : null].filter(Boolean).join(' · ');
 	let cur = c;
 	const r = discloseRow({ id: 'compact-row', ico: icon('narrow', 18), label: 'Auto-compact at', state: stateOf(c), title: 'Where this chat summarises its context on its own', body: () => [
-		picker({ cur: cur.at, dflt: cur.dflt, onPick: async (v) => {
+		picker({ cur: cur.at, dflt: cur.dflt, win, onPick: async (v) => {
 			try {
 				const res = await api('PATCH', `/api/sessions/${st.id}`, { compactAt: v });
 				cur = res.status?.compact || cur; r.set(stateOf(cur)); r.refresh();
-				toast(cur.pending ? `Auto-compact at ${name(cur.value)}: applies from the next turn.` : `Auto-compact at ${name(cur.value)}.`);
+				toast(cur.pending ? `Auto-compact at ${name(cur.value, win)}: applies from the next turn.` : `Auto-compact at ${name(cur.value, win)}.`);
 			} catch (e) { fail(e); }
 		} }),
 		h('div', { class: 'sub cpick-note' }, `${LOSS} Default is the one set in App Settings.${cur.pausedUntil ? ` Automatic compaction is paused until ${new Date(cur.pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} (it compacted moments ago).` : ''}`),
-		cur.pending ? h('div', { class: 'sub cpick-pend' }, `Running at ${name(cur.running)} now; ${name(cur.value)} applies from the next turn.`) : null
+		cur.pending ? h('div', { class: 'sub cpick-pend' }, `Running at ${name(cur.running, win)} now; ${name(cur.value, win)} applies from the next turn.`) : null
 	] });
 	const now = (note) => async () => {
 		closeSheet();
@@ -82,5 +86,5 @@ export function compactSettings(prefs, { onSaved } = {}) {
 	} }));
 	paint();
 	return [h('div', { class: 'sub mb-2' },
-		'Where chats compact their context unless a chat has its own pick (its settings → Auto-compact at). Chats run in a 1M-token window and Claude Code compacts only near 967k, so long chats re-send hundreds of thousands of tokens with every message; compacting earlier cuts that, but ', h('b', null, 'it loses detail'), '. Lowest 70k. Scheduled runs use it too.'), box];
+		'Where chats compact their context unless a chat has its own pick (its settings → Auto-compact at). Auto means the point Claude Code picks, 33k below the model window (about 967k in a 1M window, 367k in a 400k one), so long chats re-send hundreds of thousands of tokens with every message; compacting earlier cuts that, but ', h('b', null, 'it loses detail'), '. Lowest 70k. Scheduled runs use it too.'), box];
 }

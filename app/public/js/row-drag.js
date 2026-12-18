@@ -56,7 +56,7 @@ async function dragEnd(d, commit = true) {
 	const shown = wrap.getBoundingClientRect().top;
 	for (const w of list) { w.style.transition = 'none'; w.style.transform = ''; }
 	if (pin) { const ref = to < from ? list[to] : list[from - 1].nextSibling; wrap.parentNode.insertBefore(wrap, ref); } // into the Pinned section
-	else if (unpin) { let ref = list[list.length - 1].nextSibling; if (ref?.classList?.contains('slabel')) ref = ref.nextSibling; wrap.parentNode.insertBefore(wrap, ref); } // under the "Recent" label; the repaint slides it to its place
+	else if (unpin) { let ref = list[list.length - 1].nextSibling; if (ref?.classList?.contains('grpmore')) ref = ref.nextSibling; if (ref?.classList?.contains('slabel')) ref = ref.nextSibling; wrap.parentNode.insertBefore(wrap, ref); } // under the "Recent" label; the repaint slides it to its place
 	else if (to !== from) { const ref = to > from ? list[to].nextSibling : list[to]; wrap.parentNode.insertBefore(wrap, ref); }
 	void wrap.offsetHeight;
 	for (const w of list) w.style.transition = '';
@@ -77,7 +77,7 @@ async function pinAt(id, pinIds, at) {
 	s.pinned = true;
 	await savePinOrder(ids, async () => {
 		try { await api('PATCH', `/api/sessions/${id}`, { pinned: true }); } catch (e) { s.pinned = false; S.sessions = [...S.sessions.filter((x) => x.pinned), ...S.sessions.filter((x) => !x.pinned)]; paintSessions(true); throw e; } // back below the pins, even if the reload fails too
-	});
+	}, id);
 	if (s.pinned) toast(`Pinned "${trunc(s.title, 28)}"`, { label: 'Undo', run: () => unpinRow(id) });
 }
 // unpin a dragged-out chat: drawn among the recent chats at once (by its last activity, as the server sorts them), then PATCH
@@ -93,10 +93,14 @@ async function unpinRow(id) {
 	loadSessions();
 }
 // the order of the pinned chats he can see (a chip may hide some) folded into the full pinned order, then saved
-async function savePinOrder(shownIds, first) { // first(): awaited before the PUT (pinAt's PATCH)
-	const all = S.sessions.filter((x) => x.pinned).map((x) => x.id), set = new Set(shownIds);
-	let k = 0; const order = all.map((id) => (set.has(id) ? shownIds[k++] : id));
-	for (const id of shownIds) if (!all.includes(id)) order.push(id);
+// fresh: a chat being pinned by this drop (pinAt). It has no slot of its own yet, so it goes right after the shown pin above it (first
+// when it is the top one), not into a slot freed past the pins the Pinned limit hides (js/group-more.js); and the Pinned chats then show
+// down to it, so it never lands behind "Show more" (reviewer, 2026-12-18)
+async function savePinOrder(shownIds, first, fresh = null) { // first(): awaited before the PUT (pinAt's PATCH)
+	const all = S.sessions.filter((x) => x.pinned && x.id !== fresh).map((x) => x.id), olds = shownIds.filter((id) => id !== fresh), set = new Set(olds);
+	let k = 0; const order = all.map((id) => (set.has(id) ? olds[k++] : id));
+	for (const id of olds) if (!all.includes(id)) order.push(id);
+	if (fresh) { const prev = shownIds[shownIds.indexOf(fresh) - 1]; order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, fresh); S.GM?.showAtLeast('pin', order.indexOf(fresh) + 1); }
 	const rank = new Map(order.map((id, i) => [id, i]));
 	for (const x of S.sessions) if (rank.has(x.id)) x.pinOrder = rank.get(x.id);
 	const pins = S.sessions.filter((x) => x.pinned).sort((a, b) => a.pinOrder - b.pinOrder), rest = S.sessions.filter((x) => !x.pinned);

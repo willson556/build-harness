@@ -1,0 +1,31 @@
+# The Cloudflare Tunnel option (Ben, 2026-12-18: "Both, as options"): its own compose file, added to COMPOSE_FILE by the installers only when it is
+# turned on (install.sh --cloudflare, install.ps1 -Cloudflare), together with the "cloudflare" profile; nothing here is used otherwise.
+#   COMPOSE_FILE=compose.yaml:compose.cloudflare.yaml        (";" between files on Windows; the mode files, e.g. compose.host.yaml, stay in the list)
+# Kept out of compose.yaml on purpose (2026-12-18): an updater from before the tunnels (2026.12.17-x) checks every service of the files in
+# COMPOSE_FILE and refuses images it does not know, so with these in compose.yaml every update from those releases was refused. It never
+# reads a compose file that is not in COMPOSE_FILE. Newer updaters allow these two images only pinned by digest (lib/compose-check.mjs).
+#
+# Reach build from anywhere, two opt-in ways (Ben, 2026-12-18: "Both, as options"; docs/research/2026-12-16-phone-pairing-plan.md).
+# Both forward ONLY to build's login-only remote port (3011): every device still pairs, and build's own port 3009 refuses them
+# (they are neither loopback nor DIRECT_ALLOW). build believes their X-Forwarded-For/-Proto because the installer adds their fixed
+# addresses to REMOTE_TRUSTED_PROXY.
+#
+services:
+  # Cloudflare Tunnel (profile "cloudflare"; install.sh --cloudflare, install.ps1 -Cloudflare): an outbound tunnel to Cloudflare,
+  # which answers on your hostname on the INTERNET. Free for business use. The tunnel's public hostname must point at
+  # http://build:3011 and have a Cloudflare Access application in front (SECURITY.md); the installer checks that Access answers
+  # first. TUNNEL_TOKEN (from the Cloudflare dashboard) is in tunnel.env (mode 600), read by this service ONLY: never in .env, which
+  # build's own container gets, so no chat can read the token (review, 2026-12-18).
+  cloudflared:
+    profiles: ["cloudflare"]
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - path: tunnel.env
+        required: false
+    depends_on:
+      - build
+    networks:
+      default:
+        ipv4_address: 172.29.88.248

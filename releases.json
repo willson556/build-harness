@@ -1,9 +1,46 @@
 {
   "channels": {
-    "edge": "2026.12.18-3",
+    "edge": "2026.12.18-5",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-5",
+      "date": "2026-12-18",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-5",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:4153622fcf52fda79505d111b5e911e9481273ae2f9a8a2f4eb787d5a68890ba",
+          "sizeBytes": 4038719091
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-5",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:ac8cd8ae407e85f6f631416c03677608514bbed2d1729d9d82f1983285be6839",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Install: Installs that stopped updating at 2026.12.17-1 take new releases again; the Tailscale and Cloudflare options now live in their own compose files.",
+        "Chats: In the sidebar, Pinned chats, pinned projects and your sections all show 8 chats with Show more and now Show less, and the count is remembered on each device.",
+        "Fixed: The Auto-compact row now shows the same point as the context ring when a chat's window is smaller than 1M."
+      ]
+    },
     {
       "version": "2026.12.18-3",
       "date": "2026-12-18",

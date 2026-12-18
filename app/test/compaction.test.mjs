@@ -173,6 +173,13 @@ test('the page keeps the same numbers (js/compaction.js), and the meter colours 
 	// the figures follow the chat's setting when the last measurement was under another one (Ben, 2026-12-14: the ring said 600k for a chat set to Auto)
 	const old = { used: 541_000, max: 633_000, threshold: 600_000, auto: true, percent: 85, for: '600000' };
 	assert.equal(ctxFor(old, { value: 600_000 }), old, 'measured on the same setting: the CLI\'s own figures');
+	{ // the row's Auto label follows the chat's window (David Drexler, 2026-12-18)
+		const cm = await fs.readFile(new URL('../public/js/compaction.js', import.meta.url), 'utf8');
+		const { name } = new Function(`${cm.slice(cm.indexOf('export const FLOOR'), cm.indexOf('const LOSS')).replace(/export /g, '')}; return { name };`)();
+		assert.equal(ctxFor({ used: 1, max: 433_000, for: '400000' }, { value: 'auto' }).max, 1_000_000, 'measured under a number: Auto is the 1M window');
+		assert.equal(ctxFor({ used: 1, max: 400_000, threshold: 367_000, for: 'auto' }, { value: 'auto' }).max, 400_000, 'measured under Auto: the model window');
+		assert.equal(name('auto', 400_000), 'Auto (~367k)'); assert.equal(name('auto'), 'Auto (~967k)'); assert.equal(name('auto', 1_000_000), 'Auto (~967k)'); assert.equal(name(200_000, 400_000), '200k');
+	}
 	assert.deepEqual(ctxFor(old, { value: 'auto' }), { ...old, max: 1_000_000, threshold: 967_000, auto: true, percent: 54 });
 	assert.equal(ctxGauge(ctxFor(old, { value: 'auto' })).words, '541k of 967k before auto-compact (56%)');
 	assert.deepEqual(ctxFor(old, { value: 200_000 }), { ...old, max: 233_000, threshold: 200_000, auto: true, percent: 232 });
