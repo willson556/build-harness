@@ -1,9 +1,45 @@
 {
   "channels": {
-    "edge": "2026.12.18-5",
+    "edge": "2026.12.18-6",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-6",
+      "date": "2026-12-18",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-6",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:d575b7908e31a9b8712facd908c4ad20353bc66cfcb52d5b8f54d08ce23dcc7a",
+          "sizeBytes": 4038730247
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-6",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:65a680c2f52ec07fb0af2d53bc8cd9078acefdebdcfde6386d481cbf9f033490",
+          "sizeBytes": 2668676707
+        }
+      },
+      "changes": [
+        "Question cards with several questions no longer get stuck halfway between two questions when you swipe or scroll them.",
+        "Mac app: the white title bar is gone; the dark page runs to the top of the window, with the window buttons in its own top bar."
+      ]
+    },
     {
       "version": "2026.12.18-5",
       "date": "2026-12-18",

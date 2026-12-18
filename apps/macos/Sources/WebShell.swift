@@ -15,7 +15,7 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 	/// Runs before the page's own scripts: tells the page it is in the Mac app (js/convo.js, js/notices.js read buildNative.platform).
 	private static var boot: String {
 		let v = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "").replacingOccurrences(of: "'", with: "")
-		return "window.buildNative = Object.assign(window.buildNative || {}, { platform: 'mac', app: '\(v)' });"
+		return "window.buildNative = Object.assign(window.buildNative || {}, { platform: 'mac', app: '\(v)' }); try { document.documentElement.classList.add('mac-app'); } catch (e) {}"
 	}
 
 	lazy var configuration: WKWebViewConfiguration = {
@@ -83,7 +83,8 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 		if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return } // our own cancel, or a download
 		windowFor(webView)?.loadFailed(e.localizedDescription)
 	}
-	func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { windowFor(webView)?.loaded() }
+	func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { (webView.window as? ChromeWindow)?.pageChanged() } // a new document: its strip is unknown until it reports
+	func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { windowFor(webView)?.syncChrome(); windowFor(webView)?.loaded() }
 	func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() } // memory pressure or a crash: start again
 
 	// MARK: windows
@@ -151,7 +152,7 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 }
 
 /// The page → app messages (`webkit.messageHandlers.build.postMessage({t, …})`), only from the main frame of build's own server.
-/// The Mac app takes: `push` (the page's notification button, Push.swift). Conversation mode stays the page's own (browser) voice.
+/// The Mac app takes: `push` (the page's notification button, Push.swift), `drag` (a press on an empty part of a top bar: ChromeWindow) and `chrome` (the page's background colour). Conversation mode stays the page's own (browser) voice.
 private final class WeakBridge: NSObject, WKScriptMessageHandler {
 	func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
 		MainActor.assumeIsolated {
@@ -160,6 +161,12 @@ private final class WeakBridge: NSObject, WKScriptMessageHandler {
 			switch t {
 			case "push":
 				if (o["action"] as? String) == "enable" { Task { await Push.shared.enable() } } else { Task { await Push.shared.refresh(register: false) } }
+			case "drag": (m.webView?.window as? ChromeWindow)?.dragFromPage()
+			case "chrome":
+				if let bg = o["bg"] as? String {
+					let l = (o["lead"] as? Double).map { CGFloat($0) * (m.webView?.pageZoom ?? 1) }
+					(m.webView?.window as? ChromeWindow)?.adopt(background: bg, lead: l)
+				}
 			case "ready": Task { await Push.shared.refresh(register: false) }
 			default: break
 			}
@@ -186,6 +193,17 @@ class WebWindow: NSWindowController, NSWindowDelegate {
 		}
 	}
 	required init?(coder: NSCoder) { fatalError() }
+
+	/// The page hides the traffic-light inset in full screen (html.mac-fullscreen); a reload starts without the class, so say it again.
+	func syncChrome() {
+		let fs = window?.styleMask.contains(.fullScreen) ?? false
+		web.evaluateJavaScript("document.documentElement.classList.toggle('mac-fullscreen', \(fs))", completionHandler: nil)
+		(window as? ChromeWindow)?.positionLights()
+	}
+	func windowDidEnterFullScreen(_ n: Notification) { syncChrome() }
+	func windowDidExitFullScreen(_ n: Notification) { syncChrome() }
+	func windowDidResize(_ n: Notification) { (window as? ChromeWindow)?.positionLights() }
+	func windowDidBecomeKey(_ n: Notification) { (window as? ChromeWindow)?.positionLights() }
 
 	func needsSignIn() {}
 	func loadFailed(_ why: String) {}
@@ -225,8 +243,7 @@ final class PopupWindow: WebWindow {
 
 	static func open(configuration: WKWebViewConfiguration, size: NSSize, from parent: NSWindow?) -> PopupWindow {
 		let web = WebShell.shared.makeWebView(configuration)
-		let w = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: max(420, size.width), height: max(320, size.height))),
-			styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+		let w = ChromeWindow(size: NSSize(width: max(420, size.width), height: max(320, size.height)))
 		w.contentView = web
 		w.isReleasedWhenClosed = false
 		w.title = "Build"

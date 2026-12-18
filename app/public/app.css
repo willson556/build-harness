@@ -3449,3 +3449,14 @@ html.shine[data-theme="obsidian"] .upace.upace > :is(.ubar, .bar) > i.heat { bac
 /* Move chat: profile chips above the project box (js/chat-sheets.js moveSheet, 2026-12-16; the chips share .cpick's chip rules) */
 .mvsheet .mv-label { font-size: var(--fs-11); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
 .mvsheet .mv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Mac app window chrome (js/mac-chrome.js, apps/macos Chrome.swift) ----------
+   The app's window has no native title bar: the page's own top bars are it, the traffic lights sit at the top left. html.mac-app is
+   set by the app before the page loads, html.mac-fullscreen in full screen (the lights are gone there, so the room goes too). The
+   sidebar gets a 38 px strip above its search box; a top bar with no sidebar to its left (narrow window, sidebar hidden, pop-out)
+   leaves 84 px at its left. Nothing here applies in a browser. */
+html.mac-app:not(.mac-fullscreen) { --mac-bar: 38px; --mac-lights: 84px; }
+html.mac-app:not(.mac-fullscreen) #drawer { padding-top: var(--mac-bar); }
+@media (max-width: 899px) { html.mac-app:not(.mac-fullscreen) #top, html.mac-app:not(.mac-fullscreen) .bd-top { padding-left: var(--mac-lights); } }
+@media (min-width: 900px) { html.mac-app:not(.mac-fullscreen) #app.side-hidden #top, html.mac-app:not(.mac-fullscreen) #app.side-hidden .bd-top { padding-left: var(--mac-lights); } }
+html.mac-app.popout:not(.mac-fullscreen) #top, html.mac-app.popout:not(.mac-fullscreen) .bd-top { padding-left: var(--mac-lights); }

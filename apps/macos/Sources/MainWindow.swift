@@ -12,8 +12,7 @@ final class MainWindow: WebWindow {
 
 	init() {
 		let web = WebShell.shared.makeWebView()
-		let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 880), styleMask: [.titled, .closable, .miniaturizable, .resizable],
-			backing: .buffered, defer: false)
+		let w = ChromeWindow(size: NSSize(width: 1320, height: 880))
 		w.title = "Build"
 		w.minSize = NSSize(width: 420, height: 360)
 		w.isReleasedWhenClosed = false

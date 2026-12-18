@@ -29,6 +29,7 @@ const HOT = [/^app\/server\.mjs$/, /^app\/lib\/(chat|feed[\w-]*|session-index|tr
 const SMOKE_MAP = [
 	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-pin-fold', 'e2e-group-more', 'e2e-row-menu-key']],
 	[/^app\/(public\/js\/whats-new\.js|test\/e2e-whats-new\.mjs|lib\/release-notes(-core)?\.mjs|routes\/release-notes\.mjs)$/, ['e2e-whats-new', 'shell-*', 'sheets-more-stub']], // What's new: the page, the toast, the Settings rows (the check starts its own instance)
+	[/^app\/public\/js\/(mac-chrome|qt-panel)\.js$/, []], // the Mac app's window chrome and Quick thought panel: active only inside apps/macos (checked there by hand), nothing in a browser
 	[/^app\/public\/js\/updates\.js$/, ['updates-voice-stub']], // Settings → Updates (opened from Address and version)
 	[/^app\/public\/js\/keys\.js$/, ['e2e-keys-platform', 'shell-*', 'stash-stub', 'sheets-stub']], // keys on every platform, layout and IME
 	[/^app\/public\/js\/row-menu-key\.js$/, ['e2e-row-menu-key', 'e2e-shortcuts', 'sidebar-stub']], // a sidebar row's menu from the keyboard
@@ -51,7 +52,7 @@ const SMOKE_MAP = [
 	[/^app\/public\/js\/activity\.js$/, ['activity-stub', 'workflow-stub', 'e2e-wake-panel']],
 	[/^app\/public\/js\/(compaction|activity|session|sysmsg|chat-sheets|composer)\.js$/, ['compaction-stub']], // Auto-compact at, the context ring, the compaction row (2026-12-13)
 	[/^app\/public\/js\/(wake-marks|sidebar|sections|pinned-projects|session|chat-sheets)\.js$/, ['e2e-wake-marks']], // the wake-up clock (2026-12-11)
-	[/^app\/public\/js\/cards\.js$/, ['cards-stub', 'e2e-questions', 'e2e-card-drafts']],
+	[/^app\/public\/js\/cards\.js$/, ['cards-stub', 'e2e-questions', 'e2e-questions-scroll', 'e2e-card-drafts']],
 	[/^app\/lib\/card-drafts\.mjs$/, ['e2e-card-drafts']], // the check runs it for real in its scripted /api/prefs
 	[/^app\/public\/js\/file-guess\.js$/, ['e2e-file-guess', 'e2e-file-spaces', 'e2e-inline', 'e2e-link-rclick']],
 	[/^app\/public\/js\/(viewer|viewer-split)\.js$/, ['viewer-stub', 'viewer-split-stub', 'viewer-follow-stub', 'files-arrows-stub', 'files-sort-stub', 'files-more-stub', 'e2e-zoom', 'e2e-inline', 'e2e-link-rclick', 'e2e-office', 'e2e-md-zoom', 'e2e-live-keep', 'e2e-outline', 'e2e-live-calm', 'swipe-close-stub', 'e2e-file-places', 'e2e-file-spaces', 'e2e-md-inline', 'e2e-media-overlay', 'e2e-popout-place', 'popout-chat-stub', 'e2e-csv', 'e2e-file-guess']],

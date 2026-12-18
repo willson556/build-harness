@@ -529,7 +529,7 @@ NT = initNotices({ S, TAB, go, openSheet, closeSheet, optBtn, deviceName, chatSh
 function openTermHere(sessionId, opts = null) { if (location.hash !== '#/term') history.replaceState(null, '', '#/term'); showBoard(false); showJobs(false); showMem(false); showMtg(false); showViz(false); showDesk(false); showTerm(true, opts || (sessionId ? { session: sessionId } : { fresh: true })); noteView('#/term'); chatAccent(); paintDock(); } // the chat pane is hidden now: the dock's stream goes too
 const { VZ, VB, vbSync, showViz, vizBack, vizBgBox } = initViz({ $app, S, focusBox, loadSessions, wide, go, syncViewSel });
 setTimeout(loadJobs, 1500);
-/* the restart pill and Restart now (js/shell.js) */
+/* the restart pill and Restart now (js/shell.js) */ if (window.buildNative?.platform === 'mac') import('/js/mac-chrome.js').then((m) => m.initMacChrome(), () => {}); /* the Mac app's title bar is the page's top bar (js/mac-chrome.js): loaded only there, so a browser pays no request for it */
 const { RS, restartLoad, restartNowAsk } = initRestart({ closeSheet });
 const { appSettingsSheet, toolsSoon, PK, openVault } = initSettings({ st: { get ACCENT() { return ACCENT; }, set ACCENT(v) { ACCENT = v; }, get FONT() { return FONT; }, set FONT(v) { FONT = v; }, get ACOL() { return ACOL; } },
 	S, $app, wide, fine, WA, POPOUT, APPWIN, NATIVE, NV, MIC_SENS, CTRL, TAB, RS, RD, LM, ACCENTS, setFont, pickAccent, acctTag, setAcctColors, setHideScratch, setShowJobs, lmSet, popWindow, reloadApp, showLock, deviceName,

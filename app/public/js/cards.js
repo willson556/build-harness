@@ -5,7 +5,7 @@
 // R (the open chat's render state) and stuck (the reader is at the end) are `let`s that app.js reassigns, and sheetOwner is the sheet
 // framework's (js/sheets.js, SH.owner), so they are read and written through `app` (accessors defined in app.js; named `app` because `st`
 // is the status parameter of several moved functions), never copied.
-import { h, $, api, fail, smooth } from '/js/core.js'; import { letter, kl, isMac } from '/js/keys.js';
+import { h, $, api, fail, smooth } from '/js/core.js'; import { letter, kl, isMac } from '/js/keys.js'; import { snapRest } from '/js/track-rest.js';
 export function initCards(ctx) {
 const { st: app, S, $log, $input, fine, WA, md, describe, hlLangOf, hlPre, diffEl, dockOf, append, closeLive, closeGroup, scrollDown, closeSheet, jumpTo, cardDraft, cardDraftSet } = ctx;
 const forms = new Map(); // '<chat>:<card>' -> the newest drawing of that open question card (its ._apply takes a draft)
@@ -166,15 +166,12 @@ function questionForm(ev, onSent) {
 	if (multi) {
 		// a swipe (or a trackpad's sideways scroll): the dots and counter follow the track as it moves (Ben, 2026-11-19: "the dots are
 		// laggy on mobile"; they used to wait for the scroll to stop), and the card it lands on becomes current once it rests
-		let t, raf = 0;
-		const nearest = () => { const x = track.scrollLeft; let best = 0; blocks.forEach((b, j) => { if (Math.abs(xOf(j) - x) < Math.abs(xOf(best) - x)) best = j; }); return best; };
-		// a track taken off the page (the chat switched, a fresh copy replaced it) reports a scroll back to 0: not his swipe, nothing moves
-		const landed = () => { clearTimeout(t); aim = -1; if (!track.isConnected) return; const best = nearest(); if (best === cur) return paint(); const had = blocks[cur].contains(document.activeElement); settle(best); if (had) focusCard(best); };
-		track.addEventListener('scroll', () => {
-			if (!raf) raf = requestAnimationFrame(() => { raf = 0; const at = aim >= 0 ? aim : nearest(); if (at !== shown) paint(at); });
-			clearTimeout(t); t = setTimeout(landed, 120);
-		}, { passive: true });
-		track.addEventListener('scrollend', landed, { passive: true });
+		// It rests only when nothing moves it, and on a card (js/track-rest.js; Ben, 2026-12-18: "can often get stuck between cards")
+		snapRest(track, { xOf, count: n, smooth, aim: () => aim,
+			scroll: (near) => { const at = aim >= 0 ? aim : near; if (at !== shown) paint(at); },
+			fix: (i) => { aim = i; paint(i); },
+			touch: () => { if (aim >= 0 && Math.abs(track.scrollLeft - xOf(aim)) > 1) aim = -1; }, // a finger stops an arrow's slide: the dots follow it
+			rest: (best) => { aim = -1; if (best == null) return; if (best === cur) return paint(); const had = blocks[cur].contains(document.activeElement); settle(best); if (had) focusCard(best); } });
 		if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => fit()); for (const b of blocks) ro.observe(b); }
 		requestAnimationFrame(() => { settle(cur); });
 	}
