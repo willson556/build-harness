@@ -1,7 +1,7 @@
 {
   "channels": {
     "edge": "2026.12.17-1",
-    "stable": null
+    "stable": "2026.12.17-1"
   },
   "releases": [
     {
