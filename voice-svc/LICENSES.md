@@ -1,6 +1,6 @@
 # Models and third-party code in build's speech service
 
-The image contains no model weights. Each model below is downloaded the first time its engine loads, from the address
+The image contains no model weights (one small voice file is the exception, see `VOICES.md`). Each model below is downloaded the first time its engine loads, from the address
 in `speech/models.py`, and checked against the SHA-256 pinned there. Licences were read from each model card on
 2026-12-16.
 
@@ -18,8 +18,10 @@ in `speech/models.py`, and checked against the SHA-256 pinned there. Licences we
 (https://creativecommons.org/licenses/by/4.0/), converted to ONNX by the sherpa-onnx project and quantised to int8.
 Speech synthesis uses Kyutai's Pocket TTS, licensed under CC-BY-4.0. Neither model was modified by build.
 
-Only stock voices are used: Pocket's predefined voices (alba is the default) and Kokoro's published voice pack. The
-service ships no voice cloning and no recordings of anyone.
+Voices: Pocket's predefined stock voices (alba is the default), Kokoro's published voice pack, and one voice file that
+ships inside the service, "jarvis" (`speech/voices/jarvis.safetensors`): a Pocket voice state a contributor made from
+a short recording of his own voice, with his consent. Its provenance, consent and an open licence caveat are recorded
+in `VOICES.md`. The service itself does no voice cloning and ships no recordings of anyone.
 
 ## Vendored code
 - `speech/whisper_features.py`: Whisper-style log-mel features, from pipecat-ai 1.18.0 (Copyright 2024-2026 Daily,

@@ -69,3 +69,25 @@ def test_operator_paths_skip_their_pins(tmp_path, monkeypatch):
         M.ensure("kokoro", s)
     monkeypatch.setenv("KOKORO_VOICES", str(tmp_path / "v.bin"))
     M.ensure("kokoro", Settings(preload=["none"]))               # both the operator's: nothing checked
+
+
+def test_shipped_pocket_voice(tmp_path, monkeypatch):
+    """jarvis ships in speech/voices/ (VOICES.md): listed, pinned, checked in place, never downloaded, not the default."""
+    from speech.settings import POCKET_VOICES
+    assert "jarvis" in POCKET_VOICES and POCKET_VOICES[0] == "alba" and Settings().default_voice("pocket") != "jarvis"
+    assert set(M.LOCAL_POCKET_VOICES) <= set(M.POCKET_VOICE_SHA)
+    real = M.pocket_voice_path("jarvis")
+    assert real.is_file() and M.sha256_file(real) == M.POCKET_VOICE_SHA["jarvis"], "the shipped file matches its pin"
+    assert M.pocket_voice_path("alba") is None
+    monkeypatch.setattr(M, "_hf_file", lambda *a, **k: pytest.fail("a shipped voice is never fetched"))
+    monkeypatch.setattr(M, "_local_ok", set())
+    assert M.ensure_pocket_voice("jarvis", download=False) == real
+    # a changed or missing file is refused
+    bad = tmp_path / "voices"; bad.mkdir()
+    (bad / "jarvis.safetensors").write_bytes(b"not the voice")
+    monkeypatch.setattr(M, "LOCAL_VOICE_DIR", bad); monkeypatch.setattr(M, "_local_ok", set())
+    with pytest.raises(M.ModelError, match="SHA-256"):
+        M.ensure_pocket_voice("jarvis")
+    (bad / "jarvis.safetensors").unlink()
+    with pytest.raises(M.ModelError, match="missing"):
+        M.ensure_pocket_voice("jarvis")

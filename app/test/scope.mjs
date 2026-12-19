@@ -29,7 +29,8 @@ const HOT = [/^app\/server\.mjs$/, /^app\/lib\/(chat|feed[\w-]*|session-index|tr
 const SMOKE_MAP = [
 	[/^app\/public\/js\/(sidebar|row-parts|row-drag|move-chat|marks|calm-order|pinned-projects|fold-motion)\.js$/, ['sidebar-stub', 'status-chip-stub', 'sidebar-fit-stub', 'move-queued-stub', 'e2e-sections', 'e2e-pin-fold', 'e2e-group-more', 'e2e-row-menu-key']],
 	[/^app\/(public\/js\/whats-new\.js|test\/e2e-whats-new\.mjs|lib\/release-notes(-core)?\.mjs|routes\/release-notes\.mjs)$/, ['e2e-whats-new', 'shell-*', 'sheets-more-stub']], // What's new: the page, the toast, the Settings rows (the check starts its own instance)
-	[/^app\/public\/js\/(mac-chrome|qt-panel)\.js$/, []], // the Mac app's window chrome and Quick thought panel: active only inside apps/macos (checked there by hand), nothing in a browser
+	[/^app\/public\/js\/mac-chrome\.js$/, []], // the Mac app's window chrome: active only inside apps/macos (checked there by hand), nothing in a browser
+	[/^app\/(public\/js\/qt-panel\.js|test\/e2e-qt-panel\.mjs)$/, ['e2e-qt-panel', 'sheets-stub']], // the Mac app's Quick thought panel page (?panel=thought)
 	[/^app\/public\/js\/updates\.js$/, ['updates-voice-stub']], // Settings → Updates (opened from Address and version)
 	[/^app\/public\/js\/keys\.js$/, ['e2e-keys-platform', 'shell-*', 'stash-stub', 'sheets-stub']], // keys on every platform, layout and IME
 	[/^app\/public\/js\/row-menu-key\.js$/, ['e2e-row-menu-key', 'e2e-shortcuts', 'sidebar-stub']], // a sidebar row's menu from the keyboard

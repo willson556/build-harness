@@ -58,6 +58,7 @@ final class MainWindow: WebWindow {
 		show(page: true)
 		if let h = pendingHash { pendingHash = nil; go(hash: h) }
 		(NSApp.delegate as? AppDelegate)?.signedInChanged()
+		QuickThought.shared.preload(after: 3) // the Quick thought panel's page, so the hot key is instant
 	}
 	override func loadFailed(_ why: String) {
 		if pageReady { return } // a later navigation failing leaves the page as it is

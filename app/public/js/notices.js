@@ -123,8 +123,10 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.t !== 
 
 /* ----- presence ----- */
 let lastInput = 0, lastKey = '', lastSent = 0;
+const panelMode = /(^|[?&])panel=thought(&|$)/.test(location.search.slice(1));
 const chatNow = () => { try { return (chatShown() && S.current) || null; } catch { return null; } }; // app.js may still be starting (TDZ)
 function report(force = false) {
+	if (panelMode) return; // the Mac app's Quick thought panel is not a place he is reading (js/qt-panel.js)
 	const visible = document.visibilityState === 'visible', active = visible && Date.now() - lastInput < 110_000, chat = visible ? chatNow() : null;
 	const key = `${visible}|${chat}|${active}`;
 	if (!force && key === lastKey && Date.now() - lastSent < 40_000) return;

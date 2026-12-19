@@ -1,8 +1,10 @@
 // Stubbed-page check of the in-app toast cards (js/notices.js + js/swipe-away.js; Ben, 2026-12-04), no server: node test/notice-swipe-stub.mjs
 // A notice for another chat arrives on the feed. Desktop (mouse): it wears that chat's identicon colour; a short drag springs back; a long
-// drag right removes it without opening the chat; a vertical or leftward drag leaves it; a tap still opens the chat; the X still closes;
-// a two-finger trackpad swipe (wheel deltaX) removes it; a mouse drag in the transcript still selects text. Phone (touch through CDP):
-// a swipe right removes it, a vertical move does not. Reduce Motion: a swipe still removes it, at once, without flying off.
+// drag right, left or down removes it (sliding off that way) without opening the chat; an upward drag leaves it; a tap still opens the
+// chat; the X still closes; a two-finger trackpad swipe (wheel deltaX either way, or fingers down) removes it, a mouse wheel does not;
+// a mouse drag in the transcript still selects text. Phone (touch through CDP): a swipe right, left or down removes it, an upward move
+// does not. Reduce Motion: a swipe still removes it, at once, without flying off. (Ben, 2026-12-18: "toasts should be able to swiped down
+// and both left / right".)
 import { launch, ctx, check, summary, waitFor, sleep } from './lib/browser.mjs';
 import { installStub } from './page-stub.mjs';
 const A = '11111111-2222-4333-8444-aaaaaaaaaaaa', B = '22222222-3333-4444-8555-bbbbbbbbbbbb';
@@ -51,20 +53,28 @@ try {
 			await page.mouse.move(b.x + 60, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 80, b.y + b.height / 2, { steps: 4 }); await page.mouse.move(b.x + 110, b.y + b.height / 2, { steps: 4 });
 			await sleep(150); const mid = await card.evaluate((el) => el.style.transform);
 			await page.mouse.up(); await sleep(400); // held still first: not a flick
-			check(`${tag}: the card follows a mouse drag`, /translateX\(4\dpx\)|translateX\(50px\)/.test(mid), mid);
+			check(`${tag}: the card follows a mouse drag`, /^translate\((4\d|50)px, 0px\)$/.test(mid), mid);
 			check(`${tag}: a short drag springs back and opens nothing`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '' && onA(), page.url());
-			// a vertical drag and a leftward drag leave it
+			// an upward drag leaves it; a short drag down springs back
 			b = await box();
-			await page.mouse.move(b.x + 60, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 64, b.y + 90, { steps: 6 }); await page.mouse.up(); await sleep(200);
-			check(`${tag}: a vertical drag does not dismiss`, (await count()) === 1, page.url());
-			await page.mouse.move(b.x + 200, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 20, b.y + b.height / 2, { steps: 6 }); await page.mouse.up(); await sleep(300);
-			check(`${tag}: a leftward drag does not dismiss`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '');
-			// a long drag removes it, without opening the chat
-			b = await box();
-			await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 300, b.y + b.height / 2, { steps: 12 }); await page.mouse.up();
-			check(`${tag}: a long mouse drag right removes it`, await gone());
-			await sleep(100);
-			check(`${tag}: ...without opening the chat`, onA(), page.url());
+			await page.mouse.move(b.x + 60, b.y + b.height - 6); await page.mouse.down(); await page.mouse.move(b.x + 62, b.y - 70, { steps: 6 }); await page.mouse.up(); await sleep(300);
+			check(`${tag}: an upward drag does not dismiss`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '' && onA(), page.url());
+			await page.mouse.move(b.x + 60, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 61, b.y + 34, { steps: 6 }); await sleep(150);
+			const dmid = await card.evaluate((el) => el.style.transform); await page.mouse.up(); await sleep(400);
+			check(`${tag}: a short drag down follows the pointer down, then springs back`, /^translate\(0px, 2\dpx\)$/.test(dmid) && (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '' && onA(), dmid);
+			// long drags left, down and right remove it, sliding off that way, without opening the chat
+			const offWay = async (x0, y0, x1, y1, re, name) => {
+				await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 12 }); await page.mouse.up();
+				const t = await card.evaluate((el) => el.style.transform).catch(() => '');
+				check(`${tag}: a long mouse drag ${name} slides it off ${name}`, re.test(t), t);
+				check(`${tag}: ...and removes it`, await gone()); await sleep(100);
+				check(`${tag}: ...without opening the chat`, onA(), page.url());
+			};
+			await offWay(b.x + 300, b.y + b.height / 2, b.x + 20, b.y + b.height / 2, /^translate\(-\d{3}px, 0px\)$/, 'left');
+			await show(); b = await box();
+			await offWay(b.x + 100, b.y + 10, b.x + 104, b.y + 150, /^translate\(0px, \d{3}(\.\d+)?px\)$/, 'down');
+			await show(); b = await box();
+			await offWay(b.x + 40, b.y + b.height / 2, b.x + 300, b.y + b.height / 2, /^translate\(\d{3}px, 0px\)$/, 'right');
 			// a tap still opens the chat
 			await show(); await card.locator('.nmain').click(); await sleep(400);
 			check(`${tag}: a tap still opens the chat`, page.url().endsWith(`#/s/${B}`) && (await count()) === 0, page.url());
@@ -78,13 +88,25 @@ try {
 			await sleep(60);
 			const wmid = await card.evaluate((el) => el.style.transform).catch(() => 'gone');
 			await sleep(400);
-			check(`${tag}: a small trackpad swipe moves it and springs back`, /translateX\(/.test(wmid) && (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '', wmid);
+			check(`${tag}: a small trackpad swipe moves it and springs back`, /^translate\(/.test(wmid) && (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '', wmid);
 			for (let i = 0; i < 12; i++) { await page.mouse.wheel(-30, 0); await sleep(16); }
 			check(`${tag}: a long trackpad swipe right removes it`, await gone());
 			check(`${tag}: ...and the page did not navigate`, onA(), page.url());
-			// a vertical wheel over the card is left alone
-			await show(); b = await box(); await page.mouse.move(b.x + 100, b.y + b.height / 2); await page.mouse.wheel(0, 120); await sleep(300);
-			check(`${tag}: a vertical wheel does not move it`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '');
+			// trackpad: fingers left (deltaX > 0) and fingers down (deltaY < 0) remove it too
+			await show(); b = await box(); await page.mouse.move(b.x + b.width - 40, b.y + b.height / 2);
+			for (let i = 0; i < 12; i++) { await page.mouse.wheel(30, 0); await sleep(16); }
+			check(`${tag}: a long trackpad swipe left removes it`, await gone() && onA(), page.url());
+			await show(); b = await box(); await page.mouse.move(b.x + 100, b.y + 10);
+			for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -12); await sleep(16); }
+			await sleep(40); const wdown = await card.evaluate((el) => el.style.transform).catch(() => 'gone');
+			for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, -12); await sleep(16); }
+			check(`${tag}: a trackpad swipe down moves it down`, /^translate\(0px, \d+px\)$/.test(wdown), wdown);
+			check(`${tag}: ...and removes it`, await gone() && onA(), page.url());
+			// a mouse wheel (big steps) is never a swipe, either way; nor is scrolling the other way (fingers up)
+			await show(); b = await box(); await page.mouse.move(b.x + 100, b.y + b.height / 2);
+			await page.mouse.wheel(0, 120); await sleep(300); await page.mouse.wheel(0, -120); await sleep(300);
+			for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 15); await sleep(16); } await sleep(300);
+			check(`${tag}: a mouse wheel or an upward trackpad scroll does not move it`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '');
 			// text selection elsewhere still works with a toast up
 			const u = await page.locator('#log .user').first().boundingBox();
 			await page.mouse.move(u.x + 4, u.y + u.height / 2); await page.mouse.down(); await page.mouse.move(u.x + u.width - 4, u.y + u.height / 2, { steps: 8 }); await page.mouse.up();
@@ -98,13 +120,19 @@ try {
 			const drag = async (x0, y0, x1, y1, n = 10) => { await touch('touchStart', x0, y0); for (let i = 1; i <= n; i++) { await touch('touchMove', x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); await sleep(12); } await touch('touchEnd'); };
 			check(`${tag}: a notice for another chat shows`, await show());
 			let b = await box();
-			await drag(b.x + 40, b.y + b.height / 2, b.x + 50, b.y + b.height / 2 + 120); await sleep(300);
-			check(`${tag}: a vertical touch move does not dismiss`, (await count()) === 1);
+			await drag(b.x + 40, b.y + b.height - 6, b.x + 46, b.y - 100); await sleep(300);
+			check(`${tag}: an upward touch move does not dismiss`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '');
 			await touch('touchStart', b.x + 40, b.y + b.height / 2); for (let i = 1; i <= 4; i++) { await touch('touchMove', b.x + 40 + i * 10, b.y + b.height / 2); await sleep(12); } await sleep(150); await touch('touchEnd'); await sleep(400); // held still: not a flick
 			check(`${tag}: a short swipe springs back`, (await count()) === 1 && (await card.evaluate((el) => el.style.transform)) === '' && onA());
 			await drag(b.x + 30, b.y + b.height / 2, b.x + 330, b.y + b.height / 2);
 			check(`${tag}: a swipe right removes it`, await gone());
 			check(`${tag}: ...without opening the chat`, onA(), page.url());
+			await show(); b = await box();
+			await drag(b.x + b.width - 30, b.y + b.height / 2, b.x + b.width - 330, b.y + b.height / 2);
+			check(`${tag}: a swipe left removes it`, await gone() && onA(), page.url());
+			await show(); b = await box();
+			await drag(b.x + 100, b.y + 10, b.x + 104, b.y + 160);
+			check(`${tag}: a swipe down removes it`, await gone() && onA(), page.url());
 			await show(); b = await box();
 			await touch('touchStart', b.x + 60, b.y + b.height / 2); await touch('touchEnd'); await sleep(400);
 			check(`${tag}: a tap still opens the chat`, page.url().endsWith(`#/s/${B}`), page.url());
@@ -115,7 +143,7 @@ try {
 			const b = await box();
 			await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 300, b.y + b.height / 2, { steps: 12 }); await page.mouse.up();
 			const t = await card.evaluate((el) => el.style.transform).catch(() => null);
-			check(`${tag}: released, it goes at once without flying off`, t === null || !/translateX\((3[5-9]\d|4\d\d)px\)/.test(t), String(t));
+			check(`${tag}: released, it goes at once without flying off`, t === null || !/translate\((3[5-9]\d|4\d\d)px/.test(t), String(t));
 			check(`${tag}: ...and is removed`, await gone(150) && onA());
 		}
 		if (stub.errors.length) check(`${tag}: no page errors`, false, stub.errors.slice(0, 3).join(' | '));

@@ -7,11 +7,11 @@ export const WHEEL_IDLE_MS = 140; // trackpad: no wheel event for this long = fi
 export const FLICK_WINDOW_MS = 100; // a flick is the speed over the last 100 ms of a stroke
 
 /* Places whose touches are theirs, never the sidebar's swipe (Ben, 2026-12-07, task board: "the edge swipe that opens the sidebar fires
-   when I tap or swipe away a notification toast, or drag the floating or moved Desktop window"): the toasts (swipe right to dismiss),
+   when I tap or swipe away a notification toast, or drag the floating or moved Desktop window"): the toasts, top and bottom (swipe right, left or down to dismiss; #toast since 2026-12-18),
    the chat's desktop (its bar drags, its grips resize, its picture is the remote screen), the file viewer (its own swipe right closes
    it), any dialog, and controls that take a drag or text (fields, editors, sliders, resize grips). Toasts and the desktop's bar move on
    pointer events, which never stop the document's touch events, so the sidebar has to ask. data-own-swipe opts anything else out. */
-export const OWN_SWIPE = '#notices, #deskdock, .viewer, [role=dialog], [role=alertdialog], input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=slider], [role=separator], [data-own-swipe]';
+export const OWN_SWIPE = '#notices, #toast, #deskdock, .viewer, [role=dialog], [role=alertdialog], input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=slider], [role=separator], [data-own-swipe]';
 export const ownsSwipe = (t) => Boolean((t?.nodeType === 1 ? t : t?.parentElement)?.closest?.(OWN_SWIPE));
 
 // Reduce Motion: a gesture still tracks the finger, but goes or springs back at once

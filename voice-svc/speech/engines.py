@@ -86,11 +86,11 @@ class PocketEngine(TTSEngine):
         st = self._states.get(voice)
         if st is not None:
             return st
-        models.ensure_pocket_voice(voice, self.download)    # the stock voice's pinned file (first use; its own lock)
+        local = models.ensure_pocket_voice(voice, self.download)    # the voice's pinned file (first use; its own lock)
         with self._state_lock:
             st = self._states.get(voice)
-            if st is None:
-                st = self._states[voice] = self.model.get_state_for_audio_prompt(voice)
+            if st is None:      # a shipped voice loads from its own file (a Path ending .safetensors), a stock one by name
+                st = self._states[voice] = self.model.get_state_for_audio_prompt(local if local is not None else voice)
             return st
 
     def stream(self, text, voice, speed, stop):

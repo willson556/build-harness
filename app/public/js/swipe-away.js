@@ -1,24 +1,35 @@
-// Swipe right to dismiss a toast card (Ben, 2026-12-04: "make the in-app toast notifications dismissible by swiping them to the right.
-// Support touch, and trackpad and mouse drag ... Keep the X. Keep tapping the toast to open the chat. Don't break text selection.
-// Respect Reduce Motion."). swipeAway(el, onGone) wires one card; onGone() removes it (the same as its X).
-//  - touch and mouse/trackpad-click drags (pointer events): the card follows the pointer to the right only once the move is clearly
-//    sideways (10 px, mostly horizontal); a vertical or leftward start is left alone, so a scroll, a tap and a text selection still work.
-//    A drag already holding a selection inside the card is the user selecting, never a swipe. The click that ends a drag is swallowed
-//    (no opening the chat by accident), after a drag that was not a swipe too; a plain tap still opens it.
-//  - a two-finger trackpad swipe (wheel deltaX: with macOS natural scrolling the card goes the way the fingers go; with it off, the other
-//    way) moves it too; preventDefault keeps the browser's swipe-to-go-back out of it, momentum included.
-//  - let go past 35% of its width (or a quick flick) and it slides off and goes; short of that it springs back.
+// Swipe a toast away: right, left or down (Ben, 2026-12-04: "make the in-app toast notifications dismissible by swiping them to the right.
+// Support touch, and trackpad and mouse drag ... Keep the X. Keep tapping the toast to open the chat. Don't break text selection. Respect
+// Reduce Motion."; then 2026-12-18: "toasts should be able to swiped down and both left / right"). swipeAway(el, onGone) wires one card
+// (the notices in js/notices.js and the bottom toast in js/core.js); onGone() removes it (the same as its X).
+//  - touch and mouse/trackpad-click drags (pointer events): once the stroke is clearly one way (10 px, 1.2 times the other axis) the card
+//    takes it: sideways (either way) or down; it then follows the finger on that axis only. An upward start is left alone, as is a drag
+//    already holding a selection inside the card (the user selecting). touch-action: none on the card keeps the browser out of it. The click
+//    that ends any drag is swallowed (no opening the chat by accident); a plain tap still opens it.
+//  - a two-finger trackpad swipe (wheel events; with macOS natural scrolling the card goes the way the fingers go): sideways either way,
+//    or down (fingers down = deltaY < 0, only a gesture that starts on the card: one that starts elsewhere and drifts onto it is not; a
+//    fingers-down gesture begun over a card cannot be told from scrolling the page under it, and is the card's). A mouse wheel
+//    (line mode, or a first step of 40 px or more) never pulls it down. preventDefault
+//    keeps the browser's swipe-to-go-back out of it, momentum included.
+//  - let go past 35% of its width sideways, or past 60% of its height (at least 48 px) down, or with a quick flick that way, and it slides
+//    off in that direction and goes; short of that it springs back.
 //  - Reduce Motion: the card still tracks the finger (direct manipulation), but it goes at once instead of flying off and snaps back at once.
 // No state at load: everything lives on the element it wires.
 import { reduceMotion as reduce, selectionIn, along, wheelK, wheelStroke, WHEEL_IDLE_MS } from './gesture.js'; // relative: core.js imports this in Node unit tests
-const START = 10, FLICK = 0.5; // px before a drag counts; px/ms that dismisses at any distance past 30 px
+const START = 10, FLICK = 0.5, RATIO = 1.2; // px before a drag counts; px/ms that dismisses at any distance past 30 px (20 down); axis ratio
 
 export function swipeAway(el, onGone) {
-	let p = null, x = 0, gone = false, swallow = false, wheelT = 0, w = 320, backT = 0, flingOff = null; // flingOff: cancels a fling's pending onGone (the reset)
-	const width = () => w; // measured once per gesture (grab()), not on every move
-	const grab = () => { w = el.offsetWidth || 320; clearTimeout(backT); el.classList.remove('swipeback'); el.classList.add('swiping'); }; // a re-grab mid spring-back follows at once
-	const draw = (dx) => { x = dx; el.style.transform = dx ? `translateX(${dx}px)` : ''; el.style.opacity = dx > 0 ? String(Math.max(0.35, 1 - dx / (width() * 1.4))) : ''; };
+	let p = null, ax = null, x = 0, y = 0, gone = false, swallow = false, wheelT = 0, w = 320, hh = 80, backT = 0, flingOff = null; // ax: 'x' or 'y', the axis this gesture took; flingOff: cancels a fling's pending onGone (the reset)
+	const grab = (a) => { ax = a; w = el.offsetWidth || 320; hh = el.offsetHeight || 80; clearTimeout(backT); el.classList.remove('swipeback'); el.classList.add('swiping'); }; // sizes once per gesture; a re-grab mid spring-back follows at once
+	const draw = (dx, dy) => {
+		x = dx; y = dy;
+		el.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
+		const k = ax === 'y' ? Math.max(dy, 0) / (hh * 2.5) : Math.abs(dx) / (w * 1.4);
+		el.style.opacity = k ? String(Math.max(0.35, 1 - k)) : '';
+	};
 	const settle = (cls) => { el.classList.remove('swiping'); if (cls) el.classList.add(cls); };
+	const downAt = () => Math.max(48, hh * 0.6); // how far down counts as away
+	const away = (v) => (ax === 'y' ? y > downAt() || (y > 20 && v > FLICK) : Math.abs(x) > w * 0.35 || (Math.abs(x) > 30 && v * Math.sign(x) > FLICK)); // v signed along the axis
 	function fling() {
 		if (gone) return; gone = true;
 		if (reduce()) { settle(); onGone(); return; } // Reduce Motion: it goes where the finger left it, no fly-off (app.css zeroes transitions there anyway)
@@ -26,16 +37,17 @@ export function swipeAway(el, onGone) {
 		const off = () => { clearTimeout(t); el.removeEventListener('transitionend', end); flingOff = null; };
 		const end = (e) => { if (e?.target && e.target !== el) return; off(); onGone(); }; // a child's transition is not this one
 		el.addEventListener('transitionend', end); const t = setTimeout(end, 320); flingOff = off; // transitionend never comes if nothing animates
-		el.style.transform = `translateX(${width() + 48}px)`; el.style.opacity = '0';
+		const top = ax === 'y' ? el.getBoundingClientRect().top - y : 0; // its resting top (the rect includes the drag) // the bottom toast goes all the way off the screen; a top notice drops and fades
+		el.style.transform = ax === 'y' ? `translate(0px, ${Math.max(hh * 1.5 + 48, top > innerHeight / 2 ? innerHeight - top + 8 : 0)}px)` : `translate(${(x < 0 ? -1 : 1) * (w + 48)}px, 0px)`; el.style.opacity = '0'; // off the way it was going
 	}
 	function back() {
-		settle(reduce() ? null : 'swipeback'); draw(0);
+		settle(reduce() ? null : 'swipeback'); draw(0, 0);
 		clearTimeout(backT); backT = setTimeout(() => el.classList.remove('swipeback'), 260);
 	}
-	
+
 	el.addEventListener('pointerdown', (e) => {
-		if (gone || p || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-		p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, sel: selectionIn(el), t: e.timeStamp, lx: e.clientX, v: 0 };
+		if (gone || p?.on || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // a new press replaces a non-swipe drag whose release landed off the card (it never came here)
+		p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, sel: selectionIn(el), t: e.timeStamp, l: 0, v: 0 };
 	});
 	el.addEventListener('pointermove', (e) => {
 		if (!p || e.pointerId !== p.id) return;
@@ -43,13 +55,15 @@ export function swipeAway(el, onGone) {
 		if (!p.on) {
 			if (Math.abs(dx) < START && Math.abs(dy) < START) return;
 			if (p.off) return;
-			if (p.sel || dx <= 0 || Math.abs(dx) < Math.abs(dy) * 1.5) { p.off = true; return; } // not a swipe: scrolling, selecting, leftward (still no tap: see up)
-			p.on = true; grab();
+			const a = Math.abs(dx) > Math.abs(dy) * RATIO ? 'x' : dy > Math.abs(dx) * RATIO ? 'y' : null; // sideways either way, or down
+			if (p.sel || !a) { p.off = true; return; } // not a swipe: selecting, upward or diagonal (still no tap: see up)
+			p.on = true; grab(a); p.l = a === 'x' ? dx : dy;
 			try { el.setPointerCapture(p.id); } catch {}
 			getSelection()?.removeAllRanges(); // a mouse drag over the card's text began a selection: the swipe replaces it
 		}
-		const dt = e.timeStamp - p.t; if (dt > 0) { p.v = (e.clientX - p.lx) / dt; p.t = e.timeStamp; p.lx = e.clientX; }
-		draw(dx > 0 ? dx : dx / 4); // a little give to the left, no more
+		const pos = ax === 'x' ? dx : dy, dt = e.timeStamp - p.t;
+		if (dt > 0) { p.v = (pos - p.l) / dt; p.t = e.timeStamp; p.l = pos; }
+		if (ax === 'x') draw(dx, 0); else draw(0, dy > 0 ? dy : dy / 4); // down: a little give upward, no more
 		e.preventDefault();
 	});
 	const up = (e) => {
@@ -59,7 +73,7 @@ export function swipeAway(el, onGone) {
 		swallow = true; setTimeout(() => (swallow = false), 0); // the click a drag's release makes is not a tap
 		if (!was.on) return;
 		const v = e.timeStamp - was.t > 100 ? 0 : was.v; // held still before letting go: no flick
-		if (e.type !== 'pointercancel' && (x > width() * 0.35 || (x > 30 && v > FLICK))) fling(); else back();
+		if (e.type !== 'pointercancel' && away(v)) fling(); else back();
 	};
 	el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 	// a touch swipe that is the card's claims its touch moves too: pointermove's preventDefault does not, so the browser took the stroke for a
@@ -69,24 +83,31 @@ export function swipeAway(el, onGone) {
 	el.addEventListener('click', (e) => { if (swallow || gone) { e.preventDefault(); e.stopPropagation(); } }, true);
 	// a two-finger trackpad swipe. Once it starts on the card, the window hands it the rest of the gesture: the card slides out from under
 	// the pointer, and later wheel events would land on whatever is behind it. Idle for 140 ms = the fingers lifted (and momentum ended).
-	let wheeling = false;
+	let wheeling = false; const ws = wheelStroke(200); // a pull down only from a wheel gesture that STARTS on the card (200 ms quiet first), as swipeClose:
+	// a page scroll or its momentum that drifts onto the card is never taken for fingers going down
 	const stray = (e) => { if (!el.contains(e.target)) wheel(e); };
 	const wheelEnd = () => { wheeling = false; removeEventListener('wheel', stray, { capture: true }); };
 	function wheel(e) {
 		if (gone) { if (wheeling) e.preventDefault(); return; } // the gesture's momentum tail after a fling: still not the browser's back swipe
 		if (p) return;
-		if (!wheeling && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // a vertical scroll is not ours
-		e.preventDefault(); // and not the browser's swipe-to-go-back either
-		if (!wheeling) { wheeling = true; addEventListener('wheel', stray, { capture: true, passive: false }); grab(); }
-		const dx = x - e.deltaX * wheelK(e);
-		draw(dx > 0 ? dx : Math.max(dx, -24));
+		const fresh = ws.fresh(e.timeStamp);
+		if (!wheeling) {
+			if (e.ctrlKey || e.metaKey) return; // a pinch
+			const adx = Math.abs(e.deltaX), ady = Math.abs(e.deltaY);
+			const a = adx > ady ? 'x' : fresh && e.deltaY < 0 && !e.deltaMode && ady < 40 ? 'y' : null; // down: fingers down on a trackpad, a fresh gesture, never a mouse wheel
+			if (!a) return; // a scroll the other way is not ours
+			e.preventDefault(); // and not the browser's swipe-to-go-back either
+			wheeling = true; addEventListener('wheel', stray, { capture: true, passive: false }); grab(a);
+		} else e.preventDefault();
+		const k = wheelK(e);
+		if (ax === 'x') draw(x - e.deltaX * k, 0); else { const dy = y - e.deltaY * k; draw(0, Math.max(dy, -16)); }
 		clearTimeout(wheelT);
-		if (x > width() * 0.6) { fling(); wheelT = setTimeout(wheelEnd, 500); return; } // keep swallowing the momentum for a moment
-		wheelT = setTimeout(() => { wheelEnd(); if (x > width() * 0.35) fling(); else back(); }, WHEEL_IDLE_MS);
+		if (ax === 'x' ? Math.abs(x) > w * 0.6 : y > downAt() * 2) { fling(); wheelT = setTimeout(wheelEnd, 500); return; } // keep swallowing the momentum for a moment
+		wheelT = setTimeout(() => { wheelEnd(); if (away(0)) fling(); else back(); }, WHEEL_IDLE_MS);
 	}
 	el.addEventListener('wheel', wheel, { passive: false });
 	// for an element shown again after it went (the bottom toast, js/core.js): back in place, swipeable again
-	return () => { flingOff?.(); clearTimeout(backT); clearTimeout(wheelT); if (wheeling) wheelEnd(); gone = false; p = null; x = 0; el.classList.remove('swiping', 'swiped', 'swipeback'); el.style.transform = ''; el.style.opacity = ''; };
+	return () => { flingOff?.(); clearTimeout(backT); clearTimeout(wheelT); if (wheeling) wheelEnd(); gone = false; p = null; ax = null; x = 0; y = 0; el.classList.remove('swiping', 'swiped', 'swipeback'); el.style.transform = ''; el.style.opacity = ''; };
 }
 
 /* Swipe a sheet, dialog or the file viewer away: swipeClose(el, o) (Ben, 2026-12-05, task board: "In build's file viewer and file explorer

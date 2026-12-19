@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorc
     && pip install --no-cache-dir -r /app/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
 COPY speech /app/speech
-COPY roundtrip.py LICENSES.md /app/
+COPY roundtrip.py LICENSES.md VOICES.md /app/
 WORKDIR /app
 
 # The release's version (release.sh passes it), shown on /health and in build's Settings → Updates.

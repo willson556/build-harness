@@ -1,9 +1,46 @@
 {
   "channels": {
-    "edge": "2026.12.18-6",
+    "edge": "2026.12.18-7",
     "stable": "2026.12.17-1"
   },
   "releases": [
+    {
+      "version": "2026.12.18-7",
+      "date": "2026-12-19",
+      "images": {
+        "app": {
+          "repo": "ghcr.io/xbenng/build-harness-app",
+          "tags": [
+            "2026.12.18-7",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:52fd6c5eaa6b2de3e16720c50f60a46f3691beb4866127b7fca72362392e2623",
+          "sizeBytes": 4038737071
+        },
+        "voice": {
+          "repo": "ghcr.io/xbenng/build-harness-voice",
+          "tags": [
+            "2026.12.18-7",
+            "edge"
+          ],
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "digest": "sha256:0869f5ca7b7a7729741a1471785dfc4a41a1c7ef6de270016e1bbf3c1db6852b",
+          "sizeBytes": 2680634495
+        }
+      },
+      "changes": [
+        "Voice: A new Pocket voice, Jarvis, is in the voice list (made by a contributor from his own voice).",
+        "Notifications: Toasts can now be swiped away to the left or down as well as to the right, by touch, mouse or trackpad.",
+        "Mac app: Quick thought (⌃⌥Space) is now the same sheet as in the window, with search, previews, actions and attachments."
+      ]
+    },
     {
       "version": "2026.12.18-6",
       "date": "2026-12-18",

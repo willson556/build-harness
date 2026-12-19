@@ -4,7 +4,8 @@
 // control"). Real touch input on a phone (CDP Input.dispatchTouchEvent): node test/gesture-conflicts-stub.mjs
 //   - an edge swipe and a rightward swipe on the transcript still open the sidebar, and a leftward one on it closes it;
 //   - swiping a toast right (from the middle and from inside the edge strip) removes it and leaves the sidebar shut; a leftward one on a
-//     toast over the open sidebar leaves it open; a tap on the next toast right after a swipe still opens its chat (the swipe claims its
+//     toast over the open sidebar leaves it open; the bottom toast swiped left over the open sidebar or right with it shut goes and leaves
+//     the sidebar as it was (2026-12-18); a tap on the next toast right after a swipe still opens its chat (the swipe claims its
 //     touch moves, so the browser has no scroll momentum to stop with that tap);
 //   - dragging the floating desktop window's bar right moves the window and leaves the sidebar shut; dragging it left opens no files pane;
 //     its resize grip and the docked desktop's grip, dragged sideways, open nothing either;
@@ -95,6 +96,18 @@ try {
 	await stroke(b.x + b.width - 30, b.y + b.height / 2, b.x + b.width - 200, b.y + b.height / 2);
 	check('a leftward drag on a toast over the open sidebar leaves it open', await drawer());
 	await card.evaluateAll((els) => els.forEach((e) => e.remove())); await shut();
+	// the bottom toast (js/core.js toast(), #toast; 2026-12-18): swiped left over the open sidebar it goes and the sidebar stays open; swiped
+	// right with the sidebar shut it goes and the sidebar stays shut (#toast is in OWN_SWIPE)
+	const btoast = page.locator('#toast'), bshow = async () => { await page.evaluate(async () => (await import('/js/core.js')).toast('A bottom toast to swipe away')); await sleep(250); return btoast.boundingBox(); };
+	await page.evaluate(() => document.getElementById('app').classList.add('drawer-open')); await sleep(300);
+	b = await bshow();
+	await stroke(b.x + b.width - 20, b.y + b.height / 2, b.x + b.width - 220, b.y + b.height / 2);
+	check('the bottom toast swiped left goes', await waitFor(() => btoast.evaluate((el) => el.hidden), { timeout: 1500 }));
+	check('...and leaves the open sidebar open', await drawer());
+	await shut(); b = await bshow();
+	await stroke(b.x + 20, b.y + b.height / 2, b.x + 240, b.y + b.height / 2);
+	check('the bottom toast swiped right goes', await waitFor(() => btoast.evaluate((el) => el.hidden), { timeout: 1500 }));
+	check('...and leaves the sidebar shut', !(await drawer()));
 
 	// the desktop window: floating (its bar drags it) and docked (its grip resizes)
 	await page.evaluate(() => { const d = document.getElementById('deskdock'); d.hidden = false; d.classList.add('pip'); Object.assign(d.style, { left: '12px', top: '120px', width: '200px', height: '150px' }); });

@@ -41,7 +41,8 @@ ENGINES_TTS = ("pocket", "kokoro") + (("chatterbox",) if CHATTERBOX_ADDON else (
 ALIASES = {"kokoro-onnx": "kokoro"}
 POCKET_VOICES = ["alba", "anna", "azelma", "bill_boerst", "caro_davy", "charles", "cosette", "eponine", "eve",
                  "fantine", "george", "jane", "javert", "jean", "marius", "mary", "michael", "paul",
-                 "peter_yearsley", "stuart_bell", "vera"]
+                 "peter_yearsley", "stuart_bell", "vera",
+                 "jarvis"]  # shipped with the service (speech/voices/, VOICES.md), not from Hugging Face
 # chatterbox: requests waiting on the GPU worker (they only wait; its own scheduler runs one piece at a time)
 DEFAULT_SLOTS = {"pocket": 2, "kokoro": 2, "stt": 2, "chatterbox": 6}
 MAX_AUDIO_BYTES = 25 * 1024 * 1024

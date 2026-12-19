@@ -93,7 +93,10 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 		let url = action.request.url
 		if let url, !url.absoluteString.isEmpty, url.scheme != "about", !ours(url) { NSWorkspace.shared.open(url); return nil }
 		let size = NSSize(width: f.width?.doubleValue ?? 1180, height: f.height?.doubleValue ?? 860)
-		return PopupWindow.open(configuration: cfg, size: size, from: webView.window).web
+		// from the Quick thought panel (⌘↩ on a chat: its own window): the panel goes, the app comes forward (the panel's app is not active)
+		let fromPanel = windowFor(webView) is QuickThought
+		if fromPanel { QuickThought.shared.hide(); NSApp.activate(ignoringOtherApps: true) }
+		return PopupWindow.open(configuration: cfg, size: size, from: fromPanel ? nil : webView.window).web
 	}
 	func webViewDidClose(_ webView: WKWebView) { webView.window?.close() }
 
@@ -152,7 +155,7 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 }
 
 /// The page → app messages (`webkit.messageHandlers.build.postMessage({t, …})`), only from the main frame of build's own server.
-/// The Mac app takes: `push` (the page's notification button, Push.swift), `drag` (a press on an empty part of a top bar: ChromeWindow) and `chrome` (the page's background colour). Conversation mode stays the page's own (browser) voice.
+/// The Mac app takes: `push` (the page's notification button, Push.swift), `drag` (a press on an empty part of a top bar: ChromeWindow), `chrome` (the page's background colour and top-left strip) and `panel` (the Quick thought panel's page, QuickThought.swift). Conversation mode stays the page's own (browser) voice.
 private final class WeakBridge: NSObject, WKScriptMessageHandler {
 	func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
 		MainActor.assumeIsolated {
@@ -168,6 +171,8 @@ private final class WeakBridge: NSObject, WKScriptMessageHandler {
 					(m.webView?.window as? ChromeWindow)?.adopt(background: bg, lead: l)
 				}
 			case "ready": Task { await Push.shared.refresh(register: false) }
+			case "panel": // only the Quick thought panel's own page (QuickThought.swift)
+				if let q = m.webView.flatMap({ WebWindow.owners.object(forKey: $0) }) as? QuickThought { q.handle(o) }
 			default: break
 			}
 		}

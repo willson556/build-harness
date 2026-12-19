@@ -102,7 +102,12 @@ POCKET_VOICE_SHA = {
     "peter_yearsley": "f0eb3f23bb8e2ce5203a27ee4369ebeba07eda564cecebd84ccbdb4d9507cbca",
     "stuart_bell": "5f1131db588c711127179a65f9eaaeb23b1ff0f5d460352e066c447858abdeb8",
     "vera": "fe136ebb9c88b65803e73ab8fc04fcc7faaa5aa790559bdab3d2382826eea44a",
+    "jarvis": "9f8e796d5683c0148b100873d7c9a46750a0a9cc7e5dcd7fd8fff9ff48b20162",
 }
+# Pocket voices that ship inside the service (speech/voices/<name>.safetensors; provenance in VOICES.md), never downloaded
+LOCAL_POCKET_VOICES = {"jarvis"}
+LOCAL_VOICE_DIR = Path(__file__).resolve().parent / "voices"
+_local_ok: set[str] = set()
 
 # one lock per file (a first Kokoro download must not hold up Pocket's voices), and one for .verified.json's read-modify-write
 _locks: dict[str, threading.Lock] = {}
@@ -261,9 +266,26 @@ def ensure_pocket(s, voice: str | None = None) -> None:
         ensure_pocket_voice(voice, s.download)
 
 
-def ensure_pocket_voice(voice: str, download: bool = True) -> None:
+def pocket_voice_path(voice: str) -> Path | None:
+    """The shipped file of a local Pocket voice, else None (a stock voice from Hugging Face)."""
+    return LOCAL_VOICE_DIR / f"{voice}.safetensors" if voice in LOCAL_POCKET_VOICES else None
+
+
+def ensure_pocket_voice(voice: str, download: bool = True) -> Path | None:
+    """Check a Pocket voice's pinned file: a shipped one in place (its path is returned), a stock one through the HF cache."""
     sha = POCKET_VOICE_SHA.get(voice)
     if sha is None:
         raise ModelError(f"no pinned Pocket voice {voice}")
+    local = pocket_voice_path(voice)
+    if local is not None:
+        with _lock_for(f"pocket-voice:{voice}"):
+            if not local.is_file():
+                raise ModelError(f"shipped Pocket voice {voice} is missing ({local})")
+            if voice not in _local_ok:     # hashed once per process (6 MB, a few ms); nothing is written next to the code
+                got = sha256_file(local)
+                if got != sha:
+                    raise ModelError(f"shipped Pocket voice {voice} has SHA-256 {got[:16]}..., expected {sha[:16]}...")
+                _local_ok.add(voice)
+        return local
     with _lock_for(f"pocket-voice:{voice}"):
         _hf_file(POCKET_REPO, f"languages/english/embeddings/{voice}.safetensors", POCKET_REV, sha, download)

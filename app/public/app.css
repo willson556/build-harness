@@ -1191,6 +1191,13 @@ html.standalone .vmd > .prose { max-width: calc(864px * var(--mdz)); margin-left
 	.qf-row.qf-chatrow { height: 76px; } .qf-row.qf-one { height: 54px; } .qf-row.qf-top { height: 40px; }
 }
 
+/* The Mac app's Quick thought panel (js/qt-panel.js, apps/macos QuickThought.swift): this page in a transparent, borderless window about 900 px
+   wide, so the sheet is exactly the desktop one (the (min-width: 900px) rules above). Nothing else of the page shows; the scrim stays
+   clickable (a click beside the sheet closes it, as in the window) but draws nothing; toasts stay (Undo for Send here). */
+html.qt-panel, html.qt-panel body { background: transparent !important; }
+html.qt-panel body > :not(#sheet, #sheet-scrim, #toast) { visibility: hidden !important; }
+html.qt-panel #sheet-scrim { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
 .bd-tabs { display: none; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .bd-tabs button { flex: 1; padding: 8px 12px; font-size: var(--fs-13); font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .bd-tabs button.on { color: var(--fg); border-bottom-color: var(--accent); }
@@ -2757,7 +2764,7 @@ html[data-theme="obsidian"] .prose.reply.pinnedmsg { border-left-color: var(--ac
 .notice.chat .nkind { color: color-mix(in srgb, var(--nc) 45%, var(--fg)); } /* readable on light and dark: the pure colour is too pale on white */
 .notice.chat.k-failed .nkind { color: var(--bad); }
 /* swipe right to dismiss (js/swipe-away.js): pan-y leaves sideways touch moves to the page; no transition while it follows the pointer */
-.notice, .toast { touch-action: pan-y; overscroll-behavior-x: contain; }
+.notice, .toast { touch-action: none; overscroll-behavior: contain; } /* swipes right, left and down are the card's (js/swipe-away.js) */
 .notice.swiping, .toast.swiping { transition: none; user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .notice.swipeback, .toast.swipeback { transition: transform var(--dur-3) var(--ease-out), opacity var(--dur-3); }
 .notice.swiped, .toast.swiped { transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in); pointer-events: none; }

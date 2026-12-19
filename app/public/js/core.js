@@ -104,7 +104,7 @@ export function tabTitle(name, project) {
 	return `${t} \u00b7 ${p}`;
 }
 // The bottom toast (design guide 2026-12-08, Ben: "keep both, same look" as the notices): 5 s (6 with an action, or action.ms),
-// paused while the pointer or focus is on it, swiped right to dismiss by touch, mouse drag or trackpad (swipeAway, js/swipe-away.js).
+// paused while the pointer or focus is on it, swiped right, left or down to dismiss by touch, mouse drag or trackpad (swipeAway, js/swipe-away.js).
 export function toast(text, action) {
 	const t = $('toast'), ms = action?.ms || (action ? 6000 : 5000);
 	const hide = () => { clearTimeout(toast.timer); t.hidden = true; }, arm = () => { clearTimeout(toast.timer); toast.timer = setTimeout(hide, ms); };

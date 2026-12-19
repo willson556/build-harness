@@ -14,4 +14,5 @@ voice-svc/* text eol=lf
 *.jpg binary
 *.wasm binary
 *.onnx binary
+*.safetensors binary
 *.ps1 text eol=crlf
